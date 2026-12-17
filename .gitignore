@@ -1,0 +1,15 @@
+# 本地工作区/记忆数据
+.workbuddy-ai/
+
+# 系统与日志
+.DS_Store
+Thumbs.db
+*.log
+
+# 依赖与构建产物
+node_modules/
+dist/
+*.zip
+
+# 本地生成的体检/分析报告
+项目体检报告_*.md
