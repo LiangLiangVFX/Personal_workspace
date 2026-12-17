@@ -46,5 +46,5 @@ test('searchBookmarksWeighted 支持拼音首字母检索', () => {
 
 test('getAppVersion 网页环境回退到常量', () => {
   assert.equal(getAppVersion(), FALLBACK_VERSION);
-  assert.equal(FALLBACK_VERSION, '11.3.0');
+  assert.equal(FALLBACK_VERSION, '11.4.0');
 });

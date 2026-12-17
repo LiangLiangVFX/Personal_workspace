@@ -7,10 +7,10 @@
 - **书签导航**：6 个空间（首页聚焦 / AI 创作 / CG & 3D / 媒体设计 / 软件运维 / 本地工具），分组折叠、拖拽排序、置顶、右键菜单、管理模式
 - **搜索**：站内加权检索（多词 AND、拼音首字母、访问频次加权）+ Google / Bing / GitHub / B 站 / 淘宝 / 京东 外部引擎
 - **快捷收藏**：任意网页右键菜单或 `Alt+S` 一键收藏，自动归类并补抓标题、描述与图标
-- **云同步**：GitHub 私有 Gist 双文件（主数据 + 图标）同步，墓碑感知合并、冲突横幅、后台 `alarms` 退避补推
-- **8 个纯本地工具**：JSON 格式化、字数统计/去重、图片圆角合成、时间戳/UE5 线性色、取色与主色聚类、图片格式互转压缩、CG 帧率时间码/分辨率、Base64/URL 编解码与强密码
+- **云同步**：GitHub 私有 Gist 双文件（主数据 + 图标）同步，墓碑感知合并、冲突横幅、后台 `alarms` 退避补推；图标存于 IndexedDB，未变化时跳过图标文件上传
+- **8 个纯本地工具**（按需懒加载）：JSON 格式化、字数统计/去重、图片圆角合成、时间戳/UE5 线性色、取色与主色聚类、图片格式互转压缩、CG 帧率时间码/分辨率、Base64/URL 编解码与强密码
 - **右侧仪表盘**：实时时钟、三路容灾天气、春节倒计时、灵感便签、今日待办、最近访问足迹
-- **数据中心**：JSON 备份导出/导入、重复网址扫描、四级死链体检、补全默认书签、重置前快照、恢复出厂 / 清空本机
+- **数据中心**：JSON 备份导出/导入、浏览器 `bookmarks.html` 导入、重复网址扫描、四级死链体检、补全默认书签、重置前快照、恢复出厂 / 清空本机
 
 ## 安装
 
@@ -28,6 +28,7 @@
 | `↑` / `↓` | 站内搜索结果键盘导航 |
 | `Enter` | 打开选中结果 / 执行外部搜索 |
 | `Ctrl/Cmd + Z` | 撤销最近一次删除/删分组（最多 20 步） |
+| `?` | 打开快捷键速查面板 |
 | `Ctrl/Cmd + 点击` | 后台新标签页打开书签 |
 | `Alt + S` | 快捷收藏当前网页 |
 | 地址栏输入 `ws` + 空格 | 拼音/多词直搜书签 |
@@ -49,8 +50,9 @@ npm run lint
 ```
 
 - 扩展本体无构建步骤：修改后在 `chrome://extensions` 重新加载即可
-- 单元测试覆盖 `js/shared/net.js`（合并/墓碑/待办/Gist 拆装）、`js/shared/url-utils.js`、`js/shared/pinyin.js`、`js/app/zip-store.js`、`js/app/search.js`
-- GitHub Actions：`CI` 在 Push / PR 时运行单测；推送 `v*` 标签自动打包扩展 zip 并发布 Release
+- 单元测试覆盖 `net.js`（合并/墓碑/待办/Gist 拆装/图标哈希）、`url-utils.js`、`pinyin.js`、`zip-store.js`、`search.js`、`icon-db.js` 与图标迁移/懒加载、`bookmarks-html.js`（bookmarks.html 解析与去重）
+- 重新生成图标资产：`node scripts/gen-icons.mjs`
+- GitHub Actions：`CI` 在 Push / PR 时运行单测；推送 `v*` 标签自动按白名单打包扩展 zip 并发布 Release
 
 ## 目录结构
 
@@ -58,13 +60,19 @@ npm run lint
 manifest.json           MV3 配置（storage / unlimitedStorage / tabs / contextMenus / favicon / alarms）
 background.js           Service Worker：快捷收藏、omnibox、死链探测、Gist 推送与重试
 index.html              单页应用结构
+icons/                  扩展图标（logo.svg + icon-16/32/48/128.png，由 scripts/gen-icons.mjs 生成）
 css/                    style.css（入口）+ utilities / components / effects（手写原子类，无 CDN）
 js/
 ├── default-bookmarks.js    window.WS_DEFAULT_DATA：默认空间、分组、168 条种子书签
 ├── bookmarks-data.js       window.DEFAULT_BOOKMARKS：离线图标字典（按需异步加载）
 ├── shared/                 constants.js · net.js · url-utils.js · pinyin.js
-└── app/                    main / state / storage / sync / data-center / render / search /
-                            icons / telemetry / tools / dnd / ui-utils / zip-store
+└── app/
+    ├── main / state / storage / sync / render / search / icons / icon-db / telemetry / dnd / ui-utils / zip-store
+    ├── tools.js            工具箱路由（动态 import 懒加载）
+    ├── tools/              8 个工具子模块 + shared.js
+    ├── data-center.js      数据中心门面（统一导出）
+    └── data/               bookmark-crud.js · link-checker.js · backup-io.js · bookmarks-html.js
+scripts/                gen-icons.mjs（零依赖生成图标资产）
 tests/                  node:test 单元测试
 ```
 

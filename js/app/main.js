@@ -92,13 +92,16 @@ import {
   checkDeadLinks,
   clearAllLocalBookmarks,
   clearAllQuickSaves,
+  closeBookmarkImportModal,
   closeBookmarkModal,
   closeDataCenterModal,
   closeMoveGroupModal,
+  confirmBookmarkImport,
   confirmMoveBookmarkGroup,
   deleteBookmark,
   dismissQuickSave,
   exportData,
+  handleBookmarksHtmlFile,
   importData,
   mergeMissingDefaultBookmarks,
   openBookmarkModal,
@@ -455,6 +458,25 @@ function bindAllEvents() {
       if (bmCard) openCardContextMenu(e, bmCard.getAttribute('data-bm-id'));
     });
 
+    // 键盘可达性：卡片聚焦后按 Enter / Space 打开书签或工具
+    main.addEventListener('keydown', e => {
+      if (e.key !== 'Enter' && e.key !== ' ') return;
+      if (e.target.closest('button, a, input, textarea, select')) return;
+      const card = e.target.closest('.bookmark-card');
+      if (!card) return;
+      e.preventDefault();
+      if (card.getAttribute('data-kbd-type') === 'tool') {
+        const toolType = card.getAttribute('data-open-tool');
+        if (toolType) openToolModal(toolType);
+        return;
+      }
+      const id = card.getAttribute('data-bm-id');
+      if (id) {
+        const bm = state.bookmarks.find(b => b.id === id);
+        openBookmarkUrl(id, bm ? bm.url : card.getAttribute('data-kbd-url'), e.ctrlKey || e.metaKey);
+      }
+    });
+
     main.addEventListener('dragstart', e => {
       if (!state.isEditMode) return;
       const card = e.target.closest('.bookmark-card[data-bm-id]');
@@ -655,6 +677,22 @@ function bindAllEvents() {
   document.getElementById('closeDataCenterFooterBtn')?.addEventListener('click', closeDataCenterModal);
   document.getElementById('dcExportBtn')?.addEventListener('click', exportData);
   document.getElementById('importFile')?.addEventListener('change', e => { importData(e.target.files?.[0]); e.target.value = ''; });
+  document.getElementById('bookmarksHtmlFile')?.addEventListener('change', e => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    handleBookmarksHtmlFile(file);
+  });
+  document.getElementById('bookmarkImportModal')?.addEventListener('click', e => { if (e.target.id === 'bookmarkImportModal') closeBookmarkImportModal(); });
+  document.getElementById('biCloseBtn')?.addEventListener('click', closeBookmarkImportModal);
+  document.getElementById('biCancelBtn')?.addEventListener('click', closeBookmarkImportModal);
+  document.getElementById('biConfirmBtn')?.addEventListener('click', confirmBookmarkImport);
+  document.getElementById('biGroupMode')?.addEventListener('change', e => {
+    document.getElementById('biSingleGroupWrap')?.classList.toggle('hidden', e.target.value !== 'single');
+  });
+  const shortcutHelpModal = document.getElementById('shortcutHelpModal');
+  const closeShortcutHelp = () => shortcutHelpModal?.classList.add('hidden');
+  shortcutHelpModal?.addEventListener('click', e => { if (e.target.id === 'shortcutHelpModal') closeShortcutHelp(); });
+  document.getElementById('shortcutHelpCloseBtn')?.addEventListener('click', closeShortcutHelp);
   document.getElementById('dcScanDupBtn')?.addEventListener('click', scanDuplicateBookmarks);
   document.getElementById('dcCheckLinksBtn')?.addEventListener('click', checkDeadLinks);
   document.getElementById('dcMergeDefaultBtn')?.addEventListener('click', mergeMissingDefaultBookmarks);
@@ -751,10 +789,30 @@ function bindAllEvents() {
     const isTyping = tag === 'input' || tag === 'textarea' || tag === 'select' || e.target.isContentEditable;
     const dialogEl = document.getElementById('dialogModal');
     const isDialogOpen = dialogEl && !dialogEl.classList.contains('hidden');
-    const hasOpenModal = isDialogOpen || ['bookmarkModal', 'moveGroupModal', 'dataCenterModal', 'toolModal'].some(id => {
-      const el = document.getElementById(id);
-      return el && !el.classList.contains('hidden');
-    });
+    const modalIds = ['bookmarkModal', 'moveGroupModal', 'dataCenterModal', 'toolModal', 'bookmarkImportModal', 'shortcutHelpModal'];
+    const openModalEl = isDialogOpen
+      ? dialogEl
+      : modalIds.map(id => document.getElementById(id)).find(el => el && !el.classList.contains('hidden'));
+    const hasOpenModal = !!openModalEl;
+
+    // 模态框打开时锁定焦点循环（Focus Trap）
+    if (e.key === 'Tab' && openModalEl) {
+      const focusables = Array.from(
+        openModalEl.querySelectorAll('button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])')
+      ).filter(el => !el.disabled && el.offsetParent !== null);
+      if (focusables.length > 0) {
+        const first = focusables[0];
+        const last = focusables[focusables.length - 1];
+        if (e.shiftKey && (document.activeElement === first || !openModalEl.contains(document.activeElement))) {
+          e.preventDefault();
+          last.focus();
+        } else if (!e.shiftKey && (document.activeElement === last || !openModalEl.contains(document.activeElement))) {
+          e.preventDefault();
+          first.focus();
+        }
+      }
+      return;
+    }
 
     if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
       if (isDialogOpen) return;
@@ -765,6 +823,9 @@ function bindAllEvents() {
       const aeTag = (ae?.tagName || '').toLowerCase();
       if (isTyping || aeTag === 'input' || aeTag === 'textarea' || aeTag === 'select' || ae?.isContentEditable) return;
       e.preventDefault(); undoLastAction();
+    } else if (e.key === '?' && !isTyping && !hasOpenModal && !e.ctrlKey && !e.metaKey && !e.altKey) {
+      e.preventDefault();
+      document.getElementById('shortcutHelpModal')?.classList.remove('hidden');
     } else if (e.key === '/' && !isTyping && !hasOpenModal && !e.ctrlKey && !e.metaKey && !e.altKey) {
       e.preventDefault(); searchInput?.focus(); searchInput?.select();
     } else if (!isTyping && !hasOpenModal && !e.ctrlKey && !e.metaKey && !e.altKey && /^[1-6]$/.test(e.key)) {
@@ -777,6 +838,7 @@ function bindAllEvents() {
       }
       closeBookmarkModal(); closeMoveGroupModal(); closeDataCenterModal();
       closeToolModal(); closeRecentPopover(); closeAccentPopover(); closeCardContextMenu();
+      closeBookmarkImportModal(); closeShortcutHelp();
     }
   });
 
@@ -835,7 +897,12 @@ async function initApp() {
   await loadOfflineIconDictionary();
   const saved = await storeGetAll(Object.values(KEYS));
 
-  applyThemeUI(saved[KEYS.theme] === 'light' ? 'light' : 'dark');
+  // 首次无本地主题记录时跟随系统 prefers-color-scheme，之后以用户手动切换为准
+  const savedTheme = saved[KEYS.theme];
+  const prefersDark = typeof window.matchMedia === 'function'
+    ? window.matchMedia('(prefers-color-scheme: dark)').matches
+    : true;
+  applyThemeUI(savedTheme === 'light' || savedTheme === 'dark' ? savedTheme : (prefersDark ? 'dark' : 'light'));
   setAccentColor(saved[KEYS.accent] || 'indigo', false, true);
   state.isRightPanelCollapsed = saved[KEYS.rightPanel] === 'collapsed';
   applyRightPanelUI();

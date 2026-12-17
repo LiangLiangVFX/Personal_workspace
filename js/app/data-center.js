@@ -41,7 +41,10 @@ export {
   savePreResetSnapshot,
   restorePreResetSnapshot,
   resetDefaultData,
-  clearAllLocalBookmarks
+  clearAllLocalBookmarks,
+  handleBookmarksHtmlFile,
+  closeBookmarkImportModal,
+  confirmBookmarkImport
 } from './data/backup-io.js';
 
 export async function releaseLinkCheckPermission() {

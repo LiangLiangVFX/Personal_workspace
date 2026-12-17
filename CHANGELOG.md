@@ -1,5 +1,29 @@
 # Changelog
 
+## v11.4.0 — 2026-12-17
+
+### Added
+- 图标存储迁移至 IndexedDB（`js/app/icon-db.js`，库 `ws_icon_store_v1`，受限环境自动降级内存 Map）：书签仅保留轻量 `iconKey`，旧内嵌 base64 `customIcon` 启动时一次性迁移；图标库读取支持 HTTP 图标链接兼容
+- 云同步仅打包 `source === 'custom'` 的自定义图标，并按内容哈希 `ws_v11_icon_sync_hash` 判断：图标未变化时跳过图标文件上传，仅 PATCH 主数据
+- JSON 备份 / 重置前快照包含 `icons` 字典；导入自动写入图标库并兼容旧版内嵌 base64 备份
+- `tools.js` 拆分为路由 + `js/app/tools/*.js` 8 个按需动态 `import()` 懒加载子模块（json-formatter / text-stats / image-round / time-ue5-color / color-picker / image-convert / cg-timecode / codec-password + shared）
+- `data-center.js` 拆分为门面 + `js/app/data/{bookmark-crud,link-checker,backup-io}.js`，对外导出保持不变
+- 浏览器书签 HTML 导入：解析 `bookmarks.html`（Netscape 格式），支持文件夹嵌套建组 / 归入指定分组、规范化 URL 去重与导入前预览
+- 快捷键速查面板（`?` 打开、`Esc` 关闭）
+- 高清扩展图标资产：`icons/logo.svg` 与 16/32/48/128 PNG（`scripts/gen-icons.mjs` 零依赖生成），`manifest.json` 声明 4 套尺寸，根 `logo.png` 升级为 128px
+
+### Changed
+- 首次无本地主题记录时跟随系统 `prefers-color-scheme`，手动切换后以本地记录为准
+- 书签卡片 / 工具卡片补充 `tabindex`、`role`、`aria-label`，支持 `Enter`/`Space` 打开；模态框增加 Focus Trap；图标按钮补充 `aria-label`
+- `Ctrl/Cmd + Z` 在输入框 / 文本域 / 下拉框 / 可编辑区域聚焦时交还浏览器原生撤销
+- 撤销删除书签 / 删除分组时反向清理墓碑、刷新 `updatedAt` 并标记本地变更触发同步
+- 墓碑合并前对双方 Key 做 `canonicalUrlKey` 归一化（兼容升级前无协议旧墓碑 Key）
+- 追踪参数清洗列表收敛为 `utm_*` / `spm` / `fbclid` / `gclid` / `dclid` / `msclkid` / `mc_cid` / `vd_source`，保留 `ref` 等可能承载业务语义的参数
+- Release 工作流按白名单打包运行时文件（含 `icons/`，剔除 tests / package*.json / .github / scripts）
+
+### Tests
+- 单测扩充至 42 例：新增图标库降级与迁移、图标懒加载去重、墓碑 Key 归一化、图标哈希、`bookmarks.html` 解析与去重
+
 ## v11.3.0 — 2026-12-17
 
 ### Fixed

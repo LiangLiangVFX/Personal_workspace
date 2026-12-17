@@ -3,7 +3,14 @@
    ========================================================================== */
 
 import { DEFAULT_WEATHER_CITY, KEYS, PRE_RESET_SNAPSHOT_KEY, getAppVersion } from '../../shared/constants.js';
-import { canonicalUrlKey, sanitizeBookmarksList, sanitizeImageSrc } from '../../shared/url-utils.js';
+import {
+  canonicalUrlKey,
+  escapeHtml,
+  extractDomain,
+  generateId,
+  sanitizeBookmarksList,
+  sanitizeImageSrc
+} from '../../shared/url-utils.js';
 import {
   hdUpgradedCache,
   iconBustMap,
@@ -31,6 +38,111 @@ import { renderWorkspaceViews, switchSpace } from '../render.js';
 import { changeWeatherCity, handleMemoInput, renderTodoList, saveTodos } from '../telemetry.js';
 import { applySettingsPayload, collectCurrentSettings } from '../sync.js';
 import { closeDataCenterModal } from './link-checker.js';
+import { filterNewBookmarks, parseBookmarksHtml } from './bookmarks-html.js';
+
+let pendingHtmlImport = { items: [], fresh: [], skippedExisting: 0, skippedDuplicate: 0 };
+
+/** 解析浏览器导出的 bookmarks.html，展示去重后的导入预览 */
+export async function handleBookmarksHtmlFile(file) {
+  if (!file) return;
+  try {
+    const text = await file.text();
+    const items = parseBookmarksHtml(text);
+    if (items.length === 0) {
+      showToast('⚠️ 未在 HTML 文件中识别到有效书签');
+      return;
+    }
+    const { fresh, skippedExisting, skippedDuplicate } = filterNewBookmarks(items, state.bookmarks);
+    pendingHtmlImport = { items, fresh, skippedExisting, skippedDuplicate };
+
+    const folders = new Set(items.map(i => i.folder));
+    const summary = document.getElementById('biSummary');
+    if (summary) {
+      summary.textContent = `识别到 ${folders.size} 个分组 / ${fresh.length} 条新书签 / ${skippedExisting + skippedDuplicate} 条已存在或重复（自动跳过）`;
+    }
+    const spSel = document.getElementById('biSpaceSelect');
+    if (spSel) {
+      const defSpace = ['ai', 'cg', 'media', 'software'].includes(state.currentSpace) ? state.currentSpace : 'media';
+      spSel.value = defSpace;
+    }
+    const modeSel = document.getElementById('biGroupMode');
+    if (modeSel) modeSel.value = 'folder';
+    const singleWrap = document.getElementById('biSingleGroupWrap');
+    if (singleWrap) singleWrap.classList.add('hidden');
+
+    const listEl = document.getElementById('biPreviewList');
+    if (listEl) {
+      const preview = fresh.slice(0, 60);
+      listEl.innerHTML = preview.length === 0
+        ? `<div class="text-center py-3 text-slate-400">没有需要导入的新书签</div>`
+        : preview.map(it => `
+            <div class="flex items-center justify-between gap-2 py-1 border-b border-slate-200/50 dark:border-slate-800 last:border-0">
+              <span class="truncate font-semibold">${escapeHtml(it.title)}</span>
+              <span class="text-[10px] font-mono text-slate-400 shrink-0">${escapeHtml(it.folder)}</span>
+            </div>
+          `).join('') + (fresh.length > preview.length
+            ? `<div class="text-[10px] text-slate-400 pt-1">… 其余 ${fresh.length - preview.length} 条未展开</div>`
+            : '');
+    }
+    const confirmBtn = document.getElementById('biConfirmBtn');
+    if (confirmBtn) {
+      confirmBtn.disabled = fresh.length === 0;
+      confirmBtn.textContent = `确认导入 ${fresh.length} 条`;
+    }
+    document.getElementById('bookmarkImportModal')?.classList.remove('hidden');
+  } catch {
+    showToast('❌ 解析书签 HTML 文件失败');
+  }
+}
+
+export function closeBookmarkImportModal() {
+  document.getElementById('bookmarkImportModal')?.classList.add('hidden');
+  pendingHtmlImport = { items: [], fresh: [], skippedExisting: 0, skippedDuplicate: 0 };
+}
+
+export function confirmBookmarkImport() {
+  const fresh = pendingHtmlImport.fresh || [];
+  if (fresh.length === 0) {
+    showToast('💡 没有需要导入的新书签');
+    return;
+  }
+  const space = document.getElementById('biSpaceSelect')?.value || 'media';
+  const mode = document.getElementById('biGroupMode')?.value || 'folder';
+  const singleRaw = (document.getElementById('biSingleGroupInput')?.value || '📥 导入书签').trim();
+  const singleGroup = singleRaw.match(/^\S+\s+/) ? singleRaw : `📁 ${singleRaw}`;
+  const nowTs = Date.now();
+  let imported = 0;
+  const importedUrls = [];
+
+  fresh.forEach(item => {
+    const folderRaw = (item.folder || '未分类').trim();
+    const folderGroup = folderRaw.match(/^\S+\s+/) ? folderRaw : `📁 ${folderRaw}`;
+    const group = mode === 'single' ? singleGroup : folderGroup;
+    if (!state.spaceGroups[space]) state.spaceGroups[space] = [];
+    if (!state.spaceGroups[space].includes(group)) state.spaceGroups[space].push(group);
+    const host = extractDomain(item.url);
+    const shortTitle = item.title.slice(0, 80);
+    state.bookmarks.push({
+      id: generateId('bm'),
+      space,
+      group,
+      url: item.url,
+      title: shortTitle,
+      desc: `${shortTitle.slice(0, 40)} (${host.replace(/^www\./, '')}) 从浏览器书签导入`,
+      updatedAt: nowTs
+    });
+    importedUrls.push(item.url);
+    imported++;
+  });
+
+  clearTombstones(importedUrls);
+  stripRedundantDictionaryIcons(false);
+  saveCoreState();
+  closeBookmarkImportModal();
+  closeDataCenterModal();
+  switchSpace(space, 'all');
+  showToast(`📥 已从浏览器书签导入 ${imported} 条书签`, { duration: 3600 });
+}
 
 export async function exportData() {
   const memo = document.getElementById('quickMemoArea')?.value || '';

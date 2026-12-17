@@ -235,6 +235,9 @@ export function createBookmarkCardHtml(bm, opts = {}) {
       data-bm-id="${safeId}"
       data-kbd-type="bookmark"
       data-kbd-url="${safeUrl}"
+      tabindex="0"
+      role="link"
+      aria-label="${escapeHtml(bm.title || host)}"
       ${state.isEditMode ? 'draggable="true"' : ''}
       class="specular-card spotlight-card bookmark-card rounded-2xl p-4 cursor-pointer flex flex-col justify-between group h-full"
     >
@@ -267,6 +270,9 @@ export function createToolCardHtml(tool) {
     <div
       data-kbd-type="tool"
       data-open-tool="${escapeHtml(tool.type)}"
+      tabindex="0"
+      role="button"
+      aria-label="${escapeHtml(tool.title)}"
       class="specular-card spotlight-card bookmark-card rounded-2xl p-4 cursor-pointer flex items-start gap-3.5 group h-full"
     >
       <div class="icon-wrapper shrink-0">
