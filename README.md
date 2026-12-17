@@ -1,0 +1,75 @@
+# 个人效率工作台 & 全景书签导航 OS
+
+面向 CG / UE5 / AI 创作者与开发者的 Chrome MV3 本地书签导航座舱。零依赖、零构建，直接加载即可运行；也可作为普通网页打开（自动降级到 `localStorage`）。
+
+## 功能一览
+
+- **书签导航**：6 个空间（首页聚焦 / AI 创作 / CG & 3D / 媒体设计 / 软件运维 / 本地工具），分组折叠、拖拽排序、置顶、右键菜单、管理模式
+- **搜索**：站内加权检索（多词 AND、拼音首字母、访问频次加权）+ Google / Bing / GitHub / B 站 / 淘宝 / 京东 外部引擎
+- **快捷收藏**：任意网页右键菜单或 `Alt+S` 一键收藏，自动归类并补抓标题、描述与图标
+- **云同步**：GitHub 私有 Gist 双文件（主数据 + 图标）同步，墓碑感知合并、冲突横幅、后台 `alarms` 退避补推
+- **8 个纯本地工具**：JSON 格式化、字数统计/去重、图片圆角合成、时间戳/UE5 线性色、取色与主色聚类、图片格式互转压缩、CG 帧率时间码/分辨率、Base64/URL 编解码与强密码
+- **右侧仪表盘**：实时时钟、三路容灾天气、春节倒计时、灵感便签、今日待办、最近访问足迹
+- **数据中心**：JSON 备份导出/导入、重复网址扫描、四级死链体检、补全默认书签、重置前快照、恢复出厂 / 清空本机
+
+## 安装
+
+1. 打开 `chrome://extensions`，开启右上角「开发者模式」
+2. 点击「加载已解压的扩展程序」，选择本仓库根目录
+3. 点击工具栏图标即可打开工作台
+
+## 快捷键
+
+| 快捷键 | 作用 |
+|---|---|
+| `/` 或 `Ctrl/Cmd + K` | 聚焦搜索框 |
+| `Tab` / `Shift + Tab` | 切换搜索引擎 |
+| `1` ~ `6` | 切换空间 |
+| `↑` / `↓` | 站内搜索结果键盘导航 |
+| `Enter` | 打开选中结果 / 执行外部搜索 |
+| `Ctrl/Cmd + Z` | 撤销最近一次删除/删分组（最多 20 步） |
+| `Ctrl/Cmd + 点击` | 后台新标签页打开书签 |
+| `Alt + S` | 快捷收藏当前网页 |
+| 地址栏输入 `ws` + 空格 | 拼音/多词直搜书签 |
+| `Esc` | 关闭弹窗 / 退出当前浮层 |
+
+## 云同步配置
+
+1. 在 GitHub 生成 **Fine-grained Personal Access Token**，仅授予 **Gist** 读写权限
+2. 打开「数据与云端同步中心」，粘贴 Token，点击「立即上传」（首次自动创建私有 Gist）
+3. 在另一台设备填入同一 Token 与 Gist ID，即可自动同步
+4. 检测到双端冲突时会弹出横幅，提供「智能合并两边 / 拉取云端最新版 / 以本机覆盖云端」
+
+## 开发与测试
+
+```bash
+npm test        # Node 内置 node:test 运行全部单元测试（零依赖）
+npm install     # 如需执行 lint / format，再安装 devDependencies
+npm run lint
+```
+
+- 扩展本体无构建步骤：修改后在 `chrome://extensions` 重新加载即可
+- 单元测试覆盖 `js/shared/net.js`（合并/墓碑/待办/Gist 拆装）、`js/shared/url-utils.js`、`js/shared/pinyin.js`、`js/app/zip-store.js`、`js/app/search.js`
+- GitHub Actions：`CI` 在 Push / PR 时运行单测；推送 `v*` 标签自动打包扩展 zip 并发布 Release
+
+## 目录结构
+
+```
+manifest.json           MV3 配置（storage / unlimitedStorage / tabs / contextMenus / favicon / alarms）
+background.js           Service Worker：快捷收藏、omnibox、死链探测、Gist 推送与重试
+index.html              单页应用结构
+css/                    style.css（入口）+ utilities / components / effects（手写原子类，无 CDN）
+js/
+├── default-bookmarks.js    window.WS_DEFAULT_DATA：默认空间、分组、168 条种子书签
+├── bookmarks-data.js       window.DEFAULT_BOOKMARKS：离线图标字典（按需异步加载）
+├── shared/                 constants.js · net.js · url-utils.js · pinyin.js
+└── app/                    main / state / storage / sync / data-center / render / search /
+                            icons / telemetry / tools / dnd / ui-utils / zip-store
+tests/                  node:test 单元测试
+```
+
+## 数据与存储
+
+- 所有数据保存在 `chrome.storage.local`（键前缀 `ws_v10_*` / `ws_v11_*`），网页降级模式使用 `localStorage`
+- 版本号单一真源：`manifest.json`，代码内通过 `getAppVersion()` 读取
+- 书签去重/同步主键为规范化 URL（自动忽略 `www.`、末尾斜杠大小写及 `utm_*` / `fbclid` / `gclid` 等追踪参数）

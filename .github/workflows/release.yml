@@ -1,0 +1,29 @@
+name: Release Extension Package
+
+on:
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: write
+
+jobs:
+  package:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Run unit tests
+        run: node --test "tests/*.test.js"
+      - name: Package extension zip
+        run: |
+          mkdir -p dist
+          zip -r "dist/personal-workspace-os-${GITHUB_REF_NAME}.zip" \
+            manifest.json background.js index.html logo.png css js
+      - name: Create GitHub Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: gh release create "$GITHUB_REF_NAME" dist/*.zip --generate-notes

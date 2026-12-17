@@ -1,0 +1,5 @@
+node_modules/
+dist/
+.workbuddy-ai/
+js/bookmarks-data.js
+package-lock.json

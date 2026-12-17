@@ -1,0 +1,175 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+
+import {
+  buildGistFilesPayload,
+  mergeBookmarksWithTombstones,
+  mergeTodos,
+  pruneTombstones,
+  pruneTodos,
+  parseGistFilesPayload,
+  TODO_TOMBSTONE_MAX_AGE_MS
+} from '../js/shared/net.js';
+
+test('buildGistFilesPayload 始终输出主数据与图标两个文件', () => {
+  const files = buildGistFilesPayload({
+    rawBms: [],
+    spaceGroups: {},
+    todos: [],
+    memo: '',
+    tombstones: {},
+    nowTs: 1000,
+    settings: { theme: 'dark', customLogo: '' }
+  });
+  assert.deepEqual(Object.keys(files).sort(), ['personal_workspace_icons.json', 'personal_workspace_sync.json']);
+  const icons = JSON.parse(files['personal_workspace_icons.json'].content);
+  assert.equal(icons.customLogo, '');
+  assert.deepEqual(icons.icons, {});
+  const main = JSON.parse(files['personal_workspace_sync.json'].content);
+  assert.equal(main.settings.customLogo, '');
+});
+
+test('buildGistFilesPayload 将 base64 图标与自定义 Logo 拆分到图标文件', () => {
+  const icon = 'data:image/webp;base64,' + 'A'.repeat(40);
+  const files = buildGistFilesPayload({
+    rawBms: [
+      { id: 'b1', space: 'ai', group: 'g', title: 'T', url: 'https://example.com/a', desc: '', customIcon: icon },
+      { id: 'b2', space: 'ai', group: 'g', title: 'T2', url: 'https://example.com/b', desc: '', customIcon: 'https://cdn.example.com/x.png' }
+    ],
+    spaceGroups: {},
+    todos: [],
+    memo: '',
+    tombstones: {},
+    nowTs: 2000,
+    settings: { customLogo: 'data:image/png;base64,' + 'B'.repeat(20) }
+  });
+  const main = JSON.parse(files['personal_workspace_sync.json'].content);
+  const icons = JSON.parse(files['personal_workspace_icons.json'].content);
+  assert.equal(main.bookmarks[0].customIcon, undefined);
+  assert.equal(main.bookmarks[1].customIcon, 'https://cdn.example.com/x.png');
+  assert.equal(icons.icons['example.com/a'], icon);
+  assert.ok(icons.customLogo.startsWith('data:image/png;base64,'));
+});
+
+test('parseGistFilesPayload 从图标文件回填自定义图标与 Logo', async () => {
+  const icon = 'data:image/webp;base64,' + 'A'.repeat(40);
+  const gistJson = {
+    files: {
+      'personal_workspace_sync.json': {
+        filename: 'personal_workspace_sync.json',
+        content: JSON.stringify({
+          updatedAt: 123,
+          bookmarks: [{ id: 'b1', space: 'ai', group: 'g', title: 'T', url: 'https://example.com/a', desc: '' }],
+          settings: { theme: 'dark', customLogo: '' },
+          tombstones: {}
+        })
+      },
+      'personal_workspace_icons.json': {
+        filename: 'personal_workspace_icons.json',
+        content: JSON.stringify({ customLogo: 'data:image/png;base64,AAAA', icons: { 'example.com/a': icon } })
+      }
+    }
+  };
+  const parsed = await parseGistFilesPayload(gistJson);
+  assert.equal(parsed.bookmarks[0].customIcon, icon);
+  assert.equal(parsed.settings.customLogo, 'data:image/png;base64,AAAA');
+});
+
+test('mergeBookmarksWithTombstones 按 updatedAt 取新并保留置顶/图标', () => {
+  const now = 10_000_000;
+  const local = [{ id: 'a', url: 'https://a.com/', title: '本地A', pinned: false, updatedAt: 100 }];
+  const remote = [{ id: 'a', url: 'https://a.com/', title: '云端A', pinned: true, customIcon: 'data:image/png;base64,AAA', updatedAt: 200 }];
+  const res = mergeBookmarksWithTombstones(local, remote, {}, {}, now);
+  assert.equal(res.bookmarks.length, 1);
+  assert.equal(res.bookmarks[0].title, '云端A');
+  assert.equal(res.bookmarks[0].pinned, true);
+
+  const localNewer = [{ id: 'a', url: 'https://a.com/', title: '本地新', updatedAt: 300 }];
+  const res2 = mergeBookmarksWithTombstones(localNewer, remote, {}, {}, now);
+  assert.equal(res2.bookmarks[0].title, '本地新');
+  assert.equal(res2.bookmarks[0].pinned, true);
+  assert.equal(res2.bookmarks[0].customIcon, 'data:image/png;base64,AAA');
+});
+
+test('mergeBookmarksWithTombstones 墓碑删除旧记录、阻止远端复活，且不误删更新记录', () => {
+  const now = 10_000_000;
+  const tomb = { 'a.com': now - 5000 };
+  const oldLocal = [{ id: 'a', url: 'https://a.com/', title: 'A', updatedAt: now - 9000 }];
+  const newerLocal = [{ id: 'a', url: 'https://a.com/', title: 'A', updatedAt: now - 1000 }];
+
+  const r1 = mergeBookmarksWithTombstones(oldLocal, [], tomb, tomb, now);
+  assert.equal(r1.bookmarks.length, 0);
+  assert.equal(r1.removedByRemote, 1);
+
+  const r2 = mergeBookmarksWithTombstones(newerLocal, [], tomb, tomb, now);
+  assert.equal(r2.bookmarks.length, 1);
+
+  const r3 = mergeBookmarksWithTombstones([], [{ id: 'a', url: 'https://a.com/', title: 'A', updatedAt: now - 9000 }], tomb, {}, now);
+  assert.equal(r3.bookmarks.length, 0);
+  assert.equal(r3.skippedByLocalTomb, 1);
+});
+
+test('mergeBookmarksWithTombstones 合并双方独有书签并去重', () => {
+  const now = 10_000_000;
+  const local = [
+    { id: 'a', url: 'https://a.com/', title: 'A', updatedAt: 100 },
+    { id: 'dup', url: 'https://a.com', title: 'A-dup', updatedAt: 100 }
+  ];
+  const remote = [{ id: 'b', url: 'https://www.b.com/x/', title: 'B', updatedAt: 100 }];
+  const res = mergeBookmarksWithTombstones(local, remote, {}, {}, now);
+  assert.deepEqual(res.bookmarks.map(b => b.id).sort(), ['a', 'b']);
+  assert.equal(res.addedFromRemote, 1);
+});
+
+test('pruneTombstones 清理过期并限制数量', () => {
+  const now = 1_000_000_000_000;
+  const old = now - 91 * 24 * 60 * 60 * 1000;
+  const pruned = pruneTombstones({ 'old.com': old, 'new.com': now - 1000 }, now);
+  assert.deepEqual(Object.keys(pruned), ['new.com']);
+
+  const many = {};
+  for (let i = 0; i < 600; i++) many[`s${i}.com`] = now - i;
+  const limited = pruneTombstones(many, now);
+  assert.equal(Object.keys(limited).length, 500);
+  assert.ok('s0.com' in limited);
+});
+
+test('mergeTodos 按 updatedAt 合并并传播删除', () => {
+  const now = 10_000_000;
+  const local = [
+    { id: 't1', text: '旧文本', done: false, updatedAt: 100, deleted: false },
+    { id: 't2', text: '仅本地', done: false, updatedAt: 100, deleted: false }
+  ];
+  const remote = [
+    { id: 't1', text: '新文本', done: true, updatedAt: 200, deleted: false },
+    { id: 't3', text: '仅远端', done: false, updatedAt: 100, deleted: false }
+  ];
+  const merged = mergeTodos(local, remote, now);
+  const byId = Object.fromEntries(merged.map(t => [t.id, t]));
+  assert.equal(byId.t1.text, '新文本');
+  assert.equal(byId.t1.done, true);
+  assert.ok(byId.t2);
+  assert.ok(byId.t3);
+
+  // 远端删除（更新）应覆盖本地旧版本
+  const remoteDeleted = [{ id: 't2', text: '仅本地', done: false, updatedAt: 500, deleted: true }];
+  const merged2 = mergeTodos(local, remoteDeleted, now);
+  assert.equal(merged2.find(t => t.id === 't2').deleted, true);
+
+  // 时间相同：删除优先，避免"删了又复活"
+  const tie = mergeTodos(
+    [{ id: 't4', text: 'x', done: false, updatedAt: 100, deleted: false }],
+    [{ id: 't4', text: 'x', done: false, updatedAt: 100, deleted: true }],
+    now
+  );
+  assert.equal(tie.find(t => t.id === 't4').deleted, true);
+});
+
+test('pruneTodos 清理超过 30 天的删除墓碑，保留未删除项', () => {
+  const now = 100_000_000_000;
+  const oldDeleted = { id: 'old', text: 'x', done: false, updatedAt: now - TODO_TOMBSTONE_MAX_AGE_MS - 1, deleted: true };
+  const freshDeleted = { id: 'fresh', text: 'y', done: false, updatedAt: now - 1000, deleted: true };
+  const active = { id: 'act', text: 'z', done: false, updatedAt: now - TODO_TOMBSTONE_MAX_AGE_MS - 1, deleted: false };
+  const out = pruneTodos([oldDeleted, freshDeleted, active], now);
+  assert.deepEqual(out.map(t => t.id).sort(), ['act', 'fresh']);
+});
