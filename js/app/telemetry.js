@@ -4,7 +4,7 @@
 
 import { CNY_TABLE, DEFAULT_WEATHER_CITY, KEYS } from '../shared/constants.js';
 import { escapeHtml, extractDomain, generateId, sanitizeUrl } from '../shared/url-utils.js';
-import { fetchWithTimeout } from '../shared/net.js';
+import { fetchWithTimeout, pruneTodos } from '../shared/net.js';
 import { IS_EXTENSION, state } from './state.js';
 import { markLocalChangeAndSync, triggerScheduledSync, writeStoreInternal } from './storage.js';
 import { closeAccentPopover, closeCardContextMenu, showToast } from './ui-utils.js';
@@ -110,6 +110,7 @@ export function updateSaveStatusTimestamp(customText = '') {
 
 export function saveTodos(skipSync = false) {
   if (!skipSync) state.localUpdatedAt = Date.now();
+  state.todos = pruneTodos(state.todos);
   writeStoreInternal({ [KEYS.todos]: state.todos, [KEYS.updatedAt]: state.localUpdatedAt });
   updateSaveStatusTimestamp();
   if (!skipSync) triggerScheduledSync();
@@ -119,16 +120,17 @@ export function renderTodoList() {
   const listEl = document.getElementById('todoList');
   const badge = document.getElementById('todoPendingBadge');
   const stats = document.getElementById('todoStatsText');
-  const pending = state.todos.filter(t => !t.done).length;
+  const visible = state.todos.filter(t => !t.deleted);
+  const pending = visible.filter(t => !t.done).length;
   if (badge) { badge.textContent = pending; badge.classList.toggle('hidden', pending === 0); }
-  if (stats) stats.textContent = `${state.todos.length - pending} / ${state.todos.length} 完成`;
+  if (stats) stats.textContent = `${visible.length - pending} / ${visible.length} 完成`;
   if (!listEl) return;
 
-  if (state.todos.length === 0) {
+  if (visible.length === 0) {
     listEl.innerHTML = `<div class="py-6 text-center text-[11px] text-slate-400">暂无今日待办，输入内容按回车添加</div>`;
     return;
   }
-  listEl.innerHTML = state.todos.map(t => `
+  listEl.innerHTML = visible.map(t => `
     <div class="flex items-center justify-between gap-2 px-2 py-1.5 rounded-xl hover:bg-slate-100/80 dark:hover:bg-slate-800/70 transition group">
       <label class="flex items-center gap-2 min-w-0 flex-1 cursor-pointer">
         <input type="checkbox" data-todo-toggle="${escapeHtml(t.id)}" ${t.done ? 'checked' : ''} class="rounded accent-indigo-600 w-3.5 h-3.5 shrink-0">
@@ -383,7 +385,7 @@ export function initWeather(savedCity) {
 }
 
 export function addTodoItem(text) {
-  state.todos.unshift({ id: generateId('td'), text, done: false });
+  state.todos.unshift({ id: generateId('td'), text, done: false, deleted: false, updatedAt: Date.now() });
   saveTodos();
   renderTodoList();
 }

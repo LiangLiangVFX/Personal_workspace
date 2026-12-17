@@ -2,7 +2,8 @@
    前端主应用入口（ES Module 编排：初始化、全局事件委托与扩展存储同步监听器）
    ========================================================================== */
 
-import { DEFAULT_WEATHER_CITY, KEYS } from '../shared/constants.js';
+import { DEFAULT_WEATHER_CITY, KEYS, getAppVersion } from '../shared/constants.js';
+import { pruneTodos } from '../shared/net.js';
 import { canonicalUrlKey, sanitizeBookmarksList } from '../shared/url-utils.js';
 import { INITIAL_BOOKMARKS, INITIAL_SPACE_GROUPS, IS_EXTENSION, SPACES_CONFIG, state } from './state.js';
 import {
@@ -32,9 +33,9 @@ import {
   toggleTheme
 } from './ui-utils.js';
 import {
-  buildOfflineIconMaps,
   handleIconError,
   handleIconLoad,
+  loadOfflineIconDictionary,
   localizeRemoteCustomIcons,
   refreshBookmarkIcon,
   stripRedundantDictionaryIcons
@@ -102,13 +103,14 @@ import {
   openDataCenterModal,
   openMoveGroupModal,
   populateSelectGroups,
+  releaseLinkCheckPermission,
   resetDefaultData,
   resetUiAndCaches,
   restorePreResetSnapshot,
   saveBookmark,
   scanDuplicateBookmarks,
   togglePinBookmark,
-  undoLastDelete
+  undoLastAction
 } from './data-center.js';
 import { bindToolsEvents, closeToolModal, openToolModal } from './tools.js';
 
@@ -188,15 +190,25 @@ function bindExtensionStorageWatcher() {
     }
 
     if (state.internalWritePendingCount > 0) return;
-    let needRender = false;
+    // 按变更键做局部刷新，避免无关数据变化触发整页重绘
+    let needDock = false;
+    let needSidebar = false;
+    let needMain = false;
     if (Array.isArray(changes[KEYS.bookmarks]?.newValue)) {
       state.bookmarks = sanitizeBookmarksList(changes[KEYS.bookmarks].newValue);
       stripRedundantDictionaryIcons(false);
-      needRender = true;
+      needDock = true;
+      needSidebar = true;
+      needMain = true;
     }
     if (changes[KEYS.spaceGroups]?.newValue) {
       state.spaceGroups = { ...JSON.parse(JSON.stringify(INITIAL_SPACE_GROUPS)), ...changes[KEYS.spaceGroups].newValue };
-      needRender = true;
+      needSidebar = true;
+      needMain = true;
+    }
+    if (changes[KEYS.collapsed]?.newValue && typeof changes[KEYS.collapsed].newValue === 'object') {
+      state.collapsedGroups = changes[KEYS.collapsed].newValue;
+      needMain = true;
     }
     if (changes[KEYS.tombstones]?.newValue && typeof changes[KEYS.tombstones].newValue === 'object') {
       state.tombstones = changes[KEYS.tombstones].newValue;
@@ -208,8 +220,8 @@ function bindExtensionStorageWatcher() {
     if (typeof changes[KEYS.updatedAt]?.newValue === 'number') {
       state.localUpdatedAt = changes[KEYS.updatedAt].newValue;
     }
-    if (needRender) {
-      scheduleWorkspaceRefresh({ preserveScroll: true });
+    if (needDock || needSidebar || needMain) {
+      scheduleWorkspaceRefresh({ dock: needDock, sidebar: needSidebar, main: needMain, preserveScroll: true });
     }
   });
 }
@@ -581,22 +593,24 @@ function bindAllEvents() {
     const cb = e.target.closest('[data-todo-toggle]');
     if (!cb) return;
     const item = state.todos.find(t => t.id === cb.getAttribute('data-todo-toggle'));
-    if (item) { item.done = cb.checked; saveTodos(); renderTodoList(); }
+    if (item) { item.done = cb.checked; item.updatedAt = Date.now(); saveTodos(); renderTodoList(); }
   });
   document.getElementById('todoList')?.addEventListener('click', e => {
     const del = e.target.closest('[data-todo-del]');
     if (!del) return;
-    state.todos = state.todos.filter(t => t.id !== del.getAttribute('data-todo-del'));
-    saveTodos();
-    renderTodoList();
+    const item = state.todos.find(t => t.id === del.getAttribute('data-todo-del'));
+    if (item) { item.deleted = true; item.updatedAt = Date.now(); saveTodos(); renderTodoList(); }
   });
   document.getElementById('clearDoneTodosBtn')?.addEventListener('click', () => {
-    const before = state.todos.length;
-    state.todos = state.todos.filter(t => !t.done);
-    if (state.todos.length === before) { showToast('💡 没有已完成的待办项'); return; }
+    const nowTs = Date.now();
+    let removed = 0;
+    state.todos.forEach(t => {
+      if (!t.deleted && t.done) { t.deleted = true; t.updatedAt = nowTs; removed++; }
+    });
+    if (removed === 0) { showToast('💡 没有已完成的待办项'); return; }
     saveTodos();
     renderTodoList();
-    showToast(`🧹 已清理 ${before - state.todos.length} 条已完成待办`);
+    showToast(`🧹 已清理 ${removed} 条已完成待办`);
   });
 
   // 8) 右键菜单
@@ -644,6 +658,7 @@ function bindAllEvents() {
   document.getElementById('dcMergeDefaultBtn')?.addEventListener('click', mergeMissingDefaultBookmarks);
   document.getElementById('dcResetUiBtn')?.addEventListener('click', resetUiAndCaches);
   document.getElementById('dcRestoreSnapshotBtn')?.addEventListener('click', restorePreResetSnapshot);
+  document.getElementById('dcReleasePermBtn')?.addEventListener('click', releaseLinkCheckPermission);
   document.getElementById('dcDangerToggleBtn')?.addEventListener('click', () => {
     const box = document.getElementById('dcDangerBox');
     const arrow = document.getElementById('dcDangerArrow');
@@ -721,7 +736,7 @@ function bindAllEvents() {
   document.getElementById('toastContainer')?.addEventListener('click', e => {
     const undoBtn = e.target.closest('[data-toast-undo]');
     if (undoBtn) {
-      undoLastDelete();
+      undoLastAction();
       undoBtn.closest('.toast-animate')?.remove();
       return;
     }
@@ -742,6 +757,8 @@ function bindAllEvents() {
     if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
       if (isDialogOpen) return;
       e.preventDefault(); searchInput?.focus(); searchInput?.select();
+    } else if ((e.ctrlKey || e.metaKey) && !e.shiftKey && !isTyping && !hasOpenModal && e.key.toLowerCase() === 'z') {
+      e.preventDefault(); undoLastAction();
     } else if (e.key === '/' && !isTyping && !hasOpenModal && !e.ctrlKey && !e.metaKey && !e.altKey) {
       e.preventDefault(); searchInput?.focus(); searchInput?.select();
     } else if (!isTyping && !hasOpenModal && !e.ctrlKey && !e.metaKey && !e.altKey && /^[1-6]$/.test(e.key)) {
@@ -803,8 +820,13 @@ async function initApp() {
   if (badgeEl) {
     badgeEl.textContent = IS_EXTENSION ? 'Chrome 扩展本地存储 (chrome.storage.local)' : '浏览器本地存储 (localStorage)';
   }
+  const versionBadge = document.getElementById('appVersionBadge');
+  if (versionBadge) {
+    const ver = getAppVersion();
+    versionBadge.textContent = `v${ver.split('.').slice(0, 2).join('.')}`;
+  }
 
-  buildOfflineIconMaps();
+  await loadOfflineIconDictionary();
   const saved = await storeGetAll(Object.values(KEYS));
 
   applyThemeUI(saved[KEYS.theme] === 'light' ? 'light' : 'dark');
@@ -840,7 +862,7 @@ async function initApp() {
 
   state.collapsedGroups = (saved[KEYS.collapsed] && typeof saved[KEYS.collapsed] === 'object') ? saved[KEYS.collapsed] : {};
   state.recentVisits = Array.isArray(saved[KEYS.recentVisits]) ? saved[KEYS.recentVisits] : [];
-  state.todos = Array.isArray(saved[KEYS.todos]) ? saved[KEYS.todos] : [];
+  state.todos = pruneTodos(Array.isArray(saved[KEYS.todos]) ? saved[KEYS.todos] : []);
   state.weatherCacheMap = (saved[KEYS.weatherCache] && typeof saved[KEYS.weatherCache] === 'object') ? saved[KEYS.weatherCache] : {};
 
   if (saved[KEYS.ghSync] && typeof saved[KEYS.ghSync] === 'object') {

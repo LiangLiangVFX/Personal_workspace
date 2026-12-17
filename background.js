@@ -1,5 +1,5 @@
 /* ==========================================================================
-   个人效率工作台 OS — Manifest V3 后台服务引擎 (v11.2 · ES Module)
+   个人效率工作台 OS — Manifest V3 后台服务引擎 (v11.3 · ES Module)
    功能：单实例启动 · 右键/Alt+S 收藏(并发串行保护) · 地址栏 ws 拼音直搜 ·
          Gist 双文件分离同步 + Alarms 休眠补推 · 后台真实状态码四级死链体检
    ========================================================================== */
@@ -8,7 +8,8 @@ import {
   KEYS,
   GIST_FILENAME,
   DEFAULT_WEATHER_CITY,
-  MAX_SYNC_ICON_LENGTH
+  MAX_SYNC_ICON_LENGTH,
+  getAppVersion
 } from './js/shared/constants.js';
 import {
   generateId,
@@ -750,7 +751,7 @@ export async function executeBackgroundPush(force = false) {
     : `https://api.github.com/gists/${encodeURIComponent(cfg.gistId)}`;
 
   const body = {
-    description: 'Personal Workspace OS - Private Sync Data (v11.2)',
+    description: `Personal Workspace OS - Private Sync Data (v${getAppVersion()})`,
     files
   };
   if (isCreate) body.public = false;

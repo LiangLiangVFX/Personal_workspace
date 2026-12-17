@@ -2,7 +2,7 @@
    书签 CRUD（含 Tombstone 与撤销）、Microlink 元数据识别、数据中心与死链体检
    ========================================================================== */
 
-import { DEFAULT_WEATHER_CITY, KEYS, PRE_RESET_SNAPSHOT_KEY, SITE_METADATA_DICT } from '../shared/constants.js';
+import { DEFAULT_WEATHER_CITY, KEYS, PRE_RESET_SNAPSHOT_KEY, SITE_METADATA_DICT, getAppVersion } from '../shared/constants.js';
 import {
   canonicalUrlKey,
   escapeHtml,
@@ -20,6 +20,7 @@ import {
   INITIAL_BOOKMARKS,
   INITIAL_SPACE_GROUPS,
   IS_EXTENSION,
+  pushUndo,
   state
 } from './state.js';
 import {
@@ -155,7 +156,7 @@ export function deleteBookmark(id) {
   if (idx === -1) return;
   const target = state.bookmarks[idx];
   const removedVisit = state.recentVisits.find(r => r.id === id) || null;
-  state.lastDeletedUndo = { bm: { ...target }, index: idx, visit: removedVisit };
+  pushUndo({ type: 'bookmark-delete', bm: { ...target }, index: idx, visit: removedVisit });
 
   state.bookmarks.splice(idx, 1);
   if (!state.bookmarks.some(b => canonicalUrlKey(b.url) === canonicalUrlKey(target.url))) {
@@ -169,25 +170,55 @@ export function deleteBookmark(id) {
   showToast(`🗑️ 已删除「${target.title}」`, { label: '↩️ 撤销', duration: 5500 });
 }
 
-export function undoLastDelete() {
-  if (!state.lastDeletedUndo) return;
-  const { bm, index, visit } = state.lastDeletedUndo;
-  state.lastDeletedUndo = null;
-  clearTombstones([bm.url]);
-  if (!state.bookmarks.some(b => b.id === bm.id)) {
-    const safeIdx = Math.min(Math.max(0, index), state.bookmarks.length);
-    state.bookmarks.splice(safeIdx, 0, { ...bm, updatedAt: Date.now() });
-    if (!state.spaceGroups[bm.space]) state.spaceGroups[bm.space] = [];
-    if (!state.spaceGroups[bm.space].includes(bm.group)) state.spaceGroups[bm.space].push(bm.group);
+export function undoLastAction() {
+  const entry = state.undoStack.pop();
+  if (!entry) {
+    showToast('💡 没有可撤销的操作');
+    return false;
   }
-  if (visit && !state.recentVisits.some(r => r.id === visit.id)) {
-    state.recentVisits.unshift(visit);
-    writeStoreInternal({ [KEYS.recentVisits]: state.recentVisits });
+  if (entry.type === 'bookmark-delete') {
+    const { bm, index, visit } = entry;
+    clearTombstones([bm.url]);
+    if (!state.bookmarks.some(b => b.id === bm.id)) {
+      const safeIdx = Math.min(Math.max(0, index), state.bookmarks.length);
+      state.bookmarks.splice(safeIdx, 0, { ...bm, updatedAt: Date.now() });
+      if (!state.spaceGroups[bm.space]) state.spaceGroups[bm.space] = [];
+      if (!state.spaceGroups[bm.space].includes(bm.group)) state.spaceGroups[bm.space].push(bm.group);
+    }
+    if (visit && !state.recentVisits.some(r => r.id === visit.id)) {
+      state.recentVisits.unshift(visit);
+      writeStoreInternal({ [KEYS.recentVisits]: state.recentVisits });
+    }
+    saveCoreState();
+    renderWorkspaceViews({ preserveScroll: true });
+    showToast(`↩️ 已恢复书签「${bm.title}」`);
+    return true;
   }
-  saveCoreState();
-  renderWorkspaceViews({ preserveScroll: true });
-  showToast(`↩️ 已恢复书签「${bm.title}」`);
+  if (entry.type === 'group-delete') {
+    const { spaceId, groupName, groupIndex, movedIds } = entry;
+    if (!state.spaceGroups[spaceId]) state.spaceGroups[spaceId] = [];
+    if (!state.spaceGroups[spaceId].includes(groupName)) {
+      const insertAt = Math.min(Math.max(0, groupIndex), state.spaceGroups[spaceId].length);
+      state.spaceGroups[spaceId].splice(insertAt, 0, groupName);
+    }
+    const idSet = new Set(movedIds);
+    state.bookmarks.forEach(b => {
+      if (idSet.has(b.id) && b.space === spaceId) {
+        b.group = groupName;
+        b.updatedAt = Date.now();
+      }
+    });
+    if (state.currentGroup === entry.fallbackGroup) state.currentGroup = 'all';
+    saveCoreState();
+    renderWorkspaceViews({ preserveScroll: true });
+    showToast(`↩️ 已恢复分组「${groupName}」及其书签`);
+    return true;
+  }
+  return false;
 }
+
+// 兼容旧调用名
+export const undoLastDelete = undoLastAction;
 
 export function togglePinBookmark(id) {
   const bm = state.bookmarks.find(b => b.id === id);
@@ -258,6 +289,22 @@ export function confirmMoveBookmarkGroup() {
   closeMoveGroupModal();
 }
 
+const LINK_CHECK_ORIGINS = ['https://*/*', 'http://*/*'];
+
+export async function releaseLinkCheckPermission() {
+  if (!IS_EXTENSION || !chrome.permissions?.remove) {
+    showToast('💡 仅扩展环境可管理探测权限');
+    return;
+  }
+  try {
+    const removed = await chrome.permissions.remove({ origins: LINK_CHECK_ORIGINS });
+    showToast(removed ? '🔓 已释放全网探测权限（下次体检时会重新询问）' : '💡 当前未授予全网探测权限');
+  } catch {
+    showToast('⚠️ 释放权限失败，请稍后重试');
+  }
+  refreshMaintenanceUI();
+}
+
 export async function refreshMaintenanceUI() {
   document.getElementById('dcDangerBox')?.classList.add('hidden');
   const arrow = document.getElementById('dcDangerArrow');
@@ -268,6 +315,15 @@ export async function refreshMaintenanceUI() {
     resetBtn.textContent = INITIAL_BOOKMARKS.length > 0
       ? `🔄 恢复默认 (${INITIAL_BOOKMARKS.length}条)`
       : '🔄 恢复出厂默认';
+  }
+
+  const releaseBtn = document.getElementById('dcReleasePermBtn');
+  if (releaseBtn) {
+    let granted = false;
+    if (IS_EXTENSION && chrome.permissions?.contains) {
+      try { granted = await chrome.permissions.contains({ origins: LINK_CHECK_ORIGINS }); } catch {}
+    }
+    releaseBtn.classList.toggle('hidden', !granted);
   }
 
   const snapBtn = document.getElementById('dcRestoreSnapshotBtn');
@@ -373,7 +429,7 @@ export async function checkDeadLinks() {
   let hasFullOriginPerm = false;
   if (IS_EXTENSION && chrome.permissions?.request) {
     try {
-      hasFullOriginPerm = await chrome.permissions.request({ origins: ['https://*/*', 'http://*/*'] });
+      hasFullOriginPerm = await chrome.permissions.request({ origins: LINK_CHECK_ORIGINS });
     } catch {
       hasFullOriginPerm = false;
     }
@@ -556,7 +612,7 @@ export async function exportData() {
     if (b.icon && b.icon !== findOfflineBase64(b.url)) item.icon = b.icon;
     return item;
   });
-  const payload = { version: 11.2, spaceGroups: state.spaceGroups, bookmarks: cleanBookmarks, todos: state.todos, memo, tombstones: state.tombstones, settings };
+  const payload = { version: getAppVersion(), spaceGroups: state.spaceGroups, bookmarks: cleanBookmarks, todos: state.todos, memo, tombstones: state.tombstones, settings };
   const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
@@ -693,7 +749,7 @@ export function savePreResetSnapshot() {
   writeStoreInternal({ [PRE_RESET_SNAPSHOT_KEY]: snapshot });
 
   try {
-    const blob = new Blob([JSON.stringify({ version: 11.2, ...snapshot }, null, 2)], { type: 'application/json' });
+    const blob = new Blob([JSON.stringify({ version: getAppVersion(), ...snapshot }, null, 2)], { type: 'application/json' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;

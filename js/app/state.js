@@ -41,7 +41,7 @@ export const state = {
   contextMenuBmId: null,
   kbdSelectedIndex: -1,
   currentToolType: '',
-  lastDeletedUndo: null,
+  undoStack: [],
   linkCheckAbortController: null,
   activeLinkCheckPort: null,
 
@@ -71,6 +71,14 @@ export const offlineIconMapByUrl = new Map();
 export const offlineIconMapByHost = new Map();
 export const hdUpgradedCache = new Map();
 export const iconBustMap = new Map();
+
+export const UNDO_STACK_LIMIT = 20;
+
+/** 压入一步可撤销操作（仅内存，最多保留 20 步） */
+export function pushUndo(entry) {
+  state.undoStack.push({ ...entry, ts: Date.now() });
+  if (state.undoStack.length > UNDO_STACK_LIMIT) state.undoStack.shift();
+}
 
 export const toolSessionCache = {
   json: '',

@@ -8,7 +8,8 @@ import {
   MAX_SYNC_ICON_LENGTH,
   MAX_SYNC_LOGO_LENGTH,
   TOMBSTONE_MAX_AGE_MS,
-  TOMBSTONE_MAX_COUNT
+  TOMBSTONE_MAX_COUNT,
+  getAppVersion
 } from './constants.js';
 import { canonicalUrlKey, sanitizeBookmarksList, sanitizeImageSrc } from './url-utils.js';
 
@@ -131,7 +132,7 @@ export function buildGistFilesPayload({ rawBms, spaceGroups, todos, memo, settin
   const cleanSettings = { ...(settings || {}), customLogo: '' };
 
   const mainPayload = {
-    version: 11.2,
+    version: getAppVersion(),
     updatedAt: nowTs,
     spaceGroups: spaceGroups || {},
     bookmarks: cleanBookmarks,
@@ -145,11 +146,53 @@ export function buildGistFilesPayload({ rawBms, spaceGroups, todos, memo, settin
     [GIST_FILENAME]: { content: JSON.stringify(mainPayload, null, 2) },
     // 始终写入图标文件：即使为空也覆盖旧文件，避免删除自定义 Logo/图标后在云端"复活"
     [GIST_ICONS_FILENAME]: {
-      content: JSON.stringify({ version: 11.2, updatedAt: nowTs, customLogo: rawLogo, icons: iconsMap })
+      content: JSON.stringify({ version: getAppVersion(), updatedAt: nowTs, customLogo: rawLogo, icons: iconsMap })
     }
   };
 
   return files;
+}
+
+export const TODO_TOMBSTONE_MAX_AGE_MS = 30 * 24 * 60 * 60 * 1000;
+
+export function normalizeTodo(t) {
+  if (!t || typeof t !== 'object' || !t.id) return null;
+  return {
+    ...t,
+    text: typeof t.text === 'string' ? t.text : '',
+    done: !!t.done,
+    updatedAt: typeof t.updatedAt === 'number' ? t.updatedAt : 0,
+    deleted: !!t.deleted
+  };
+}
+
+export function pruneTodos(list, now = Date.now()) {
+  if (!Array.isArray(list)) return [];
+  return list
+    .map(normalizeTodo)
+    .filter(Boolean)
+    .filter(t => !(t.deleted && t.updatedAt > 0 && now - t.updatedAt > TODO_TOMBSTONE_MAX_AGE_MS));
+}
+
+/**
+ * 待办真同步合并：按 id 取 updatedAt 更新的一方；时间相同则"删除优先"，
+ * 防止已删除的待办在合并时复活。已删除记录保留 30 天后由 pruneTodos 物理清理。
+ */
+export function mergeTodos(localTodos, remoteTodos, now = Date.now()) {
+  const map = new Map();
+  const put = raw => {
+    const t = normalizeTodo(raw);
+    if (!t) return;
+    const cur = map.get(t.id);
+    if (!cur) { map.set(t.id, t); return; }
+    const curTs = cur.updatedAt || 0;
+    const newTs = t.updatedAt || 0;
+    if (newTs > curTs) map.set(t.id, t);
+    else if (newTs === curTs && t.deleted && !cur.deleted) map.set(t.id, t);
+  };
+  (Array.isArray(localTodos) ? localTodos : []).forEach(put);
+  (Array.isArray(remoteTodos) ? remoteTodos : []).forEach(put);
+  return pruneTodos(Array.from(map.values()), now);
 }
 
 export function mergeBookmarksWithTombstones(localBms, remoteBms, localTombs = {}, remoteTombs = {}, now = Date.now()) {

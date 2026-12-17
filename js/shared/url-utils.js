@@ -27,12 +27,31 @@ export function extractDomain(url) {
   }
 }
 
+// 常见营销/追踪参数：比较与去重时剔除，避免同一页面因参数不同被重复收录
+const TRACKING_PARAM_RE = /^(utm_.+|spm|fbclid|gclid|dclid|msclkid|yclid|mc_cid|mc_eid|igshid|ref|ref_src|ref_url|vd_source|share_source|share_medium)$/i;
+
+export function stripTrackingParams(search) {
+  const raw = String(search || '').replace(/^\?/, '');
+  if (!raw) return '';
+  const params = new URLSearchParams(raw);
+  let removed = false;
+  Array.from(params.keys()).forEach(k => {
+    if (TRACKING_PARAM_RE.test(k)) {
+      params.delete(k);
+      removed = true;
+    }
+  });
+  if (!removed) return search.toLowerCase();
+  const rest = params.toString();
+  return rest ? `?${rest.toLowerCase()}` : '';
+}
+
 export function canonicalUrlKey(url) {
   try {
     const u = new URL(url);
     return u.hostname.replace(/^www\./, '').toLowerCase() +
       u.pathname.replace(/\/+$/, '').toLowerCase() +
-      u.search.toLowerCase();
+      stripTrackingParams(u.search);
   } catch {
     return normalizeUrl(url);
   }

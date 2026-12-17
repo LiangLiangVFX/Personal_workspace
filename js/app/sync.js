@@ -2,14 +2,16 @@
    GitHub 私有 Gist 双文件分离同步与 Tombstone-aware 三路无损智能合并引擎
    ========================================================================== */
 
-import { DEFAULT_WEATHER_CITY, KEYS, MAX_SYNC_LOGO_LENGTH } from '../shared/constants.js';
+import { DEFAULT_WEATHER_CITY, KEYS, MAX_SYNC_LOGO_LENGTH, getAppVersion } from '../shared/constants.js';
 import { sanitizeBookmarksList, sanitizeImageSrc } from '../shared/url-utils.js';
 import {
   buildGhHeaders,
   buildGistFilesPayload,
   fetchWithTimeout,
   mergeBookmarksWithTombstones,
-  parseGistFilesPayload
+  mergeTodos,
+  parseGistFilesPayload,
+  pruneTodos
 } from '../shared/net.js';
 import { INITIAL_SPACE_GROUPS, IS_EXTENSION, state } from './state.js';
 import { getGroupsForSpace, flushStorageWrites, saveCoreState, storeGetAll, writeStoreInternal } from './storage.js';
@@ -160,7 +162,7 @@ export function applySyncPayload(data) {
     state.tombstones = data.tombstones;
   }
   if (Array.isArray(data.todos)) {
-    state.todos = data.todos;
+    state.todos = pruneTodos(data.todos);
     saveTodos(true);
     renderTodoList();
   }
@@ -262,7 +264,7 @@ async function executePushStandalone(silent, force, { keepalive = false } = {}) 
     const endpoint = isCreate
       ? 'https://api.github.com/gists'
       : `https://api.github.com/gists/${encodeURIComponent(state.ghSyncConfig.gistId)}`;
-    const body = { description: 'Personal Workspace OS - Private Sync Data (v11.2)', files };
+    const body = { description: `Personal Workspace OS - Private Sync Data (v${getAppVersion()})`, files };
     if (isCreate) body.public = false;
     const bodyStr = JSON.stringify(body);
     const canKeepalive = keepalive && new TextEncoder().encode(bodyStr).length < 60000;
@@ -371,27 +373,25 @@ export async function mergeConflictWithRemote() {
     });
 
     const remoteTodos = Array.isArray(remoteData.todos) ? remoteData.todos : [];
-    const localTodoIds = new Set(state.todos.map(t => t.id));
-    const localTodoTexts = new Set(state.todos.map(t => (t.text || '').trim().toLowerCase()));
-    let addedTodos = 0;
-    remoteTodos.forEach(rt => {
-      const normText = (rt.text || '').trim().toLowerCase();
-      if (!localTodoIds.has(rt.id) && !localTodoTexts.has(normText)) {
-        state.todos.push(rt);
-        localTodoIds.add(rt.id);
-        localTodoTexts.add(normText);
-        addedTodos++;
-      }
-    });
+    const beforeVisibleTodoIds = new Set(state.todos.filter(t => !t.deleted).map(t => t.id));
+    const mergedTodos = mergeTodos(state.todos, remoteTodos, Date.now());
+    const afterVisibleTodos = mergedTodos.filter(t => !t.deleted);
+    const addedTodos = afterVisibleTodos.filter(t => !beforeVisibleTodoIds.has(t.id)).length;
+    const removedTodos = Array.from(beforeVisibleTodoIds).filter(id => !afterVisibleTodos.some(t => t.id === id)).length;
+    state.todos = mergedTodos;
 
     const area = document.getElementById('quickMemoArea');
     const localMemo = (area ? area.value : '').trim();
     const remoteMemo = (typeof remoteData.memo === 'string' ? remoteData.memo : '').trim();
     let mergedMemo = localMemo;
+    let memoBothKept = false;
     if (remoteMemo && remoteMemo !== localMemo) {
       if (!localMemo) mergedMemo = remoteMemo;
       else if (remoteMemo.includes(localMemo)) mergedMemo = remoteMemo;
-      else if (!localMemo.includes(remoteMemo)) mergedMemo = `${localMemo}\n\n--- [另一台设备合并] ---\n${remoteMemo}`;
+      else if (!localMemo.includes(remoteMemo)) {
+        mergedMemo = `${localMemo}\n\n--- [云端便签副本 · 合并保留] ---\n${remoteMemo}`;
+        memoBothKept = true;
+      }
     }
     if (area) area.value = mergedMemo;
 
@@ -418,6 +418,8 @@ export async function mergeConflictWithRemote() {
     if (mergedResult.addedFromRemote > 0) summaryParts.push(`补入 ${mergedResult.addedFromRemote} 条书签`);
     if (mergedResult.removedByRemote > 0) summaryParts.push(`同步删除 ${mergedResult.removedByRemote} 条`);
     if (addedTodos > 0) summaryParts.push(`${addedTodos} 条待办`);
+    if (removedTodos > 0) summaryParts.push(`同步删除 ${removedTodos} 条待办`);
+    if (memoBothKept) summaryParts.push('便签保留双方副本');
     const summaryTxt = summaryParts.length > 0 ? summaryParts.join('、') : '数据一致';
 
     if (pushed) {

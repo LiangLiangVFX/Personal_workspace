@@ -31,6 +31,34 @@ import { showToast } from './ui-utils.js';
 
 const OFFICIAL_BRAND_ENTRIES = Object.entries(OFFICIAL_BRAND_SVGS);
 const ICON_LOCALIZE_CONCURRENCY = 4;
+let offlineIconScriptPromise = null;
+
+/**
+ * 按需异步加载 242KB 的离线图标字典（js/bookmarks-data.js），避免首屏 HTML 解析阻塞。
+ * 若页面已提前加载过（window.DEFAULT_BOOKMARKS 存在）则直接建索引。
+ */
+export function loadOfflineIconDictionary() {
+  if (Array.isArray(window.DEFAULT_BOOKMARKS)) {
+    buildOfflineIconMaps();
+    return Promise.resolve(true);
+  }
+  if (offlineIconScriptPromise) return offlineIconScriptPromise;
+  offlineIconScriptPromise = new Promise(resolve => {
+    const script = document.createElement('script');
+    script.src = 'js/bookmarks-data.js';
+    script.async = true;
+    script.onload = () => {
+      buildOfflineIconMaps();
+      resolve(true);
+    };
+    script.onerror = () => {
+      offlineIconScriptPromise = null;
+      resolve(false);
+    };
+    (document.head || document.documentElement).appendChild(script);
+  });
+  return offlineIconScriptPromise;
+}
 
 export function buildOfflineIconMaps() {
   if (!Array.isArray(window.DEFAULT_BOOKMARKS)) return;

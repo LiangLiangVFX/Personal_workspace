@@ -4,7 +4,7 @@
 
 import { BUILTIN_TOOLS, KEYS } from '../shared/constants.js';
 import { escapeHtml, extractDomain, sanitizeUrl } from '../shared/url-utils.js';
-import { SPACES_CONFIG, state } from './state.js';
+import { SPACES_CONFIG, pushUndo, state } from './state.js';
 import { getGroupsForSpace, markLocalChangeAndSync, saveCoreState, writeStoreInternal } from './storage.js';
 import {
   applyRightPanelUI,
@@ -619,6 +619,12 @@ export async function deleteGroup(spaceId, groupName) {
     danger: true
   });
   if (!confirmed) return;
+
+  const groupIndex = (state.spaceGroups[spaceId] || []).indexOf(groupName);
+  const movedIds = state.bookmarks
+    .filter(b => b.space === spaceId && b.group === groupName)
+    .map(b => b.id);
+  pushUndo({ type: 'group-delete', spaceId, groupName, groupIndex, fallbackGroup, movedIds });
 
   state.bookmarks.forEach(b => { if (b.space === spaceId && b.group === groupName) b.group = fallbackGroup; });
   state.spaceGroups[spaceId] = (state.spaceGroups[spaceId] || []).filter(g => g !== groupName);

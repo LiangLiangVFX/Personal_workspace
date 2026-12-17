@@ -2,6 +2,19 @@
    前后台共享常量定义（严格保持 ws_v10_* / ws_v11_* 存储键向后兼容）
    ========================================================================== */
 
+export const FALLBACK_VERSION = '11.3.0';
+
+/** 版本号单一真源：扩展环境读取 manifest，网页降级环境回退到常量 */
+export function getAppVersion() {
+  try {
+    if (typeof chrome !== 'undefined' && chrome.runtime?.getManifest) {
+      const v = chrome.runtime.getManifest()?.version;
+      if (v) return v;
+    }
+  } catch {}
+  return FALLBACK_VERSION;
+}
+
 export const KEYS = {
   bookmarks: 'ws_v10_bookmarks',
   spaceGroups: 'ws_v10_space_groups',
