@@ -22,7 +22,7 @@ jobs:
         run: |
           mkdir -p dist
           zip -r "dist/personal-workspace-os-${GITHUB_REF_NAME}.zip" \
-            manifest.json background.js index.html logo.png css js icons
+            manifest.json background.js index.html logo.png css js
       - name: Create GitHub Release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}

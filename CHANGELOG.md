@@ -2,6 +2,9 @@
 
 ## v12.0.0 — 2026-12-17
 
+### Fixed
+- 恢复使用项目原始 `logo.png` 与 `manifest.json` 图标声明，移除自动生成的图标资产
+
 ### Added
 - **多维 `#Tag` 标签系统**：书签支持 `tags`（最多 8 个，自动去重/去 `#` 前缀/限长 24）；编辑弹窗新增标签输入；卡片展示可点击标签；搜索框输入 `#UE5` 或多标签 `#UE5 #材质` 跨空间聚合筛选；同步随 `updatedAt` 合并（远端清空标签可生效）
 - **全局命令面板（`Ctrl/Cmd + K`）**：聚合书签（加权 + 拼音）、本地工具、快捷指令（`>` 前缀：主题切换、上传/拉取云端、导出备份、死链体检、数据中心、管理模式、右栏面板）；站内无结果时回退为「按 Enter 使用外部引擎搜索」；`↑↓` 选择、`Enter` 执行、`Esc` 关闭
@@ -27,7 +30,6 @@
 - `data-center.js` 拆分为门面 + `js/app/data/{bookmark-crud,link-checker,backup-io}.js`，对外导出保持不变
 - 浏览器书签 HTML 导入：解析 `bookmarks.html`（Netscape 格式），支持文件夹嵌套建组 / 归入指定分组、规范化 URL 去重与导入前预览
 - 快捷键速查面板（`?` 打开、`Esc` 关闭）
-- 高清扩展图标资产：`icons/logo.svg` 与 16/32/48/128 PNG（`scripts/gen-icons.mjs` 零依赖生成），`manifest.json` 声明 4 套尺寸，根 `logo.png` 升级为 128px
 
 ### Changed
 - 首次无本地主题记录时跟随系统 `prefers-color-scheme`，手动切换后以本地记录为准
@@ -36,7 +38,7 @@
 - 撤销删除书签 / 删除分组时反向清理墓碑、刷新 `updatedAt` 并标记本地变更触发同步
 - 墓碑合并前对双方 Key 做 `canonicalUrlKey` 归一化（兼容升级前无协议旧墓碑 Key）
 - 追踪参数清洗列表收敛为 `utm_*` / `spm` / `fbclid` / `gclid` / `dclid` / `msclkid` / `mc_cid` / `vd_source`，保留 `ref` 等可能承载业务语义的参数
-- Release 工作流按白名单打包运行时文件（含 `icons/`，剔除 tests / package*.json / .github / scripts）
+- Release 工作流按白名单打包运行时文件（剔除 tests / package*.json / .github）
 
 ### Tests
 - 单测扩充至 42 例：新增图标库降级与迁移、图标懒加载去重、墓碑 Key 归一化、图标哈希、`bookmarks.html` 解析与去重

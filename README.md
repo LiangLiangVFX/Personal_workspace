@@ -55,7 +55,6 @@ npm run lint
 
 - 扩展本体无构建步骤：修改后在 `chrome://extensions` 重新加载即可
 - 单元测试覆盖 `net.js`（合并/墓碑/待办/Prompt/Gist 拆装/图标哈希）、`url-utils.js`、`pinyin.js`、`zip-store.js`、`search.js`（含 `#tag` 检索）、`icon-db.js` 与图标迁移/懒加载、`bookmarks-html.js`、`tags.js`、`prompt-library.js`（模板变量）、`command-palette.js`
-- 重新生成图标资产：`node scripts/gen-icons.mjs`
 - GitHub Actions：`CI` 在 Push / PR 时运行单测；推送 `v*` 标签自动按白名单打包扩展 zip 并发布 Release
 
 ## 目录结构
@@ -64,7 +63,6 @@ npm run lint
 manifest.json           MV3 配置（storage / unlimitedStorage / tabs / contextMenus / favicon / alarms）
 background.js           Service Worker：快捷收藏、omnibox、死链探测、Gist 推送与重试
 index.html              单页应用结构
-icons/                  扩展图标（logo.svg + icon-16/32/48/128.png，由 scripts/gen-icons.mjs 生成）
 css/                    style.css（入口）+ utilities / components / effects（手写原子类，无 CDN）
 js/
 ├── default-bookmarks.js    window.WS_DEFAULT_DATA：默认空间、分组、168 条种子书签
@@ -76,7 +74,6 @@ js/
     ├── tools/              8 个工具子模块 + shared.js
     ├── data-center.js      数据中心门面（统一导出）
     └── data/               bookmark-crud.js · link-checker.js · backup-io.js · bookmarks-html.js
-scripts/                gen-icons.mjs（零依赖生成图标资产）
 tests/                  node:test 单元测试
 ```
 
