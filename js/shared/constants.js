@@ -2,7 +2,7 @@
    前后台共享常量定义（严格保持 ws_v10_* / ws_v11_* 存储键向后兼容）
    ========================================================================== */
 
-export const FALLBACK_VERSION = '12.0.0';
+export const FALLBACK_VERSION = '12.1.0';
 
 /** 版本号单一真源：扩展环境读取 manifest，网页降级环境回退到常量 */
 export function getAppVersion() {

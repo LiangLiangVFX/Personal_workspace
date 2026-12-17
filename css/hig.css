@@ -1,0 +1,116 @@
+/* ==========================================================================
+   HIG 可访问性与对比度精修（依据 apple-design-skill 的 tokens / 检查清单）
+   - 文字对比度：正文级文本 ≥ 4.5:1（浅色模式弱化文本由 #94a3b8 提升到 #5b6b82）
+   - 主题色拆分为 --accent（高光/装饰）、--accent-fill（白字按钮底色 ≥ 4.5:1）、
+     --accent-text-light / --accent-text-dark（文本与徽标 ≥ 4.5:1）
+   - 焦点可见：所有可交互元素统一 2px 强调色焦点环
+   - 触控目标：粗指针设备上图标按钮 / 标签 / 关闭按钮 ≥ 44×44
+   - 动效偏好：prefers-reduced-motion 下关闭动画与过渡
+   ========================================================================== */
+
+:root {
+  --accent-fill: #4f46e5;
+  --accent-sec-fill: #7c3aed;
+  --accent-text-light: #4338ca;
+  --accent-text-dark: #818cf8;
+  --lg-ease: cubic-bezier(0.32, 0.72, 0, 1);
+  --lg-dur: 0.34s;
+}
+[data-accent="indigo"] {
+  --accent-fill: #4f46e5;
+  --accent-sec-fill: #7c3aed;
+  --accent-text-light: #4338ca;
+  --accent-text-dark: #818cf8;
+}
+[data-accent="violet"] {
+  --accent-fill: #7c3aed;
+  --accent-sec-fill: #db2777;
+  --accent-text-light: #6d28d9;
+  --accent-text-dark: #a78bfa;
+}
+[data-accent="cyan"] {
+  --accent-fill: #0e7490;
+  --accent-sec-fill: #2563eb;
+  --accent-text-light: #0e7490;
+  --accent-text-dark: #22d3ee;
+}
+[data-accent="emerald"] {
+  --accent-fill: #047857;
+  --accent-sec-fill: #0e7490;
+  --accent-text-light: #047857;
+  --accent-text-dark: #34d399;
+}
+[data-accent="rose"] {
+  --accent-fill: #be123c;
+  --accent-sec-fill: #c2410c;
+  --accent-text-light: #be123c;
+  --accent-text-dark: #fb7185;
+}
+
+/* 白字强调按钮与渐变徽章使用对比度达标底色 */
+.theme-solid-bg { background-color: var(--accent-fill, var(--accent)) !important; }
+.theme-grad-bg {
+  background: linear-gradient(135deg, var(--accent-fill, var(--accent)), var(--accent-sec-fill, var(--accent-sec))) !important;
+}
+.dock-item-active {
+  background: linear-gradient(135deg, var(--accent-fill, var(--accent)), var(--accent-sec-fill, var(--accent-sec))) !important;
+}
+.engine-tab-active { background-color: var(--accent-fill, var(--accent)) !important; }
+.theme-text { color: var(--accent-text-light, var(--accent)) !important; }
+.dark .theme-text { color: var(--accent-text-dark, var(--accent)) !important; }
+.theme-badge { color: var(--accent-text-light, var(--accent)) !important; }
+.dark .theme-badge { color: var(--accent-text-dark, var(--accent)) !important; }
+
+/* 弱化文本对比度：浅色模式 #94a3b8 -> #5b6b82（白底 5.4:1 / slate-100 4.95:1） */
+html:not(.dark) .text-slate-400 { color: #5b6b82; }
+html:not(.dark) .placeholder-slate-400::placeholder { color: #5b6b82; }
+/* 深色模式 secondary 文本 #64748b -> #94a3b8（暗底 7.7:1 / 卡片 6.97:1） */
+.dark .dark\:text-slate-500 { color: #94a3b8; }
+.dark .dark\:placeholder-slate-500::placeholder { color: #8b9ab0; }
+
+/* 焦点可见：覆盖按钮 / 链接 / 输入 / 自定义 tabindex 元素 */
+button:focus-visible,
+select:focus-visible,
+a:focus-visible,
+input:focus-visible,
+textarea:focus-visible,
+[tabindex]:focus-visible {
+  outline: 2px solid var(--accent-fill, var(--accent));
+  outline-offset: 2px;
+}
+
+/* 粗指针（触屏）设备：关键控件命中区域不小于 44×44 */
+@media (pointer: coarse) {
+  .icon-tool-btn {
+    width: 2.75rem;
+    height: 2.75rem;
+  }
+  .engine-tab {
+    min-height: 2.75rem;
+    padding-left: 0.875rem;
+    padding-right: 0.875rem;
+  }
+  .modal-close-btn {
+    width: 2.75rem;
+    height: 2.75rem;
+  }
+  .quick-tag-btn {
+    min-height: 2.25rem;
+    padding-top: 0.375rem;
+    padding-bottom: 0.375rem;
+  }
+  .lg-tabs {
+    padding: 0.3rem;
+  }
+}
+
+/* 减少动态效果：关闭动画与过渡（liquid-glass.js 同步冻结弹簧与透镜动画） */
+@media (prefers-reduced-motion: reduce) {
+  html:focus-within { scroll-behavior: auto; }
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

@@ -6,6 +6,7 @@
 import { state, toolSessionCache } from './state.js';
 import { showToast } from './ui-utils.js';
 import { loadImageFilesToActiveTool } from './tools/shared.js';
+import { enhanceLiquidControls } from './liquid-glass.js';
 
 export const TOOL_LOADERS = {
   json: () => import('./tools/json-formatter.js'),
@@ -44,6 +45,7 @@ export async function openToolModal(type) {
     if (state.currentToolType !== type) return;
     if (title) title.textContent = mod.title || '🛠️ 本地工具';
     mod.mount(body, createToolContext());
+    enhanceLiquidControls(body);
     modal.classList.remove('hidden');
   } catch (err) {
     console.error('工具模块加载失败:', err);

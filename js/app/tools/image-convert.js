@@ -34,7 +34,7 @@ export function mount(container, ctx) {
         </div>
         <div>
           <label class="block text-slate-400 mb-1">画质: <span id="convQualityLabel" class="font-mono theme-text">${escapeHtml(ctx.toolSessionCache.convQuality)}%</span></label>
-          <input type="range" id="convQuality" min="10" max="100" value="${escapeHtml(ctx.toolSessionCache.convQuality)}" class="w-full accent-indigo-600 mt-2">
+          <input type="range" id="convQuality" data-lg-slider min="10" max="100" value="${escapeHtml(ctx.toolSessionCache.convQuality)}" class="w-full accent-indigo-600 mt-2">
         </div>
       </div>
       <div id="convInfoBadge" class="p-2.5 rounded-xl bg-slate-100 dark:bg-slate-800/70 font-mono text-slate-500 text-center">支持一次拖入多张图片批量转 WebP / 压缩，或按 Ctrl+V 粘贴截图</div>

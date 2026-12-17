@@ -1,5 +1,29 @@
 # Changelog
 
+## v12.1.0 — 2026-12-17
+
+### Added
+- **Liquid Glass 液态玻璃交互层**（`js/app/liquid-glass.js` + `css/liquid-glass.css`，零依赖 Vanilla 移植，不引入 React/WebGL 库）：
+  - 主按钮弹簧物理：悬停双相位"呼吸"、按压膨胀、松手果冻回弹；`data-lg-pull` 按钮支持按住拖拽橡皮筋回弹（拖拽超过 6px 自动吞掉 click 防误触）
+  - 指针跟随镜面高光：功能层玻璃表面与主按钮的 `--lg-x / --lg-y` 高光随光标移动
+  - 玻璃分段标签：搜索引擎切换胶囊的弹簧滑动指示器（`MutationObserver` 跟随 `.engine-tab-active`）
+  - 玻璃开关：数据中心「自动同步」复选框增强为 44×26 玻璃开关，保留原生表单语义与键盘可达
+  - 玻璃滑块：工具箱「圆角半径」「输出画质」滑块增强为玻璃轨道 + 弹簧滑块球
+  - 滑动确认条：破坏性确认弹窗新增「向右滑动确认」轨道，旋钮内置 **WebGL2 折射透镜**（色散/菲涅尔边缘/指针光源，失败自动降级 CSS 玻璃球），支持 `← → End Home` 键盘操作
+- **`css/hig.css`（Apple HIG 可访问性精修）**：
+  - 主题色拆分为 `--accent`（装饰/高光）、`--accent-fill` / `--accent-sec-fill`（白字按钮底色 ≥ 4.5:1）、`--accent-text-light` / `--accent-text-dark`（主题文本与徽标 ≥ 4.5:1）
+  - 浅色模式弱化文本 `#94a3b8 → #5b6b82`（白底 5.4:1），深色模式 `dark:text-slate-500 → #94a3b8`（暗底 7.7:1）
+  - `:focus-visible` 焦点环扩展到按钮/链接/输入/自定义 tabindex 元素
+  - 粗指针设备关键控件命中区 ≥ 44×44（HIG iOS 最小触控目标）
+  - `prefers-reduced-motion` / `prefers-reduced-transparency` / `prefers-contrast` 完整降级
+
+### Changed
+- 功能层（弹窗 / 命令面板 / 浮层 / Toast）升级为 Regular 液态玻璃材质：`blur(28px) saturate(1.45)` + 半透明填充 + 发丝高光边；内容卡片按 HIG 分层原则保持非玻璃材质
+- 主按钮使用对比度达标底色，主题文本使用可读性更高的主题文本色
+
+### Tests
+- 单测扩充至 59 例：新增弹簧物理收敛/果冻回弹/回归原点与 `clamp` 测试
+
 ## v12.0.0 — 2026-12-17
 
 ### Fixed

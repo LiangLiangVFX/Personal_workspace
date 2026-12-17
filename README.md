@@ -13,6 +13,8 @@
 - **右侧仪表盘**：实时时钟、三路容灾天气、春节倒计时、灵感便签、今日待办、最近访问足迹
 - **数据中心**：JSON 备份导出/导入、浏览器 `bookmarks.html` 导入、Chrome 原生书签直读导入（可选权限）、重复网址扫描、四级死链体检、补全默认书签、重置前快照、恢复出厂 / 清空本机
 - **多维标签**：书签支持最多 8 个 `#Tag`，点击卡片标签或搜索 `#UE5` 即可跨空间聚合筛选
+- **Liquid Glass 交互层**：主按钮弹簧呼吸/按压/拖拽回弹、指针跟随高光、玻璃分段标签、玻璃开关/滑块、破坏性操作滑动确认条（含 WebGL2 折射透镜旋钮，降级安全，零依赖）
+- **可访问性**：HIG 对比度达标主题色、浅/深色弱化文本对比度修正、统一 `:focus-visible` 焦点环、触屏 44×44 命中区、`prefers-reduced-motion/transparency/contrast` 降级
 
 ## 安装
 
@@ -63,13 +65,15 @@ npm run lint
 manifest.json           MV3 配置（storage / unlimitedStorage / tabs / contextMenus / favicon / alarms）
 background.js           Service Worker：快捷收藏、omnibox、死链探测、Gist 推送与重试
 index.html              单页应用结构
-css/                    style.css（入口）+ utilities / components / effects（手写原子类，无 CDN）
+css/                    style.css（入口）+ effects / components / utilities / liquid-glass / hig（手写样式，无 CDN）
 js/
 ├── default-bookmarks.js    window.WS_DEFAULT_DATA：默认空间、分组、168 条种子书签
 ├── bookmarks-data.js       window.DEFAULT_BOOKMARKS：离线图标字典（按需异步加载）
 ├── shared/                 constants.js · net.js · url-utils.js · pinyin.js
 └── app/
     ├── main / state / storage / sync / render / search / icons / icon-db / telemetry / dnd / ui-utils / zip-store
+    ├── liquid-glass.js   液态玻璃交互引擎（弹簧按钮/开关/滑块/分段标签/滑动确认+WebGL2 透镜）
+    ├── command-palette.js 全局命令面板
     ├── tools.js            工具箱路由（动态 import 懒加载）
     ├── tools/              8 个工具子模块 + shared.js
     ├── data-center.js      数据中心门面（统一导出）

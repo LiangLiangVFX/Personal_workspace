@@ -44,7 +44,7 @@
               <p class="text-[11px] text-slate-400 dark:text-slate-500">Creator &amp; Dev OS</p>
             </div>
           </div>
-          <span id="appVersionBadge" class="text-[10px] font-mono px-2 py-1 rounded-lg bg-slate-100 dark:bg-slate-800/90 text-slate-500 dark:text-slate-400 border border-slate-200/60 dark:border-slate-700/60">v12.0</span>
+          <span id="appVersionBadge" class="text-[10px] font-mono px-2 py-1 rounded-lg bg-slate-100 dark:bg-slate-800/90 text-slate-500 dark:text-slate-400 border border-slate-200/60 dark:border-slate-700/60">v12.1</span>
         </div>
       </div>
 
@@ -169,7 +169,7 @@
               <div class="flex items-center gap-1.5 shrink-0 ml-2">
                 <button type="button" id="clearSearchBtn" aria-label="清空搜索" class="hidden w-7 h-7 rounded-lg hover:bg-slate-200/60 dark:hover:bg-slate-800 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 text-xs flex items-center justify-center transition">✕</button>
                 <kbd class="hidden sm:inline-block text-[11px] font-mono text-slate-400 dark:text-slate-500 bg-slate-200/70 dark:bg-slate-800 border border-slate-300/60 dark:border-slate-700 px-2 py-1 rounded-lg">/</kbd>
-                <button type="submit" id="searchSubmitBtn" class="px-5 py-2 rounded-xl theme-solid-bg hover:opacity-90 active:scale-95 text-white text-xs sm:text-sm font-semibold transition-all shadow-sm">
+                <button type="submit" id="searchSubmitBtn" data-lg-pull="true" class="px-5 py-2 rounded-xl theme-solid-bg hover:opacity-90 active:scale-95 text-white text-xs sm:text-sm font-semibold transition-all shadow-sm">
                   筛选
                 </button>
               </div>
@@ -586,13 +586,13 @@
           </div>
 
           <label class="flex items-center gap-2 text-[11px] font-semibold text-slate-600 dark:text-slate-300 cursor-pointer select-none">
-            <input type="checkbox" id="ghAutoSyncToggle" checked class="rounded accent-indigo-600 w-3.5 h-3.5">
+            <input type="checkbox" id="ghAutoSyncToggle" data-lg-switch checked class="rounded accent-indigo-600 w-3.5 h-3.5">
             <span>后台防漏传 · 唤醒自动拉取 · 冲突无损智能合并</span>
           </label>
 
           <div class="grid grid-cols-3 gap-1.5 pt-1">
             <button type="button" id="ghSaveConfigBtn" class="py-1.5 px-2 rounded-xl bg-slate-200 dark:bg-slate-700 hover:opacity-90 font-semibold transition">💾 保存配置</button>
-            <button type="button" id="ghPushBtn" class="py-1.5 px-2 rounded-xl theme-solid-bg text-white hover:opacity-90 font-semibold transition">⬆️ 立即上传</button>
+            <button type="button" id="ghPushBtn" data-lg-pull="true" class="py-1.5 px-2 rounded-xl theme-solid-bg text-white hover:opacity-90 font-semibold transition">⬆️ 立即上传</button>
             <button type="button" id="ghPullBtn" class="py-1.5 px-2 rounded-xl bg-indigo-500/15 hover:bg-indigo-500 hover:text-white text-indigo-600 dark:text-indigo-300 border border-indigo-500/30 font-semibold transition">⬇️ 立即拉取</button>
           </div>
         </div>
@@ -765,9 +765,10 @@
       <p id="dialogModalMessage" class="text-xs text-slate-600 dark:text-slate-300 leading-relaxed whitespace-pre-line"></p>
       <form id="dialogModalForm" class="space-y-3">
         <input type="text" id="dialogModalInput" class="hidden field-input text-sm" autocomplete="off">
+        <div id="dialogSlideConfirm" class="hidden"></div>
         <div class="flex justify-end gap-2 pt-1">
           <button type="button" id="cancelDialogModalBtn" class="px-3.5 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-xs font-medium transition">取消</button>
-          <button type="submit" id="confirmDialogModalBtn" class="px-4 py-2 rounded-xl theme-solid-bg text-white text-xs font-semibold shadow-sm hover:opacity-90 transition">确定</button>
+          <button type="submit" id="confirmDialogModalBtn" data-lg-pull="true" class="px-4 py-2 rounded-xl theme-solid-bg text-white text-xs font-semibold shadow-sm hover:opacity-90 transition">确定</button>
         </div>
       </form>
     </div>

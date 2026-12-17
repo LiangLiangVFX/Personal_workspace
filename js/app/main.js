@@ -120,6 +120,7 @@ import {
 } from './data-center.js';
 import { bindToolsEvents, closeToolModal, openToolModal } from './tools.js';
 import { createCommandPalette } from './command-palette.js';
+import { initLiquidGlass } from './liquid-glass.js';
 
 setSyncScheduler(scheduleAutoSync);
 setStorageErrorHandler(msg => showToast(msg, { duration: 4800 }));
@@ -1010,6 +1011,7 @@ async function initApp() {
   }
 
   switchSpace('home', 'all');
+  initLiquidGlass();
   initClockAndCNY();
   initWeather(saved[KEYS.city] || DEFAULT_WEATHER_CITY);
   updateSyncBadgeUI();

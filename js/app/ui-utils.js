@@ -6,6 +6,7 @@ import { FALLBACK_FAVICON_SVG, KEYS } from '../shared/constants.js';
 import { escapeHtml, sanitizeImageSrc } from '../shared/url-utils.js';
 import { state } from './state.js';
 import { markLocalChangeAndSync, writeStoreInternal } from './storage.js';
+import { destroySlideToConfirm, mountSlideToConfirm } from './liquid-glass.js';
 
 const LOGO_CANDIDATES = ['logo.png', 'logo.svg', 'logo.webp', 'logo.jpg'];
 let logoCandidateIdx = 0;
@@ -159,6 +160,12 @@ function finishActiveDialog(value) {
   if (!activeDialogSession) return;
   const { resolve, cancelledValue } = activeDialogSession;
   activeDialogSession = null;
+  destroySlideToConfirm();
+  const slideWrap = document.getElementById('dialogSlideConfirm');
+  if (slideWrap) {
+    slideWrap.classList.add('hidden');
+    slideWrap.innerHTML = '';
+  }
   document.getElementById('dialogModal')?.classList.add('hidden');
   resolve(value === undefined ? cancelledValue : value);
 }
@@ -224,6 +231,22 @@ function showInteractiveDialog({ mode, title, message, placeholder = '', default
     } else {
       inputEl.classList.add('hidden');
       inputEl.value = '';
+    }
+  }
+
+  // 破坏性确认操作：额外提供玻璃「滑动确认」条（防误触，可键盘操作，原确认按钮仍可用）
+  const slideWrap = document.getElementById('dialogSlideConfirm');
+  if (slideWrap) {
+    destroySlideToConfirm();
+    slideWrap.innerHTML = '';
+    if (mode === 'confirm' && danger) {
+      slideWrap.classList.remove('hidden');
+      mountSlideToConfirm(slideWrap, {
+        label: `向右滑动以${confirmText}`,
+        onConfirm: () => finishActiveDialog(true)
+      });
+    } else {
+      slideWrap.classList.add('hidden');
     }
   }
 

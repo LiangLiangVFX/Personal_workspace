@@ -18,7 +18,7 @@ export function mount(container, ctx) {
       <div id="radiusBatchBar" class="hidden p-2.5 rounded-xl bg-slate-100 dark:bg-slate-800/70 space-y-2"></div>
       <div class="flex items-center gap-3">
         <span class="font-semibold shrink-0">圆角半径:</span>
-        <input type="range" id="radiusSlider" min="0" max="200" value="${escapeHtml(ctx.toolSessionCache.radiusVal)}" class="flex-1 accent-indigo-600">
+        <input type="range" id="radiusSlider" data-lg-slider min="0" max="200" value="${escapeHtml(ctx.toolSessionCache.radiusVal)}" class="flex-1 accent-indigo-600">
         <span id="radiusValLabel" class="font-mono font-bold theme-text w-12 text-right">${escapeHtml(ctx.toolSessionCache.radiusVal)}px</span>
       </div>
       <div data-img-dropzone="radius" class="flex flex-col items-center justify-center bg-slate-100 dark:bg-slate-900/90 rounded-2xl p-4 border-2 border-dashed border-slate-300 dark:border-slate-700 transition">

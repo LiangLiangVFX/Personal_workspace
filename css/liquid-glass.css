@@ -1,0 +1,405 @@
+/* ==========================================================================
+   Liquid Glass 液态玻璃交互层（零依赖 Vanilla 移植）
+   参考 Liquid Glass UI 的交互模型：弹簧物理按压 / 可拖拽回弹 / 玻璃开关 /
+   玻璃滑块 / 滑动确认 / 玻璃分段标签 / 指针跟随高光。
+   遵循 Apple HIG 分层原则：玻璃只用于「功能层」（弹窗 / 命令面板 / 浮层 / 控件），
+   内容层卡片（.bookmark-card）保持原有材质不叠加玻璃。
+   ========================================================================== */
+
+/* ---------- 1. 功能层玻璃表面（Regular 变体：blur 28px / saturate 1.45 / 半透明填充） ---------- */
+.modal-backdrop .specular-card,
+#commandPalette .specular-card,
+#accentColorPopover,
+#recentVisitsPopover,
+#cardContextMenu,
+#toastContainer .toast-animate {
+  background-color: rgba(255, 255, 255, 0.74);
+  background-image: radial-gradient(280px circle at var(--lg-x, 50%) var(--lg-y, 0%), rgba(255, 255, 255, 0.5), transparent 70%);
+  border: 1px solid rgba(255, 255, 255, 0.68);
+  box-shadow:
+    0 24px 60px -18px rgba(15, 23, 42, 0.32),
+    0 4px 14px -4px rgba(15, 23, 42, 0.1),
+    inset 0 1px 0 rgba(255, 255, 255, 0.88),
+    inset 0 -1px 0 rgba(15, 23, 42, 0.05);
+  backdrop-filter: blur(28px) saturate(1.45);
+  -webkit-backdrop-filter: blur(28px) saturate(1.45);
+}
+
+.dark .modal-backdrop .specular-card,
+.dark #commandPalette .specular-card,
+.dark #accentColorPopover,
+.dark #recentVisitsPopover,
+.dark #cardContextMenu,
+.dark #toastContainer .toast-animate {
+  background-color: rgba(15, 21, 36, 0.7);
+  background-image: radial-gradient(280px circle at var(--lg-x, 50%) var(--lg-y, 0%), rgba(255, 255, 255, 0.14), transparent 70%);
+  border-color: rgba(255, 255, 255, 0.12);
+  box-shadow:
+    0 28px 70px -18px rgba(0, 0, 0, 0.65),
+    0 6px 18px -6px rgba(0, 0, 0, 0.45),
+    inset 0 1px 0 rgba(255, 255, 255, 0.14),
+    inset 0 -1px 0 rgba(0, 0, 0, 0.35);
+}
+
+/* 不支持 backdrop-filter 或开启「降低透明度」时回退为不透明表面 */
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .modal-backdrop .specular-card,
+  #commandPalette .specular-card,
+  #accentColorPopover,
+  #recentVisitsPopover,
+  #cardContextMenu,
+  #toastContainer .toast-animate { background-color: #ffffff; background-image: none; }
+  .dark .modal-backdrop .specular-card,
+  .dark #commandPalette .specular-card,
+  .dark #accentColorPopover,
+  .dark #recentVisitsPopover,
+  .dark #cardContextMenu,
+  .dark #toastContainer .toast-animate { background-color: #111726; }
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  .modal-backdrop .specular-card,
+  #commandPalette .specular-card,
+  #accentColorPopover,
+  #recentVisitsPopover,
+  #cardContextMenu,
+  #toastContainer .toast-animate,
+  .lg-tabs,
+  .lg-slide {
+    background-color: #ffffff !important;
+    background-image: none !important;
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+  }
+  .dark .modal-backdrop .specular-card,
+  .dark #commandPalette .specular-card,
+  .dark #accentColorPopover,
+  .dark #recentVisitsPopover,
+  .dark #cardContextMenu,
+  .dark #toastContainer .toast-animate,
+  .dark .lg-tabs,
+  .dark .lg-slide { background-color: #111726 !important; }
+  .modal-backdrop { background-color: rgba(0, 0, 0, 0.78); backdrop-filter: none; -webkit-backdrop-filter: none; }
+}
+
+@media (prefers-contrast: more) {
+  .modal-backdrop .specular-card,
+  #commandPalette .specular-card,
+  #accentColorPopover,
+  #recentVisitsPopover,
+  #cardContextMenu,
+  #toastContainer .toast-animate {
+    border-color: rgba(15, 23, 42, 0.55);
+    background-color: rgba(255, 255, 255, 0.94);
+  }
+  .dark .modal-backdrop .specular-card,
+  .dark #commandPalette .specular-card,
+  .dark #accentColorPopover,
+  .dark #recentVisitsPopover,
+  .dark #cardContextMenu,
+  .dark #toastContainer .toast-animate {
+    border-color: rgba(255, 255, 255, 0.5);
+    background-color: rgba(15, 21, 36, 0.94);
+  }
+}
+
+/* ---------- 2. 主按钮玻璃按压（呼吸 / 按压 / 拖拽回弹，由 liquid-glass.js 驱动弹簧） ---------- */
+button.theme-solid-bg,
+button[data-lg-btn] {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  transform-origin: center;
+  will-change: transform;
+  user-select: none;
+  -webkit-user-select: none;
+  transition: opacity 0.2s ease, box-shadow 0.25s ease, background-color 0.25s ease, filter 0.2s ease !important;
+  background-image: radial-gradient(140px circle at var(--lg-x, 50%) var(--lg-y, 0%), rgba(255, 255, 255, 0.4), transparent 65%);
+  box-shadow:
+    0 6px 16px -6px rgba(var(--accent-rgb), 0.55),
+    inset 0 1px 0 rgba(255, 255, 255, 0.38),
+    inset 0 -1px 0 rgba(0, 0, 0, 0.14);
+}
+button.theme-solid-bg:hover,
+button[data-lg-btn]:hover {
+  box-shadow:
+    0 10px 22px -6px rgba(var(--accent-rgb), 0.6),
+    inset 0 1px 0 rgba(255, 255, 255, 0.5),
+    inset 0 -1px 0 rgba(0, 0, 0, 0.14);
+}
+button.theme-solid-bg.lg-pulling,
+button[data-lg-btn].lg-pulling { cursor: grabbing; }
+
+/* ---------- 3. 玻璃分段标签（搜索引擎切换） ---------- */
+.lg-tabs {
+  position: relative;
+  padding: 0.25rem;
+  border-radius: 9999px;
+  background-color: rgba(241, 245, 249, 0.72);
+  border: 1px solid rgba(255, 255, 255, 0.65);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.85), 0 4px 14px -6px rgba(15, 23, 42, 0.18);
+  backdrop-filter: blur(20px) saturate(1.4);
+  -webkit-backdrop-filter: blur(20px) saturate(1.4);
+  gap: 0.25rem !important;
+}
+.dark .lg-tabs {
+  background-color: rgba(15, 21, 36, 0.62);
+  border-color: rgba(255, 255, 255, 0.1);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.1), 0 6px 18px -8px rgba(0, 0, 0, 0.6);
+}
+.lg-tabs .engine-tab {
+  position: relative;
+  z-index: 1;
+  transition: color 0.25s ease, background-color 0.2s ease;
+}
+.lg-tabs .engine-tab:hover,
+.dark .lg-tabs .engine-tab:hover { background-color: transparent; }
+.lg-tabs .engine-tab-active {
+  background: transparent !important;
+  color: #ffffff !important;
+  box-shadow: none !important;
+}
+.lg-tab-indicator {
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: 0;
+  border-radius: 9999px;
+  background: linear-gradient(135deg, var(--accent-fill, var(--accent)), var(--accent-sec-fill, var(--accent-sec)));
+  box-shadow:
+    0 4px 12px -2px rgba(var(--accent-rgb), 0.55),
+    inset 0 1px 0 rgba(255, 255, 255, 0.45),
+    inset 0 -1px 0 rgba(0, 0, 0, 0.15);
+  transition: transform 0.34s cubic-bezier(0.32, 0.72, 0, 1), width 0.34s cubic-bezier(0.32, 0.72, 0, 1), height 0.34s cubic-bezier(0.32, 0.72, 0, 1);
+  pointer-events: none;
+  will-change: transform, width;
+}
+
+/* ---------- 4. 玻璃开关（增强 input[type=checkbox][data-lg-switch]） ---------- */
+.lg-switch {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  width: 2.75rem;
+  height: 1.625rem;
+  flex-shrink: 0;
+  border-radius: 9999px;
+}
+.lg-switch-input {
+  position: absolute !important;
+  inset: 0;
+  width: 100% !important;
+  height: 100% !important;
+  margin: 0 !important;
+  opacity: 0;
+  cursor: pointer;
+  z-index: 2;
+}
+.lg-switch-track {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  overflow: hidden;
+  background: rgba(148, 163, 184, 0.32);
+  border: 1px solid rgba(255, 255, 255, 0.6);
+  box-shadow: inset 0 1px 3px rgba(15, 23, 42, 0.18), inset 0 0 0 1px rgba(15, 23, 42, 0.06);
+  transition: background 0.3s cubic-bezier(0.32, 0.72, 0, 1), border-color 0.3s ease;
+}
+.dark .lg-switch-track {
+  background: rgba(148, 163, 184, 0.22);
+  border-color: rgba(255, 255, 255, 0.12);
+}
+.lg-switch.is-on .lg-switch-track {
+  background: linear-gradient(135deg, var(--accent-fill, var(--accent)), var(--accent-sec-fill, var(--accent-sec)));
+  border-color: rgba(255, 255, 255, 0.45);
+  box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.18), 0 4px 12px -4px rgba(var(--accent-rgb), 0.6);
+}
+.lg-switch-knob {
+  position: absolute;
+  top: 50%;
+  left: 0.125rem;
+  width: 1.25rem;
+  height: 1.25rem;
+  border-radius: 9999px;
+  transform: translate(0, -50%);
+  background: radial-gradient(circle at 32% 28%, #ffffff, rgba(255, 255, 255, 0.84) 55%, rgba(226, 232, 240, 0.92));
+  box-shadow: 0 2px 6px rgba(15, 23, 42, 0.28), inset 0 1px 0 rgba(255, 255, 255, 0.95), inset 0 -1px 1px rgba(15, 23, 42, 0.12);
+  transition: transform 0.42s cubic-bezier(0.34, 1.56, 0.64, 1), width 0.2s ease;
+  pointer-events: none;
+}
+.lg-switch.is-on .lg-switch-knob { transform: translate(1.25rem, -50%); }
+.lg-switch:active .lg-switch-knob { width: 1.5rem; }
+.lg-switch.is-on:active .lg-switch-knob { transform: translate(1rem, -50%); }
+.lg-switch-input:focus-visible + .lg-switch-track {
+  outline: 2px solid var(--accent-fill, var(--accent));
+  outline-offset: 2px;
+}
+
+/* ---------- 5. 玻璃滑块（增强 input[type=range][data-lg-slider]） ---------- */
+.lg-slider {
+  position: relative;
+  display: block;
+  width: 100%;
+  height: 1.75rem;
+  --lg-pct: 0%;
+  touch-action: none;
+}
+.lg-slider-input {
+  position: absolute !important;
+  inset: 0;
+  width: 100% !important;
+  height: 100% !important;
+  margin: 0 !important;
+  opacity: 0;
+  cursor: pointer;
+  z-index: 3;
+}
+.lg-slider-track {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 50%;
+  height: 0.5rem;
+  transform: translateY(-50%);
+  border-radius: 9999px;
+  overflow: hidden;
+  background: rgba(148, 163, 184, 0.28);
+  border: 1px solid rgba(255, 255, 255, 0.55);
+  box-shadow: inset 0 1px 2px rgba(15, 23, 42, 0.18);
+  pointer-events: none;
+}
+.dark .lg-slider-track {
+  background: rgba(148, 163, 184, 0.18);
+  border-color: rgba(255, 255, 255, 0.1);
+}
+.lg-slider-fill {
+  height: 100%;
+  width: var(--lg-pct);
+  border-radius: inherit;
+  background: linear-gradient(90deg, var(--accent-fill, var(--accent)), var(--accent-sec-fill, var(--accent-sec)));
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.35);
+}
+.lg-slider-thumb {
+  position: absolute;
+  top: 50%;
+  left: var(--lg-pct);
+  width: 1.375rem;
+  height: 1.375rem;
+  border-radius: 9999px;
+  transform: translate(-50%, -50%);
+  background: radial-gradient(circle at 32% 28%, #ffffff, rgba(255, 255, 255, 0.86) 50%, rgba(203, 213, 225, 0.92));
+  border: 1px solid rgba(255, 255, 255, 0.85);
+  box-shadow: 0 3px 10px rgba(15, 23, 42, 0.28), inset 0 1px 0 rgba(255, 255, 255, 0.95), inset 0 -1px 2px rgba(15, 23, 42, 0.14);
+  transition: transform 0.3s cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 0.2s ease;
+  pointer-events: none;
+  z-index: 2;
+}
+.lg-slider:active .lg-slider-thumb {
+  transform: translate(-50%, -50%) scale(1.18);
+  box-shadow: 0 4px 14px rgba(var(--accent-rgb), 0.45), inset 0 1px 0 #ffffff;
+}
+.lg-slider-input:focus-visible ~ .lg-slider-thumb {
+  outline: 2px solid var(--accent-fill, var(--accent));
+  outline-offset: 2px;
+}
+
+/* ---------- 6. 滑动确认条（破坏性操作防误触，含 WebGL2 折射透镜旋钮） ---------- */
+.lg-slide {
+  position: relative;
+  height: 3rem;
+  border-radius: 9999px;
+  overflow: hidden;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  background: rgba(148, 163, 184, 0.18);
+  border: 1px solid rgba(255, 255, 255, 0.55);
+  box-shadow: inset 0 1px 3px rgba(15, 23, 42, 0.14);
+}
+.dark .lg-slide {
+  background: rgba(148, 163, 184, 0.12);
+  border-color: rgba(255, 255, 255, 0.1);
+}
+.lg-slide-track {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0 3rem;
+}
+.lg-slide-fill {
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  width: 0;
+  background: linear-gradient(90deg, rgba(244, 63, 94, 0.26), rgba(244, 63, 94, 0.5));
+  pointer-events: none;
+}
+.lg-slide-label {
+  position: relative;
+  z-index: 1;
+  font-size: 11px;
+  font-weight: 600;
+  color: #5b6b82;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  pointer-events: none;
+  transition: opacity 0.2s ease;
+}
+.dark .lg-slide-label { color: #cbd5e1; }
+.lg-slide.is-complete .lg-slide-label { opacity: 0; }
+.lg-slide-knob {
+  position: absolute;
+  top: 0.1875rem;
+  left: 0.1875rem;
+  width: 2.625rem;
+  height: 2.625rem;
+  border-radius: 9999px;
+  border: 0;
+  padding: 0;
+  z-index: 2;
+  overflow: hidden;
+  cursor: grab;
+  touch-action: none;
+  transform: translate3d(0, 0, 0);
+  background: radial-gradient(circle at 32% 28%, rgba(255, 255, 255, 0.96), rgba(226, 232, 240, 0.78) 55%, rgba(148, 163, 184, 0.75));
+  box-shadow: 0 4px 12px rgba(15, 23, 42, 0.3), inset 0 1px 0 rgba(255, 255, 255, 0.95), inset 0 -2px 4px rgba(15, 23, 42, 0.18);
+}
+.lg-slide-knob.is-springing { transition: transform 0.46s cubic-bezier(0.34, 1.45, 0.64, 1); }
+.lg-slide-knob:active { cursor: grabbing; }
+.lg-slide-knob:focus-visible {
+  outline: 2px solid var(--accent-fill, var(--accent));
+  outline-offset: 2px;
+}
+.lg-slide-lens {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  border-radius: inherit;
+  pointer-events: none;
+  z-index: 0;
+  opacity: 0;
+}
+.lg-slide-knob.has-lens .lg-slide-lens { opacity: 1; }
+.lg-slide-knob-icon {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: 100%;
+  color: #334155;
+  font-weight: 800;
+  font-size: 15px;
+  text-shadow: 0 1px 0 rgba(255, 255, 255, 0.6);
+  pointer-events: none;
+}
+.lg-slide-knob.has-lens .lg-slide-knob-icon {
+  color: #ffffff;
+  text-shadow: 0 1px 2px rgba(15, 23, 42, 0.55);
+}
