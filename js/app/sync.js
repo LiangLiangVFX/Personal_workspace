@@ -10,8 +10,10 @@ import {
   fetchWithTimeout,
   hashString,
   mergeBookmarksWithTombstones,
+  mergePrompts,
   mergeTodos,
   parseGistFilesPayload,
+  prunePrompts,
   pruneTodos
 } from '../shared/net.js';
 import { INITIAL_SPACE_GROUPS, IS_EXTENSION, state } from './state.js';
@@ -169,6 +171,10 @@ export async function applySyncPayload(data) {
     saveTodos(true);
     renderTodoList();
   }
+  if (Array.isArray(data.prompts)) {
+    state.prompts = prunePrompts(data.prompts);
+    writeStoreInternal({ [KEYS.prompts]: state.prompts });
+  }
   if (typeof data.memo === 'string') {
     const area = document.getElementById('quickMemoArea');
     if (area) area.value = data.memo;
@@ -258,6 +264,7 @@ async function executePushStandalone(silent, force, { keepalive = false } = {}) 
       rawBms: state.bookmarks,
       spaceGroups: state.spaceGroups,
       todos: state.todos,
+      prompts: state.prompts,
       memo: document.getElementById('quickMemoArea')?.value || '',
       tombstones: state.tombstones,
       nowTs,
@@ -393,6 +400,14 @@ export async function mergeConflictWithRemote() {
     const removedTodos = Array.from(beforeVisibleTodoIds).filter(id => !afterVisibleTodos.some(t => t.id === id)).length;
     state.todos = mergedTodos;
 
+    const remotePrompts = Array.isArray(remoteData.prompts) ? remoteData.prompts : [];
+    const beforeVisiblePromptIds = new Set(state.prompts.filter(p => !p.deleted).map(p => p.id));
+    const mergedPrompts = mergePrompts(state.prompts, remotePrompts, Date.now());
+    const afterVisiblePrompts = mergedPrompts.filter(p => !p.deleted);
+    const addedPrompts = afterVisiblePrompts.filter(p => !beforeVisiblePromptIds.has(p.id)).length;
+    const removedPrompts = Array.from(beforeVisiblePromptIds).filter(id => !afterVisiblePrompts.some(p => p.id === id)).length;
+    state.prompts = mergedPrompts;
+
     const area = document.getElementById('quickMemoArea');
     const localMemo = (area ? area.value : '').trim();
     const remoteMemo = (typeof remoteData.memo === 'string' ? remoteData.memo : '').trim();
@@ -417,6 +432,7 @@ export async function mergeConflictWithRemote() {
     stripRedundantDictionaryIcons(false);
     saveTodos(true);
     renderTodoList();
+    writeStoreInternal({ [KEYS.prompts]: state.prompts });
     flushMemoWriteNow(mergedMemo, true);
     updateMemoCount(mergedMemo);
     saveCoreState(true);
@@ -432,6 +448,8 @@ export async function mergeConflictWithRemote() {
     if (mergedResult.removedByRemote > 0) summaryParts.push(`同步删除 ${mergedResult.removedByRemote} 条`);
     if (addedTodos > 0) summaryParts.push(`${addedTodos} 条待办`);
     if (removedTodos > 0) summaryParts.push(`同步删除 ${removedTodos} 条待办`);
+    if (addedPrompts > 0) summaryParts.push(`新增 ${addedPrompts} 条片段`);
+    if (removedPrompts > 0) summaryParts.push(`同步删除 ${removedPrompts} 条片段`);
     if (memoBothKept) summaryParts.push('便签保留双方副本');
     const summaryTxt = summaryParts.length > 0 ? summaryParts.join('、') : '数据一致';
 

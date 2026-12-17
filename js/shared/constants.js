@@ -2,7 +2,7 @@
    前后台共享常量定义（严格保持 ws_v10_* / ws_v11_* 存储键向后兼容）
    ========================================================================== */
 
-export const FALLBACK_VERSION = '11.4.0';
+export const FALLBACK_VERSION = '12.0.0';
 
 /** 版本号单一真源：扩展环境读取 manifest，网页降级环境回退到常量 */
 export function getAppVersion() {
@@ -38,7 +38,8 @@ export const KEYS = {
   tombstones: 'ws_v11_tombstones',
   syncMeta: 'ws_v11_sync_meta',
   iconMigrated: 'ws_v11_icon_migrated',
-  iconSyncHash: 'ws_v11_icon_sync_hash'
+  iconSyncHash: 'ws_v11_icon_sync_hash',
+  prompts: 'ws_v11_prompts'
 };
 
 export const PRE_RESET_SNAPSHOT_KEY = 'ws_v11_pre_reset_snapshot';
@@ -95,7 +96,8 @@ export const BUILTIN_TOOLS = [
   { id: 'tool-palette', title: '图片吸管取色 & 主色聚类调色板', desc: '支持 Ctrl+V 粘贴/拖拽原画，吸取 UE5 线性色值并智能聚类提取 6 大主色调', icon: '🎨', type: 'palette' },
   { id: 'tool-converter', title: '本地图片格式转换 & 批量压缩', desc: '支持多图拖入与 Ctrl+V 贴图，纯本地批量互转 WebP/PNG/JPG 并打包导出', icon: '🔄', type: 'converter' },
   { id: 'tool-cgcalc', title: 'CG 帧率时间码 & 分辨率计算', desc: '动画帧数(Frames)与时间码(24/25/30/60fps)互转，以及 16:9 / 21:9 画幅像素换算', icon: '🎬', type: 'cgcalc' },
-  { id: 'tool-codec', title: '编码加解密 & 强密码生成', desc: '基于标准 UTF-8 的 Base64 / URL 编解码与高强度随机安全密钥一键生成', icon: '🔐', type: 'codec' }
+  { id: 'tool-codec', title: '编码加解密 & 强密码生成', desc: '基于标准 UTF-8 的 Base64 / URL 编解码与高强度随机安全密钥一键生成', icon: '🔐', type: 'codec' },
+  { id: 'tool-prompt', title: 'Prompt / 参数片段库（变量模板）', desc: '本地管理 AI 绘画 / LLM Prompt、UE5 命令与 FFmpeg 参数模板，自动识别 {{变量}} 占位符并一键填充复制', icon: '📚', type: 'prompt' }
 ];
 
 export const OFFICIAL_BRAND_SVGS = {

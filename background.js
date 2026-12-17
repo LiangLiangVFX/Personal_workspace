@@ -1,5 +1,5 @@
 /* ==========================================================================
-   个人效率工作台 OS — Manifest V3 后台服务引擎 (v11.4 · ES Module)
+   个人效率工作台 OS — Manifest V3 后台服务引擎 (v12.0 · ES Module)
    功能：单实例启动 · 右键/Alt+S 收藏(并发串行保护) · 地址栏 ws 拼音直搜 ·
          Gist 双文件分离同步 + Alarms 休眠补推 · 后台真实状态码四级死链体检
    ========================================================================== */
@@ -7,6 +7,7 @@
 import {
   KEYS,
   GIST_FILENAME,
+  GIST_ICONS_FILENAME,
   DEFAULT_WEATHER_CITY,
   MAX_SYNC_ICON_LENGTH,
   getAppVersion
@@ -677,7 +678,7 @@ chrome.runtime.onConnect.addListener(port => {
 // ==================== 5. GitHub 私有 Gist 后台可靠推送（双文件分离 + Alarms 补推） ====================
 export async function executeBackgroundPush(force = false) {
   const allKeys = [
-    KEYS.bookmarks, KEYS.spaceGroups, KEYS.todos, KEYS.memo, KEYS.updatedAt, KEYS.ghSync,
+    KEYS.bookmarks, KEYS.spaceGroups, KEYS.todos, KEYS.prompts, KEYS.memo, KEYS.updatedAt, KEYS.ghSync,
     KEYS.theme, KEYS.accent, KEYS.rightPanel, KEYS.city, KEYS.collapsed, KEYS.customLogo,
     KEYS.tombstones, KEYS.iconSyncHash
   ];
@@ -744,6 +745,7 @@ export async function executeBackgroundPush(force = false) {
     rawBms,
     spaceGroups: saved[KEYS.spaceGroups] || {},
     todos: saved[KEYS.todos],
+    prompts: saved[KEYS.prompts],
     memo: saved[KEYS.memo],
     tombstones,
     nowTs,

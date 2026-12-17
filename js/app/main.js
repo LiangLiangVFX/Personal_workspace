@@ -3,7 +3,7 @@
    ========================================================================== */
 
 import { DEFAULT_WEATHER_CITY, KEYS, getAppVersion } from '../shared/constants.js';
-import { pruneTodos } from '../shared/net.js';
+import { prunePrompts, pruneTodos } from '../shared/net.js';
 import { canonicalUrlKey, sanitizeBookmarksList } from '../shared/url-utils.js';
 import { INITIAL_BOOKMARKS, INITIAL_SPACE_GROUPS, IS_EXTENSION, SPACES_CONFIG, state } from './state.js';
 import {
@@ -57,7 +57,7 @@ import {
   switchSpace,
   toggleRightPanel
 } from './render.js';
-import { bindNavDropDelegation, clearAllDragClasses, finishDragUpdate, moveBookmarkTo, toggleEditMode } from './dnd.js';
+import { bindNavDropDelegation, bindPointerDrag, clearAllDragClasses, finishDragUpdate, moveBookmarkTo, toggleEditMode } from './dnd.js';
 import {
   addTodoItem,
   changeWeatherCity,
@@ -103,6 +103,7 @@ import {
   exportData,
   handleBookmarksHtmlFile,
   importData,
+  importFromChromeBookmarks,
   mergeMissingDefaultBookmarks,
   openBookmarkModal,
   openDataCenterModal,
@@ -118,6 +119,7 @@ import {
   undoLastAction
 } from './data-center.js';
 import { bindToolsEvents, closeToolModal, openToolModal } from './tools.js';
+import { createCommandPalette } from './command-palette.js';
 
 setSyncScheduler(scheduleAutoSync);
 setStorageErrorHandler(msg => showToast(msg, { duration: 4800 }));
@@ -153,6 +155,21 @@ const searchHandlers = createSearchHandlers({
   renderMainContent,
   openToolModal,
   openBookmarkUrl
+});
+
+const commandPalette = createCommandPalette({
+  onCommand: id => {
+    if (id === 'theme') toggleTheme();
+    else if (id === 'sync-push') { saveGhSyncConfigFromModal(false).then(() => pushToGist(false, true)); }
+    else if (id === 'sync-pull') { saveGhSyncConfigFromModal(false).then(() => pullFromGist(false)); }
+    else if (id === 'export') exportData();
+    else if (id === 'dead-links') { openDataCenterModal(); checkDeadLinks(); }
+    else if (id === 'data-center') openDataCenterModal();
+    else if (id === 'edit-mode') toggleEditMode();
+    else if (id === 'right-panel') toggleRightPanel();
+  },
+  onOpenBookmark: (id, url) => openBookmarkUrl(id, url, false),
+  onOpenTool: type => openToolModal(type)
 });
 
 function bindExtensionStorageWatcher() {
@@ -385,6 +402,7 @@ function bindAllEvents() {
     clearAllDragClasses();
   });
   bindNavDropDelegation(catNav);
+  bindPointerDrag(catNav);
 
   // 6) 中栏主内容区 & 右侧仪表盘事件委托
   bindSpotlightContainer(document.getElementById('rightTelemetryPanel'));
@@ -409,6 +427,16 @@ function bindAllEvents() {
     });
 
     main.addEventListener('click', e => {
+      const tagChip = e.target.closest('[data-tag-filter]');
+      if (tagChip) {
+        e.stopPropagation();
+        const tag = tagChip.getAttribute('data-tag-filter');
+        searchHandlers.setSearchEngine('local');
+        if (searchInput) searchInput.value = `#${tag}`;
+        searchHandlers.applySearchQueryNow(`#${tag}`);
+        showToast(`🏷️ 已按标签筛选 #${tag}`);
+        return;
+      }
       const cardAct = e.target.closest('[data-card-action]');
       if (cardAct) {
         e.stopPropagation();
@@ -557,6 +585,7 @@ function bindAllEvents() {
       state.draggedGroupInfo = null;
       clearAllDragClasses();
     });
+    bindPointerDrag(main);
   }
 
   // 7) 右栏天气、便签与待办
@@ -699,6 +728,7 @@ function bindAllEvents() {
   document.getElementById('dcResetUiBtn')?.addEventListener('click', resetUiAndCaches);
   document.getElementById('dcRestoreSnapshotBtn')?.addEventListener('click', restorePreResetSnapshot);
   document.getElementById('dcReleasePermBtn')?.addEventListener('click', releaseLinkCheckPermission);
+  document.getElementById('dcImportChromeBmBtn')?.addEventListener('click', importFromChromeBookmarks);
   document.getElementById('dcDangerToggleBtn')?.addEventListener('click', () => {
     const box = document.getElementById('dcDangerBox');
     const arrow = document.getElementById('dcDangerArrow');
@@ -793,7 +823,7 @@ function bindAllEvents() {
     const openModalEl = isDialogOpen
       ? dialogEl
       : modalIds.map(id => document.getElementById(id)).find(el => el && !el.classList.contains('hidden'));
-    const hasOpenModal = !!openModalEl;
+    const hasOpenModal = !!openModalEl || commandPalette.isOpen();
 
     // 模态框打开时锁定焦点循环（Focus Trap）
     if (e.key === 'Tab' && openModalEl) {
@@ -816,7 +846,9 @@ function bindAllEvents() {
 
     if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
       if (isDialogOpen) return;
-      e.preventDefault(); searchInput?.focus(); searchInput?.select();
+      e.preventDefault();
+      if (commandPalette.isOpen()) commandPalette.close();
+      else commandPalette.open();
     } else if ((e.ctrlKey || e.metaKey) && !e.shiftKey && !hasOpenModal && e.key.toLowerCase() === 'z') {
       // 输入控件聚焦时把撤销权交还浏览器原生行为，避免误触发书签撤销
       const ae = document.activeElement;
@@ -838,7 +870,7 @@ function bindAllEvents() {
       }
       closeBookmarkModal(); closeMoveGroupModal(); closeDataCenterModal();
       closeToolModal(); closeRecentPopover(); closeAccentPopover(); closeCardContextMenu();
-      closeBookmarkImportModal(); closeShortcutHelp();
+      closeBookmarkImportModal(); closeShortcutHelp(); commandPalette.close();
     }
   });
 
@@ -946,6 +978,7 @@ async function initApp() {
   state.collapsedGroups = (saved[KEYS.collapsed] && typeof saved[KEYS.collapsed] === 'object') ? saved[KEYS.collapsed] : {};
   state.recentVisits = Array.isArray(saved[KEYS.recentVisits]) ? saved[KEYS.recentVisits] : [];
   state.todos = pruneTodos(Array.isArray(saved[KEYS.todos]) ? saved[KEYS.todos] : []);
+  state.prompts = prunePrompts(Array.isArray(saved[KEYS.prompts]) ? saved[KEYS.prompts] : []);
   state.weatherCacheMap = (saved[KEYS.weatherCache] && typeof saved[KEYS.weatherCache] === 'object') ? saved[KEYS.weatherCache] : {};
 
   if (saved[KEYS.ghSync] && typeof saved[KEYS.ghSync] === 'object') {

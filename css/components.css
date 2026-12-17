@@ -144,6 +144,25 @@
 .modal-backdrop-top {
   z-index: 70;
 }
+
+.command-palette-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  background-color: rgba(0, 0, 0, 0.45);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  padding: 12vh 1rem 1rem;
+}
+
+/* 管理模式下的触屏拖拽：禁用卡片/分组按钮的默认滚动手势，交由 Pointer Events 处理排序 */
+body.edit-mode .bookmark-card,
+body.edit-mode [data-drag-group-name] {
+  touch-action: none;
+}
 .whitespace-pre-line {
   white-space: pre-line;
 }

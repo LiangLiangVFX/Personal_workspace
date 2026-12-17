@@ -15,7 +15,8 @@ export const TOOL_LOADERS = {
   palette: () => import('./tools/color-picker.js'),
   converter: () => import('./tools/image-convert.js'),
   cgcalc: () => import('./tools/cg-timecode.js'),
-  codec: () => import('./tools/codec-password.js')
+  codec: () => import('./tools/codec-password.js'),
+  prompt: () => import('./tools/prompt-library.js')
 };
 
 const IMAGE_TOOLS = new Set(['radius', 'palette', 'converter']);

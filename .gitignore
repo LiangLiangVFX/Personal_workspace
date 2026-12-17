@@ -13,3 +13,6 @@ dist/
 
 # 本地生成的体检/分析报告
 项目体检报告_*.md
+
+# npm lockfile (开发期依赖，运行时零依赖)
+package-lock.json

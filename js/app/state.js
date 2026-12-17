@@ -25,6 +25,7 @@ export const state = {
   spaceGroups: { ai: [], cg: [], media: [], software: [] },
   collapsedGroups: {},
   todos: [],
+  prompts: [],
   recentVisits: [],
   weatherCacheMap: {},
   tombstones: {},

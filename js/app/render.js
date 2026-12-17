@@ -258,6 +258,10 @@ export function createBookmarkCardHtml(bm, opts = {}) {
           <p class="text-xs text-slate-500 dark:text-slate-400 mt-1.5 leading-relaxed break-words">
             ${escapeHtml(bm.desc || host)}
           </p>
+          ${Array.isArray(bm.tags) && bm.tags.length > 0 ? `
+            <div class="flex flex-wrap gap-1 mt-1.5">
+              ${bm.tags.map(t => `<button type="button" data-tag-filter="${escapeHtml(t)}" title="点击按标签 #${escapeHtml(t)} 筛选" class="pointer-events-auto px-1.5 py-0.5 rounded-md bg-indigo-500/10 text-indigo-500 dark:text-indigo-300 border border-indigo-500/20 text-[10px] font-semibold hover:bg-indigo-500 hover:text-white transition">#${escapeHtml(t)}</button>`).join('')}
+            </div>` : ''}
         </div>
       </div>
       ${footerHtml}
@@ -376,9 +380,12 @@ export function renderMainContent(scrollToKbd = false, { preserveScroll = true }
   if (tokens.length > 0 && state.currentEngine === 'local') {
     const matchedTools = searchBuiltinTools(tokens);
     const matchedBms = searchBookmarksWeighted(rawQ);
-    const headerLabel = tokens.length > 1
-      ? `🔎 多词组合匹配 (${tokens.join(' + ')})`
-      : '🔎 全局智能匹配（高频优先）';
+    const isTagOnly = rawQ.includes('#') && rawQ.split(/\s+/).every(tk => tk.startsWith('#') && tk.length > 1);
+    const headerLabel = isTagOnly
+      ? `🏷️ 标签筛选（${rawQ.split(/\s+/).map(tk => `#${tk.slice(1)}`).join(' + ')}）`
+      : (tokens.length > 1
+        ? `🔎 多词组合匹配 (${tokens.join(' + ')})`
+        : '🔎 全局智能匹配（高频优先）');
     if (matchedBms.length > 0) html += renderGroupSectionHtml('', headerLabel, matchedBms, false, false, { nonSortable: true });
     if (matchedTools.length > 0) html += renderBuiltinToolsSection(matchedTools);
   } else if (state.currentSpace === 'tools') {

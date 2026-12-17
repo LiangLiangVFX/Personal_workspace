@@ -8,7 +8,7 @@ const browserGlobals = {
   FileReader: 'readonly', Image: 'readonly', TextEncoder: 'readonly', TextDecoder: 'readonly',
   AbortController: 'readonly', btoa: 'readonly', atob: 'readonly', structuredClone: 'readonly',
   OffscreenCanvas: 'readonly', createImageBitmap: 'readonly', crypto: 'readonly', performance: 'readonly',
-  globalThis: 'readonly', Response: 'readonly', Headers: 'readonly', Request: 'readonly'
+  globalThis: 'readonly', Response: 'readonly', Headers: 'readonly', Request: 'readonly', indexedDB: 'readonly'
 };
 
 export default [

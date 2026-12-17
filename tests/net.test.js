@@ -151,6 +151,20 @@ test('mergeBookmarksWithTombstones 合并双方独有书签并去重', () => {
   assert.equal(res.addedFromRemote, 1);
 });
 
+test('mergeBookmarksWithTombstones 随 updatedAt 合并 tags，远端清空标签可生效', () => {
+  const now = 10_000_000;
+  const local = [{ id: 'a', url: 'https://a.com/', title: 'A', tags: ['旧标签'], updatedAt: 100 }];
+  const remoteNewer = [{ id: 'a', url: 'https://a.com/', title: 'A', tags: ['UE5', '材质'], updatedAt: 200 }];
+  assert.deepEqual(mergeBookmarksWithTombstones(local, remoteNewer, {}, {}, now).bookmarks[0].tags, ['UE5', '材质']);
+
+  const remoteCleared = [{ id: 'a', url: 'https://a.com/', title: 'A', updatedAt: 300 }];
+  assert.deepEqual(mergeBookmarksWithTombstones(local, remoteCleared, {}, {}, now).bookmarks[0].tags, []);
+
+  // 本地较新且无标签时，可继承远端标签
+  const localNewerNoTags = [{ id: 'a', url: 'https://a.com/', title: 'A', updatedAt: 400 }];
+  assert.deepEqual(mergeBookmarksWithTombstones(localNewerNoTags, remoteNewer, {}, {}, now).bookmarks[0].tags, ['UE5', '材质']);
+});
+
 test('pruneTombstones 清理过期并限制数量', () => {
   const now = 1_000_000_000_000;
   const old = now - 91 * 24 * 60 * 60 * 1000;

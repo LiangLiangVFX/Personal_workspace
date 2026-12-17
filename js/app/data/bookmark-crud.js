@@ -12,6 +12,7 @@ import {
   sanitizeUrl
 } from '../../shared/url-utils.js';
 import { fetchWithTimeout } from '../../shared/net.js';
+import { normalizeTags } from '../../shared/tags.js';
 import { iconBustMap, pushUndo, state } from '../state.js';
 import {
   clearTombstones,
@@ -50,6 +51,8 @@ export function openBookmarkModal(id = null) {
     document.getElementById('bmTitle').value = target.title || '';
     document.getElementById('bmDesc').value = target.desc || '';
     document.getElementById('bmPinned').checked = !!target.pinned;
+    const tagsInput = document.getElementById('bmTags');
+    if (tagsInput) tagsInput.value = Array.isArray(target.tags) ? target.tags.join(', ') : '';
     const iconInput = document.getElementById('bmCustomIcon');
     iconInput.value = target.customIcon || '';
     if (target.iconKey) {
@@ -70,6 +73,8 @@ export function openBookmarkModal(id = null) {
     document.getElementById('bmTitle').value = '';
     document.getElementById('bmDesc').value = '';
     document.getElementById('bmPinned').checked = (state.currentSpace === 'home');
+    const tagsInput = document.getElementById('bmTags');
+    if (tagsInput) tagsInput.value = '';
     const iconInput = document.getElementById('bmCustomIcon');
     iconInput.value = '';
     delete iconInput.dataset.hasStoredIcon;
@@ -94,6 +99,7 @@ export async function saveBookmark(e) {
   const title = document.getElementById('bmTitle').value.trim();
   let desc = document.getElementById('bmDesc').value.trim();
   const pinned = document.getElementById('bmPinned').checked;
+  const tags = normalizeTags(document.getElementById('bmTags')?.value || '');
   const iconInput = document.getElementById('bmCustomIcon');
   const customIconRaw = iconInput.value.trim();
   const hasStoredIcon = iconInput.dataset.hasStoredIcon === '1';
@@ -125,6 +131,8 @@ export async function saveBookmark(e) {
     const idx = state.bookmarks.findIndex(b => b.id === id);
     if (idx > -1) {
       const nextBm = { ...state.bookmarks[idx], space, group, url, title, desc, pinned, updatedAt: nowTs };
+      if (tags.length > 0) nextBm.tags = tags;
+      else delete nextBm.tags;
       state.bookmarks[idx] = nextBm;
       if (customIcon) {
         await clearBookmarkCustomIconData(nextBm);
@@ -145,7 +153,8 @@ export async function saveBookmark(e) {
       title,
       desc,
       pinned,
-      updatedAt: nowTs
+      updatedAt: nowTs,
+      ...(tags.length > 0 ? { tags } : {})
     };
     state.bookmarks.unshift(newBm);
     if (customIcon) {

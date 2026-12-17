@@ -137,7 +137,7 @@ export function hashString(str) {
   return (h >>> 0).toString(16).padStart(8, '0');
 }
 
-export function buildGistFilesPayload({ rawBms, spaceGroups, todos, memo, settings, tombstones, nowTs, iconDataByKey = {} }) {
+export function buildGistFilesPayload({ rawBms, spaceGroups, todos, prompts, memo, settings, tombstones, nowTs, iconDataByKey = {} }) {
   const iconsMap = {};
   const cleanBookmarks = (Array.isArray(rawBms) ? rawBms : []).map(b => {
     const item = { id: b.id, space: b.space, group: b.group, title: b.title, url: b.url, desc: b.desc };
@@ -173,6 +173,7 @@ export function buildGistFilesPayload({ rawBms, spaceGroups, todos, memo, settin
     spaceGroups: spaceGroups || {},
     bookmarks: cleanBookmarks,
     todos: Array.isArray(todos) ? todos : [],
+    prompts: prunePrompts(Array.isArray(prompts) ? prompts : [], nowTs),
     memo: typeof memo === 'string' ? memo : '',
     tombstones: pruneTombstones(tombstones, nowTs),
     settings: cleanSettings
@@ -231,6 +232,46 @@ export function mergeTodos(localTodos, remoteTodos, now = Date.now()) {
   return pruneTodos(Array.from(map.values()), now);
 }
 
+export const PROMPT_TOMBSTONE_MAX_AGE_MS = 30 * 24 * 60 * 60 * 1000;
+
+export function normalizePrompt(p) {
+  if (!p || typeof p !== 'object' || !p.id) return null;
+  return {
+    ...p,
+    title: typeof p.title === 'string' ? p.title : '',
+    category: typeof p.category === 'string' && p.category.trim() ? p.category.trim() : '其他',
+    content: typeof p.content === 'string' ? p.content : '',
+    updatedAt: typeof p.updatedAt === 'number' ? p.updatedAt : 0,
+    deleted: !!p.deleted
+  };
+}
+
+export function prunePrompts(list, now = Date.now()) {
+  if (!Array.isArray(list)) return [];
+  return list
+    .map(normalizePrompt)
+    .filter(Boolean)
+    .filter(p => !(p.deleted && p.updatedAt > 0 && now - p.updatedAt > PROMPT_TOMBSTONE_MAX_AGE_MS));
+}
+
+/** Prompt 片段真同步合并：按 id 取 updatedAt 更新方，时间相同删除优先 */
+export function mergePrompts(localPrompts, remotePrompts, now = Date.now()) {
+  const map = new Map();
+  const put = raw => {
+    const p = normalizePrompt(raw);
+    if (!p) return;
+    const cur = map.get(p.id);
+    if (!cur) { map.set(p.id, p); return; }
+    const curTs = cur.updatedAt || 0;
+    const newTs = p.updatedAt || 0;
+    if (newTs > curTs) map.set(p.id, p);
+    else if (newTs === curTs && p.deleted && !cur.deleted) map.set(p.id, p);
+  };
+  (Array.isArray(localPrompts) ? localPrompts : []).forEach(put);
+  (Array.isArray(remotePrompts) ? remotePrompts : []).forEach(put);
+  return prunePrompts(Array.from(map.values()), now);
+}
+
 export function mergeBookmarksWithTombstones(localBms, remoteBms, localTombs = {}, remoteTombs = {}, now = Date.now()) {
   // 先归一化双方墓碑 Key（兼容升级前无协议的旧墓碑 Key），再参与比对
   const normLocalTombs = pruneTombstones(localTombs, now);
@@ -268,11 +309,12 @@ export function mergeBookmarksWithTombstones(localBms, remoteBms, localTombs = {
         return;
       }
       if (rbTime > lbTime) {
-        result.push({ ...lb, ...rb, customIcon: rb.customIcon || lb.customIcon });
+        result.push({ ...lb, ...rb, customIcon: rb.customIcon || lb.customIcon, tags: Array.isArray(rb.tags) ? rb.tags : [] });
       } else {
         const next = { ...lb };
         if (rb.pinned && !next.pinned) next.pinned = true;
         if (!next.customIcon && rb.customIcon) next.customIcon = rb.customIcon;
+        if ((!Array.isArray(next.tags) || next.tags.length === 0) && Array.isArray(rb.tags)) next.tags = rb.tags;
         result.push(next);
       }
     } else {

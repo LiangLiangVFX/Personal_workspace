@@ -4,6 +4,7 @@
 
 import { BUILTIN_TOOLS, ENGINE_ORDER, SEARCH_ENGINES } from '../shared/constants.js';
 import { getPinyinInitials } from '../shared/pinyin.js';
+import { parseTagQuery } from '../shared/tags.js';
 import { state } from './state.js';
 import { showToast } from './ui-utils.js';
 
@@ -67,27 +68,35 @@ export function searchBuiltinTools(tokens) {
 }
 
 export function searchBookmarksWeighted(query) {
-  const tokens = query.trim().toLowerCase().split(/\s+/).filter(Boolean);
-  if (tokens.length === 0) return [];
+  const { tags: tagTokens, rest } = parseTagQuery(query);
+  const tokens = rest.join(' ').toLowerCase().split(/\s+/).filter(Boolean);
+  if (tagTokens.length === 0 && tokens.length === 0) return [];
   const visitMap = new Map(state.recentVisits.map(r => [r.id, r.count || 1]));
 
   return state.bookmarks
     .map(bm => {
-      const idx = getBookmarkSearchEntry(bm);
-      let score = 0;
-      for (const tk of tokens) {
-        let tkScore = 0;
-        if (idx.titleLower === tk) tkScore += 200;
-        else if (idx.titleLower.startsWith(tk)) tkScore += 140;
-        else if (idx.titleLower.includes(tk)) tkScore += 100;
-        else if (idx.titlePy.includes(tk)) tkScore += 85;
+      // #tag 过滤：跨空间按标签聚合，支持多标签 AND 组合
+      if (tagTokens.length > 0) {
+        const bmTags = new Set((Array.isArray(bm.tags) ? bm.tags : []).map(t => String(t).toLowerCase()));
+        if (!tagTokens.every(t => bmTags.has(t))) return null;
+      }
+      let score = tagTokens.length * 40;
+      if (tokens.length > 0) {
+        const idx = getBookmarkSearchEntry(bm);
+        for (const tk of tokens) {
+          let tkScore = 0;
+          if (idx.titleLower === tk) tkScore += 200;
+          else if (idx.titleLower.startsWith(tk)) tkScore += 140;
+          else if (idx.titleLower.includes(tk)) tkScore += 100;
+          else if (idx.titlePy.includes(tk)) tkScore += 85;
 
-        if (idx.urlLower.includes(tk)) tkScore += 65;
-        if (idx.descLower.includes(tk) || idx.groupLower.includes(tk)) tkScore += 35;
-        else if (idx.descPy.includes(tk) || idx.groupPy.includes(tk)) tkScore += 25;
+          if (idx.urlLower.includes(tk)) tkScore += 65;
+          if (idx.descLower.includes(tk) || idx.groupLower.includes(tk)) tkScore += 35;
+          else if (idx.descPy.includes(tk) || idx.groupPy.includes(tk)) tkScore += 25;
 
-        if (tkScore === 0) return null;
-        score += tkScore;
+          if (tkScore === 0) return null;
+          score += tkScore;
+        }
       }
 
       score += Math.min(60, (visitMap.get(bm.id) || 0) * 6) + (bm.pinned ? 18 : 0);

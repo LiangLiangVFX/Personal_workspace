@@ -44,20 +44,29 @@ export {
   clearAllLocalBookmarks,
   handleBookmarksHtmlFile,
   closeBookmarkImportModal,
-  confirmBookmarkImport
+  confirmBookmarkImport,
+  importFromChromeBookmarks
 } from './data/backup-io.js';
+
+const EXTRA_OPTIONAL_PERMISSIONS = ['bookmarks'];
 
 export async function releaseLinkCheckPermission() {
   if (!IS_EXTENSION || !chrome.permissions?.remove) {
     showToast('💡 仅扩展环境可管理探测权限');
     return;
   }
+  let removedAny = false;
   try {
-    const removed = await chrome.permissions.remove({ origins: LINK_CHECK_ORIGINS });
-    showToast(removed ? '🔓 已释放全网探测权限（下次体检时会重新询问）' : '💡 当前未授予全网探测权限');
-  } catch {
-    showToast('⚠️ 释放权限失败，请稍后重试');
-  }
+    if (await chrome.permissions.contains({ origins: LINK_CHECK_ORIGINS })) {
+      removedAny = (await chrome.permissions.remove({ origins: LINK_CHECK_ORIGINS })) || removedAny;
+    }
+  } catch {}
+  try {
+    if (await chrome.permissions.contains({ permissions: EXTRA_OPTIONAL_PERMISSIONS })) {
+      removedAny = (await chrome.permissions.remove({ permissions: EXTRA_OPTIONAL_PERMISSIONS })) || removedAny;
+    }
+  } catch {}
+  showToast(removedAny ? '🔓 已释放扩展敏感权限（全网探测 / 浏览器书签读取）' : '💡 当前未授予敏感权限');
   refreshMaintenanceUI();
 }
 
@@ -77,10 +86,16 @@ export async function refreshMaintenanceUI() {
   if (releaseBtn) {
     let granted = false;
     if (IS_EXTENSION && chrome.permissions?.contains) {
-      try { granted = await chrome.permissions.contains({ origins: LINK_CHECK_ORIGINS }); } catch {}
+      try {
+        granted = await chrome.permissions.contains({ origins: LINK_CHECK_ORIGINS });
+        if (!granted) granted = await chrome.permissions.contains({ permissions: EXTRA_OPTIONAL_PERMISSIONS });
+      } catch {}
     }
     releaseBtn.classList.toggle('hidden', !granted);
   }
+
+  const chromeImportBtn = document.getElementById('dcImportChromeBmBtn');
+  if (chromeImportBtn) chromeImportBtn.classList.toggle('hidden', !IS_EXTENSION);
 
   const snapBtn = document.getElementById('dcRestoreSnapshotBtn');
   const snapText = document.getElementById('dcRestoreSnapshotText');
