@@ -142,14 +142,12 @@ export function buildGistFilesPayload({ rawBms, spaceGroups, todos, memo, settin
   };
 
   const files = {
-    [GIST_FILENAME]: { content: JSON.stringify(mainPayload, null, 2) }
-  };
-
-  if (Object.keys(iconsMap).length > 0 || rawLogo) {
-    files[GIST_ICONS_FILENAME] = {
+    [GIST_FILENAME]: { content: JSON.stringify(mainPayload, null, 2) },
+    // 始终写入图标文件：即使为空也覆盖旧文件，避免删除自定义 Logo/图标后在云端"复活"
+    [GIST_ICONS_FILENAME]: {
       content: JSON.stringify({ version: 11.2, updatedAt: nowTs, customLogo: rawLogo, icons: iconsMap })
-    };
-  }
+    }
+  };
 
   return files;
 }

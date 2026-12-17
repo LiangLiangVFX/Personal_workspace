@@ -25,6 +25,7 @@ import {
 import {
   clearTombstones,
   getGroupsForSpace,
+  markLocalChangeAndSync,
   recordTombstones,
   saveCoreState,
   storeGetAll,
@@ -295,7 +296,11 @@ export function openDataCenterModal() {
   document.getElementById('dataCenterModal')?.classList.remove('hidden');
 }
 
+let linkCheckStoppedRenderer = null;
+
 export function abortRunningLinkCheck() {
+  const renderStopped = linkCheckStoppedRenderer;
+  linkCheckStoppedRenderer = null;
   if (state.activeLinkCheckPort) {
     try { state.activeLinkCheckPort.postMessage({ type: 'ABORT' }); } catch {}
     try { state.activeLinkCheckPort.disconnect(); } catch {}
@@ -304,6 +309,9 @@ export function abortRunningLinkCheck() {
   if (state.linkCheckAbortController) {
     state.linkCheckAbortController.abort();
     state.linkCheckAbortController = null;
+  }
+  if (renderStopped) {
+    try { renderStopped(); } catch {}
   }
 }
 
@@ -410,7 +418,7 @@ export async function checkDeadLinks() {
     `;
   };
 
-  const renderProgress = (done = false, modeLabel = '真实 HTTP 状态码探测') => {
+  const renderProgress = (done = false, modeLabel = '真实 HTTP 状态码探测', stopped = false) => {
     const pct = total ? Math.round((checked / total) * 100) : 100;
     const rows = [
       ...deadList.map(item => renderItemRow(item, 'dead')),
@@ -427,13 +435,19 @@ export async function checkDeadLinks() {
       </div>
     `;
 
+    const titleHtml = stopped
+      ? `⏹️ 已停止体检（已探测 ${checked}/${total}，以下为已发现结果）`
+      : (done ? '🩺 四级精确体检完成' : `🩺 正在并发探测 (${checked}/${total} · ${pct}%)...`);
+    const titleClass = done && !stopped ? 'text-emerald-500' : (stopped ? 'text-amber-500' : 'theme-text');
+    const emptyHtml = rows || (done && !stopped ? `<div class="text-center py-2 text-emerald-500 font-semibold">✅ 所有可检测书签均正常返回 2xx/3xx 且响应迅速！</div>` : '');
+
     box.innerHTML = `
       <div class="space-y-1.5 pb-1.5 border-b border-slate-200/70 dark:border-slate-700/70">
         <div class="flex items-center justify-between">
-          <span class="font-bold ${done ? 'text-emerald-500' : 'theme-text'}">
-            ${done ? '🩺 四级精确体检完成' : `🩺 正在并发探测 (${checked}/${total} · ${pct}%)...`}
+          <span class="font-bold ${titleClass}">
+            ${titleHtml}
           </span>
-          ${!done ? `<button type="button" data-dead-stop="1" class="px-2 py-0.5 rounded-lg bg-slate-200 dark:bg-slate-700 text-[10px] font-bold">停止</button>` : ''}
+          ${!done && !stopped ? `<button type="button" data-dead-stop="1" class="px-2 py-0.5 rounded-lg bg-slate-200 dark:bg-slate-700 text-[10px] font-bold">停止</button>` : ''}
         </div>
         <div class="w-full h-1.5 bg-slate-200 dark:bg-slate-800 rounded-full overflow-hidden">
           <div class="h-full theme-solid-bg rounded-full transition-all" style="width:${pct}%"></div>
@@ -441,12 +455,16 @@ export async function checkDeadLinks() {
         ${summaryHtml}
         <div class="text-[10px] text-slate-400">模式：${escapeHtml(modeLabel)}（401/403/429 多为防爬或登录墙，删前请点「验证」复核）</div>
       </div>
-      ${rows || (done ? `<div class="text-center py-2 text-emerald-500 font-semibold">✅ 所有可检测书签均正常返回 2xx/3xx 且响应迅速！</div>` : '')}
+      ${emptyHtml}
     `;
   };
 
+  let activeModeLabel = '真实 HTTP 状态码探测';
+  linkCheckStoppedRenderer = () => renderProgress(true, activeModeLabel, true);
+
   if (IS_EXTENSION && chrome.runtime?.connect && hasFullOriginPerm) {
-    renderProgress(false, '后台 Service Worker HEAD/GET 真实状态码');
+    activeModeLabel = '后台 Service Worker HEAD/GET 真实状态码';
+    renderProgress(false, activeModeLabel);
     const port = chrome.runtime.connect({ name: 'ws-link-check' });
     state.activeLinkCheckPort = port;
 
@@ -459,17 +477,21 @@ export async function checkDeadLinks() {
         else if (lv === 'dead') deadList.push({ bm: msg.bm, ms: msg.result.ms, reason: msg.result.reason });
         else if (lv === 'verify') verifyList.push({ bm: msg.bm, ms: msg.result.ms, reason: msg.result.reason });
         else if (lv === 'slow') slowList.push({ bm: msg.bm, ms: msg.result.ms, reason: msg.result.reason });
-        if (checked % 3 === 0 || checked === total) renderProgress(false, '后台 Service Worker HEAD/GET 真实状态码');
+        if (checked % 3 === 0 || checked === total) renderProgress(false, activeModeLabel);
       } else if (msg?.type === 'DONE') {
         state.activeLinkCheckPort = null;
+        linkCheckStoppedRenderer = null;
         try { port.disconnect(); } catch {}
-        renderProgress(true, '后台 Service Worker HEAD/GET 真实状态码');
+        renderProgress(true, activeModeLabel);
       }
     });
 
     port.onDisconnect.addListener(() => {
       if (state.activeLinkCheckPort === port) {
         state.activeLinkCheckPort = null;
+        const renderStopped = linkCheckStoppedRenderer;
+        linkCheckStoppedRenderer = null;
+        if (renderStopped) { try { renderStopped(); } catch {} }
       }
     });
 
@@ -481,9 +503,10 @@ export async function checkDeadLinks() {
   }
 
   // 非扩展页面降级兜底
+  activeModeLabel = '浏览器受限模式（仅连通性与超时检测）';
   const controller = new AbortController();
   state.linkCheckAbortController = controller;
-  renderProgress(false, '浏览器受限模式（仅连通性与超时检测）');
+  renderProgress(false, activeModeLabel);
   const queue = [...state.bookmarks];
   const probeOne = async bm => {
     if (controller.signal.aborted) return;
@@ -508,7 +531,7 @@ export async function checkDeadLinks() {
     }
     checked++;
     if (!controller.signal.aborted && (checked % 4 === 0 || checked === total)) {
-      renderProgress(false, '浏览器受限模式（仅连通性与超时检测）');
+      renderProgress(false, activeModeLabel);
     }
   };
   await Promise.all(Array.from({ length: 6 }, async () => {
@@ -516,7 +539,8 @@ export async function checkDeadLinks() {
   }));
   if (state.linkCheckAbortController === controller) {
     state.linkCheckAbortController = null;
-    renderProgress(true, '浏览器受限模式（仅连通性与超时检测）');
+    linkCheckStoppedRenderer = null;
+    renderProgress(true, activeModeLabel);
   }
 }
 
@@ -643,6 +667,7 @@ export async function resetUiAndCaches() {
   const citySel = document.getElementById('citySelector');
   if (citySel) citySel.value = DEFAULT_WEATHER_CITY;
   changeWeatherCity(DEFAULT_WEATHER_CITY, false, true);
+  markLocalChangeAndSync();
   renderWorkspaceViews({ dock: false, sidebar: false, main: true, preserveScroll: true });
   showToast('🎨 已重置界面外观与本地缓存（书签与便签完好保留）');
 }
@@ -694,7 +719,7 @@ export async function restorePreResetSnapshot() {
     handleMemoInput(snap.memo, true);
   }
   stripRedundantDictionaryIcons(false);
-  saveCoreState(true);
+  saveCoreState();
   closeDataCenterModal();
   switchSpace('home', 'all');
   showToast(`↩️ 已成功恢复重置前的 ${state.bookmarks.length} 条书签与便签数据`);
@@ -716,14 +741,18 @@ export async function resetDefaultData() {
 
   savePreResetSnapshot();
   clearTimeout(state.autoSyncTimer);
+  state.autoSyncTimer = null;
 
-  state.bookmarks = JSON.parse(JSON.stringify(INITIAL_BOOKMARKS));
+  const nowTs = Date.now();
+  // 为恢复的默认书签写入 updatedAt，避免旧墓碑在后续合并时把它们误判为"已删除"再次剔除
+  state.bookmarks = JSON.parse(JSON.stringify(INITIAL_BOOKMARKS)).map(b => ({ ...b, updatedAt: nowTs }));
   state.spaceGroups = JSON.parse(JSON.stringify(INITIAL_SPACE_GROUPS));
   state.collapsedGroups = {};
+  state.tombstones = {};
   hdUpgradedCache.clear();
   iconBustMap.clear();
-  state.localUpdatedAt = Date.now();
-  writeStoreInternal({ [KEYS.collapsed]: state.collapsedGroups });
+  state.localUpdatedAt = nowTs;
+  writeStoreInternal({ [KEYS.collapsed]: state.collapsedGroups, [KEYS.tombstones]: state.tombstones });
   stripRedundantDictionaryIcons(false);
   saveCoreState(true);
 
@@ -748,6 +777,7 @@ export async function clearAllLocalBookmarks() {
 
   savePreResetSnapshot();
   clearTimeout(state.autoSyncTimer);
+  state.autoSyncTimer = null;
 
   state.bookmarks = [];
   state.spaceGroups = JSON.parse(JSON.stringify(INITIAL_SPACE_GROUPS));

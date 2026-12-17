@@ -312,7 +312,7 @@ export async function fetchWeatherData(lat, lon, cityName, isManualRetry = false
   }
 
   if (!isManualRetry && cached && cacheAgeMs < WEATHER_STALE_TTL_MS) {
-    renderWeatherUI(cached, 'fresh');
+    renderWeatherUI(cached, 'stale');
   } else if (descEl) {
     descEl.textContent = '正在同步气象数据...';
   }

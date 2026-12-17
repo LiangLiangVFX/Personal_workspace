@@ -12,7 +12,7 @@ import {
   parseGistFilesPayload
 } from '../shared/net.js';
 import { INITIAL_SPACE_GROUPS, IS_EXTENSION, state } from './state.js';
-import { getGroupsForSpace, saveCoreState, storeGetAll, writeStoreInternal } from './storage.js';
+import { getGroupsForSpace, flushStorageWrites, saveCoreState, storeGetAll, writeStoreInternal } from './storage.js';
 import { applyThemeUI, applyRightPanelUI, setAccentColor, showToast } from './ui-utils.js';
 import { stripRedundantDictionaryIcons } from './icons.js';
 import { renderWorkspaceViews } from './render.js';
@@ -139,6 +139,13 @@ export function applySettingsPayload(settings) {
     const fav = document.getElementById('pageFavicon');
     if (img) img.src = safeLogo;
     if (fav) fav.href = safeLogo;
+  } else if (settings.customLogo === '') {
+    // 云端已明确清除自定义 Logo（显式空串），同步清空本机残留
+    toSave[KEYS.customLogo] = '';
+    const img = document.getElementById('brandLogoImg');
+    const fav = document.getElementById('pageFavicon');
+    if (img) img.src = 'logo.png';
+    if (fav) fav.href = 'logo.png';
   }
   if (Object.keys(toSave).length > 0) writeStoreInternal(toSave);
 }
@@ -201,6 +208,11 @@ async function executePushViaExtension(silent, force) {
       showSyncConflictBanner({ remoteUpdatedAt: res.remoteUpdatedAt });
       showToast('⚠️ 检测到云端有另一台设备的新改动，推荐点击顶部「智能合并两边」');
       return false;
+    }
+    if (res?.queued) {
+      updateSyncBadgeUI('syncing');
+      if (!silent) showToast('⏳ 后台正在同步，本次上传已加入队列，稍后自动完成');
+      return true;
     }
     if (res?.ok) {
       hideSyncConflictBanner();
@@ -396,6 +408,8 @@ export async function mergeConflictWithRemote() {
     updateMemoCount(mergedMemo);
     saveCoreState(true);
     renderWorkspaceViews({ preserveScroll: true });
+    // 确保合并结果已落盘，避免后台 Service Worker 推送时读到合并前的旧数据
+    await flushStorageWrites();
 
     const pushed = (IS_EXTENSION && chrome.runtime && chrome.runtime.sendMessage)
       ? await executePushViaExtension(true, true)
@@ -480,7 +494,10 @@ export async function pullFromGist(onlyIfNewer = false) {
 export function scheduleAutoSync() {
   if (!state.ghSyncConfig.token || !state.ghSyncConfig.autoSync) return;
   clearTimeout(state.autoSyncTimer);
-  state.autoSyncTimer = setTimeout(() => pushToGist(true, false), 1800);
+  state.autoSyncTimer = setTimeout(() => {
+    state.autoSyncTimer = null;
+    pushToGist(true, false);
+  }, 1800);
 }
 
 export async function autoSyncOnStartup() {

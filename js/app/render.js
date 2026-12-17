@@ -32,7 +32,8 @@ export function renderSpaceDock() {
   if (!dock) return;
 
   dock.innerHTML = SPACES_CONFIG.map((sp, idx) => {
-    const active = state.currentSpace === sp.id && !state.searchQuery.trim();
+    const isLocalFiltering = state.currentEngine === 'local' && !!state.searchQuery.trim();
+    const active = state.currentSpace === sp.id && !isLocalFiltering;
     let count = 0;
     if (sp.id === 'home') count = state.bookmarks.filter(b => b.pinned).length;
     else if (sp.isTools) count = BUILTIN_TOOLS.length;

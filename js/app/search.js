@@ -140,6 +140,11 @@ export function createSearchHandlers({ renderSpaceDock, renderMainContent, openT
       state.kbdSelectedIndex = state.searchQuery.trim() ? 0 : -1;
       renderSpaceDock();
       renderMainContent(false, { preserveScroll: false });
+    } else {
+      // 切到外部搜索引擎后，站内过滤不再生效：刷新 Dock 高亮并恢复当前空间的普通视图
+      state.kbdSelectedIndex = -1;
+      renderSpaceDock();
+      renderMainContent(false, { preserveScroll: true });
     }
   }
 

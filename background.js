@@ -94,9 +94,14 @@ async function openOrFocusWorkspace(query = '') {
       await chrome.windows.update(tab.windowId, { focused: true });
     }
     if (query) {
+      // 工作台页面自身注册了 chrome.runtime.onMessage 监听器，直接广播即可免刷新应用搜索词；
+      // 若无页面响应（例如页面尚未初始化完成），再回退为带 ?q= 参数刷新。
+      let applied = false;
       try {
-        await chrome.tabs.sendMessage(tab.id, { type: 'APPLY_SEARCH_QUERY', query });
-      } catch {
+        const res = await chrome.runtime.sendMessage({ type: 'APPLY_SEARCH_QUERY', query });
+        applied = !!(res && res.ok);
+      } catch {}
+      if (!applied) {
         await chrome.tabs.update(tab.id, { url: targetUrl, active: true });
       }
     }

@@ -8,6 +8,7 @@ import { INITIAL_BOOKMARKS, INITIAL_SPACE_GROUPS, IS_EXTENSION, SPACES_CONFIG, s
 import {
   absorbPendingSaves,
   flushStorageWrites,
+  markLocalChangeAndSync,
   recordTombstones,
   saveCoreState,
   setStorageErrorHandler,
