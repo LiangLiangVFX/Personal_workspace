@@ -37,5 +37,21 @@ export default [
     languageOptions: {
       globals: { ...browserGlobals, process: 'readonly' }
     }
+  },
+  {
+    files: ['scripts/**/*.mjs'],
+    languageOptions: {
+      ecmaVersion: 2023,
+      sourceType: 'module',
+      globals: { ...browserGlobals, process: 'readonly', Buffer: 'readonly' }
+    },
+    rules: {
+      'no-undef': 'error',
+      'no-unused-vars': ['warn', { argsIgnorePattern: '^_', caughtErrors: 'none' }],
+      'no-dupe-keys': 'error',
+      'no-unreachable': 'error',
+      'no-const-assign': 'error',
+      'no-redeclare': 'error'
+    }
   }
 ];

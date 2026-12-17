@@ -22,7 +22,10 @@
 - 主按钮使用对比度达标底色，主题文本使用可读性更高的主题文本色
 
 ### Tests
-- 单测扩充至 59 例：新增弹簧物理收敛/果冻回弹/回归原点与 `clamp` 测试
+- 单测扩充至 **63 例**：新增弹簧物理收敛/果冻回弹/回归原点与 `clamp` 测试；新增 `css-classes.test.js` 静态校验（index.html 类名 ↔ CSS 定义、`lg-*` 类覆盖、关键组件类与设计令牌、无障碍媒体查询）
+- 新增 **Playwright 扩展冒烟测试**（`npm run test:e2e`，23 项）：加载真实 MV3 扩展验证 Service Worker、首屏渲染、主题切换、站内搜索与空状态、命令面板（书签/工具/`>` 指令）、工具箱懒加载、玻璃滑块/开关、Prompt 变量模板、破坏性弹窗滑动确认条与 WebGL2 透镜（不可用降级）、`prefers-reduced-motion`、零页面错误
+- 新增 `npm run release:check`：校验 manifest/package 版本一致、CHANGELOG 条目、Release 白名单与 manifest 引用文件；接入 CI 与 Release 工作流（CI 新增 E2E job）
+- 修复 `utilities.css` 缺失的布局类（`max-w-lg` / `max-w-xl` / `max-h-[50vh]` / `max-h-[60vh]` / `max-h-80` / `min-h-[80px]` / `py-3` / `space-y-0.5` / `whitespace-pre-wrap` / `border-indigo-500/25|40` / `border-slate-200/50`），修正命令面板与导入预览弹窗缺少最大宽度的问题；补充 `--lg-x / --lg-y` 默认令牌
 
 ## v12.0.0 — 2026-12-17
 

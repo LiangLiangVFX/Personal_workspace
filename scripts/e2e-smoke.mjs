@@ -1,0 +1,218 @@
+/* ==========================================================================
+   v12.1.0 扩展冒烟测试（Playwright + Chrome for Testing，零构建）
+   运行：npm run test:e2e
+   环境变量：
+     E2E_HEADED=1        以有头模式运行（默认无头新 headless，支持扩展）
+     E2E_CHANNEL=...     指定 Playwright channel（默认 chromium）
+     E2E_EXECUTABLE=...  指定浏览器可执行文件路径（覆盖 channel）
+   ========================================================================== */
+import { chromium } from 'playwright-core';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const extPath = root.replace(/\\/g, '/');
+const results = [];
+
+function check(name, cond, detail = '') {
+  results.push({ name, ok: !!cond, detail });
+  console.log(`${cond ? '✅' : '❌'} ${name}${detail ? ' — ' + detail : ''}`);
+}
+
+function filterBenignConsole(text) {
+  return /Failed to load resource|net::ERR|ERR_NAME|ERR_INTERNET|ERR_CONNECTION|ERR_CERT|ERR_BLOCKED|favicon\.ico/i.test(text);
+}
+
+async function main() {
+  const userDataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ws-ext-e2e-'));
+  const launchOptions = {
+    headless: process.env.E2E_HEADED !== '1',
+    viewport: { width: 1440, height: 900 },
+    args: [
+      `--disable-extensions-except=${extPath}`,
+      `--load-extension=${extPath}`,
+      '--no-first-run',
+      '--no-default-browser-check'
+    ]
+  };
+  if (process.env.E2E_EXECUTABLE) {
+    launchOptions.executablePath = process.env.E2E_EXECUTABLE;
+  } else {
+    launchOptions.channel = process.env.E2E_CHANNEL || 'chromium';
+  }
+
+  const context = await chromium.launchPersistentContext(userDataDir, launchOptions);
+  try {
+    // 1) Service Worker 与扩展页面
+    let [sw] = context.serviceWorkers();
+    if (!sw) sw = await context.waitForEvent('serviceworker', { timeout: 15000 });
+    const extId = new URL(sw.url()).host;
+    check('Service Worker 启动（background.js）', sw.url().endsWith('/background.js'), sw.url());
+
+    const page = await context.newPage();
+    const pageErrors = [];
+    const consoleErrors = [];
+    page.on('pageerror', e => pageErrors.push(e.message));
+    page.on('console', msg => {
+      if (msg.type() === 'error' && !filterBenignConsole(msg.text())) consoleErrors.push(msg.text());
+    });
+
+    await page.goto(`chrome-extension://${extId}/index.html`);
+    await page.waitForSelector('.bookmark-card', { timeout: 20000 });
+
+    check('页面标题正确', (await page.title()).includes('个人效率工作台'), await page.title());
+    const versionText = await page.locator('#appVersionBadge').textContent();
+    check('版本徽标为 v12.1', /v12\.1/.test(versionText || ''), versionText || '');
+
+    const initialCards = await page.locator('#mainContent .bookmark-card').count();
+    check('首页渲染书签卡片', initialCards >= 5, `${initialCards} 张`);
+
+    // 2) Liquid Glass：玻璃分段标签 / 玻璃开关
+    const indicator = page.locator('.lg-tabs .lg-tab-indicator');
+    check('搜索引擎玻璃分段指示器已挂载', (await indicator.count()) === 1);
+    const beforeTransform = await indicator.evaluate(el => getComputedStyle(el).transform);
+    await page.locator('#searchEngineTabs [data-engine="google"]').click();
+    await page.waitForTimeout(480);
+    const activeEngine = await page.locator('#searchEngineTabs .engine-tab-active').getAttribute('data-engine');
+    const afterTransform = await indicator.evaluate(el => getComputedStyle(el).transform);
+    check('引擎切换指示器滑动跟随', activeEngine === 'google' && beforeTransform !== afterTransform);
+    await page.locator('#searchEngineTabs [data-engine="local"]').click();
+    await page.waitForTimeout(200);
+
+    // 3) 主题切换
+    const initialDark = await page.evaluate(() => document.documentElement.classList.contains('dark'));
+    await page.locator('#themeBtn').click();
+    await page.waitForTimeout(120);
+    const toggledDark = await page.evaluate(() => document.documentElement.classList.contains('dark'));
+    check('主题切换按钮生效', initialDark !== toggledDark);
+    await page.locator('#themeBtn').click();
+    await page.waitForTimeout(120);
+
+    // 4) 站内搜索与无结果状态
+    await page.fill('#searchInput', 'github');
+    await page.waitForTimeout(450);
+    const searchCards = await page.locator('#mainContent .bookmark-card').count();
+    check('站内搜索命中书签', searchCards >= 1, `${searchCards} 条`);
+    await page.fill('#searchInput', 'zzzz-no-such-bookmark-9999');
+    await page.waitForTimeout(450);
+    const emptyCards = await page.locator('#mainContent .bookmark-card').count();
+    check('无结果时展示空状态', emptyCards === 0, `${emptyCards} 条`);
+    await page.fill('#searchInput', '');
+    await page.waitForTimeout(350);
+
+    // 5) 全局命令面板（Ctrl/Cmd + K）
+    const modKey = process.platform === 'darwin' ? 'Meta' : 'Control';
+    const openPalette = async query => {
+      await page.keyboard.press(`${modKey}+k`);
+      await page.waitForSelector('#commandPalette:not(.hidden)', { timeout: 5000 });
+      await page.waitForFunction(() => document.activeElement && document.activeElement.id === 'cpInput', { timeout: 3000 });
+      await page.locator('#cpInput').fill(query);
+      await page.waitForTimeout(220);
+    };
+
+    await openPalette('json');
+    const cpText = await page.locator('#cpResults').innerText();
+    check('命令面板聚合工具结果', cpText.includes('JSON'));
+    await page.keyboard.press('Escape');
+    await page.waitForTimeout(150);
+    check('Esc 关闭命令面板', await page.locator('#commandPalette').evaluate(el => el.classList.contains('hidden')));
+
+    await openPalette('> 暗色');
+    const cmdText = await page.locator('#cpResults').innerText();
+    check('命令面板 > 快捷指令匹配', cmdText.includes('切换深色'), cmdText.replace(/\s+/g, ' ').slice(0, 60));
+    await page.keyboard.press('Escape');
+    await page.waitForTimeout(150);
+
+    // 6) 工具箱懒加载 + 玻璃滑块 + Prompt 片段库
+    await page.locator('h1').first().click();
+    await page.keyboard.press('6');
+    await page.waitForSelector('.bookmark-card[data-open-tool="json"]', { timeout: 5000 });
+    await page.locator('.bookmark-card[data-open-tool="json"]').click();
+    await page.waitForSelector('#toolModal:not(.hidden)', { timeout: 5000 });
+    await page.fill('#jsonInput', '{"b":2,"a":1}');
+    await page.locator('[data-tool-btn="json-pretty"]').click();
+    const jsonStatus = await page.locator('#jsonStatus').innerText();
+    check('JSON 工具懒加载并格式化', jsonStatus.includes('校验通过'), jsonStatus);
+    await page.locator('#closeToolModalBtn').click();
+    await page.waitForTimeout(150);
+
+    await page.locator('.bookmark-card[data-open-tool="converter"]').click();
+    await page.waitForSelector('#toolModal:not(.hidden)', { timeout: 5000 });
+    const sliderCount = await page.locator('#toolModalBody .lg-slider').count();
+    check('玻璃滑块增强（图片格式转换器）', sliderCount >= 1, `${sliderCount} 个`);
+    await page.locator('#closeToolModalBtn').click();
+    await page.waitForTimeout(150);
+
+    await page.locator('.bookmark-card[data-open-tool="prompt"]').click();
+    await page.waitForSelector('#toolModal:not(.hidden)', { timeout: 5000 });
+    await page.locator('#plNewBtn').click();
+    await page.fill('#plContent', 'hello {{name}}');
+    await page.waitForSelector('[data-pl-var="name"]', { timeout: 3000 });
+    await page.fill('[data-pl-var="name"]', 'World');
+    const previewText = await page.locator('#plPreview').innerText();
+    check('Prompt 片段库变量模板渲染', previewText.includes('hello World'), previewText);
+    await page.locator('#closeToolModalBtn').click();
+    await page.waitForTimeout(150);
+
+    // 7) 数据中心：玻璃开关 + 滑动确认条（WebGL2 透镜降级安全）
+    await page.locator('#openDataCenterBtn').click();
+    await page.waitForSelector('#dataCenterModal:not(.hidden)', { timeout: 5000 });
+    const switchWrapped = await page.locator('.lg-switch #ghAutoSyncToggle.lg-switch-input').count();
+    check('玻璃开关增强（自动同步）', switchWrapped === 1);
+
+    await page.locator('#dcDangerToggleBtn').click();
+    await page.waitForSelector('#dcDangerBox:not(.hidden)', { timeout: 3000 });
+    await page.locator('#dcResetBtn').click();
+    await page.waitForSelector('#dialogModal:not(.hidden)', { timeout: 5000 });
+    await page.waitForSelector('#dialogSlideConfirm .lg-slide-knob', { timeout: 3000 });
+    const lensInfo = await page.evaluate(() => {
+      const knob = document.querySelector('.lg-slide-knob');
+      const canvas = document.querySelector('.lg-slide-lens');
+      return {
+        hasLens: !!knob && knob.classList.contains('has-lens'),
+        canvasW: canvas ? canvas.width : 0
+      };
+    });
+    check('破坏性弹窗出现滑动确认条', true, `WebGL2 透镜: ${lensInfo.hasLens ? '已启用' : 'CSS 降级'}，canvas ${lensInfo.canvasW}px`);
+    await page.locator('.lg-slide-knob').focus();
+    await page.keyboard.press('ArrowRight');
+    await page.keyboard.press('ArrowRight');
+    const ariaNow = await page.locator('.lg-slide-knob').getAttribute('aria-valuenow');
+    check('滑动确认条键盘操作生效', parseInt(ariaNow || '0', 10) > 0, `aria-valuenow=${ariaNow}`);
+    await page.locator('#cancelDialogModalBtn').click();
+    await page.waitForTimeout(200);
+    check('取消关闭确认弹窗', await page.locator('#dialogModal').evaluate(el => el.classList.contains('hidden')));
+    await page.keyboard.press('Escape');
+    await page.waitForTimeout(200);
+    check('Esc 关闭数据中心', await page.locator('#dataCenterModal').evaluate(el => el.classList.contains('hidden')));
+
+    // 8) prefers-reduced-motion 媒体查询可被系统偏好命中
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    const reduced = await page.evaluate(() => window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+    check('prefers-reduced-motion 可被命中', reduced === true);
+    await page.emulateMedia({ reducedMotion: null });
+
+    // 9) 运行期错误检查
+    check('无未捕获页面错误', pageErrors.length === 0, pageErrors.join(' | '));
+    check('无异常控制台错误', consoleErrors.length === 0, consoleErrors.slice(0, 3).join(' | '));
+  } finally {
+    await context.close().catch(() => {});
+    fs.rmSync(userDataDir, { recursive: true, force: true });
+  }
+}
+
+main()
+  .then(() => {
+    const failed = results.filter(r => !r.ok);
+    console.log(`\nE2E 冒烟结果：${results.length - failed.length}/${results.length} 通过`);
+    if (failed.length > 0) {
+      console.error('失败项：' + failed.map(f => f.name).join('；'));
+      process.exit(1);
+    }
+  })
+  .catch(err => {
+    console.error('E2E 执行失败：', err);
+    process.exit(1);
+  });

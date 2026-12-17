@@ -7,11 +7,14 @@
   "scripts": {
     "test": "node --test \"tests/*.test.js\"",
     "check": "node --test \"tests/*.test.js\"",
+    "test:e2e": "node scripts/e2e-smoke.mjs",
+    "release:check": "node scripts/check-release.mjs",
     "lint": "eslint .",
     "format": "prettier --write ."
   },
   "devDependencies": {
     "eslint": "^9.13.0",
+    "playwright-core": "^1.66.0",
     "prettier": "^3.3.3"
   }
 }

@@ -18,6 +18,8 @@ jobs:
           node-version: 20
       - name: Run unit tests
         run: node --test "tests/*.test.js"
+      - name: Release whitelist & version check
+        run: node scripts/check-release.mjs
       - name: Package extension zip (白名单，仅打包运行时文件)
         run: |
           mkdir -p dist

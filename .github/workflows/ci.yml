@@ -13,8 +13,10 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 20
-      - name: Run unit tests
+      - name: Run unit tests (incl. CSS class static check)
         run: node --test "tests/*.test.js"
+      - name: Release whitelist & version check
+        run: node scripts/check-release.mjs
 
   lint:
     runs-on: ubuntu-latest
@@ -27,3 +29,17 @@ jobs:
         run: npm install --no-audit --no-fund
       - name: Run ESLint
         run: npm run lint
+
+  e2e:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Install devDependencies
+        run: npm install --no-audit --no-fund
+      - name: Install Playwright Chromium (Chrome for Testing)
+        run: npx playwright-core install --with-deps chromium
+      - name: Run extension smoke E2E
+        run: npm run test:e2e

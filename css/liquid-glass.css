@@ -6,6 +6,12 @@
    内容层卡片（.bookmark-card）保持原有材质不叠加玻璃。
    ========================================================================== */
 
+/* 指针高光默认位置（由 liquid-glass.js 按光标实时更新） */
+:root {
+  --lg-x: 50%;
+  --lg-y: 0%;
+}
+
 /* ---------- 1. 功能层玻璃表面（Regular 变体：blur 28px / saturate 1.45 / 半透明填充） ---------- */
 .modal-backdrop .specular-card,
 #commandPalette .specular-card,
