@@ -18,11 +18,11 @@ jobs:
           node-version: 20
       - name: Run unit tests
         run: node --test "tests/*.test.js"
-      - name: Package extension zip
+      - name: Package extension zip (白名单，仅打包运行时文件)
         run: |
           mkdir -p dist
           zip -r "dist/personal-workspace-os-${GITHUB_REF_NAME}.zip" \
-            manifest.json background.js index.html logo.png css js
+            manifest.json background.js index.html logo.png css js icons
       - name: Create GitHub Release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}

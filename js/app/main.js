@@ -35,8 +35,10 @@ import {
 import {
   handleIconError,
   handleIconLoad,
+  initIconCache,
   loadOfflineIconDictionary,
   localizeRemoteCustomIcons,
+  migrateLegacyIconsToDb,
   refreshBookmarkIcon,
   stripRedundantDictionaryIcons
 } from './icons.js';
@@ -757,7 +759,11 @@ function bindAllEvents() {
     if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
       if (isDialogOpen) return;
       e.preventDefault(); searchInput?.focus(); searchInput?.select();
-    } else if ((e.ctrlKey || e.metaKey) && !e.shiftKey && !isTyping && !hasOpenModal && e.key.toLowerCase() === 'z') {
+    } else if ((e.ctrlKey || e.metaKey) && !e.shiftKey && !hasOpenModal && e.key.toLowerCase() === 'z') {
+      // 输入控件聚焦时把撤销权交还浏览器原生行为，避免误触发书签撤销
+      const ae = document.activeElement;
+      const aeTag = (ae?.tagName || '').toLowerCase();
+      if (isTyping || aeTag === 'input' || aeTag === 'textarea' || aeTag === 'select' || ae?.isContentEditable) return;
       e.preventDefault(); undoLastAction();
     } else if (e.key === '/' && !isTyping && !hasOpenModal && !e.ctrlKey && !e.metaKey && !e.altKey) {
       e.preventDefault(); searchInput?.focus(); searchInput?.select();
@@ -858,6 +864,16 @@ async function initApp() {
     const merged = absorbPendingSaves(saved[KEYS.pendingSaves]);
     writeStoreInternal({ [KEYS.pendingSaves]: [] });
     if (merged > 0) saveCoreState(false);
+  }
+
+  // 图标资产迁移：载入 IndexedDB 图标缓存，并把旧数据中内嵌的 base64 图标迁移为轻量 iconKey
+  await initIconCache();
+  const migratedIcons = await migrateLegacyIconsToDb(state.bookmarks);
+  if (migratedIcons > 0) {
+    writeStoreInternal({ [KEYS.bookmarks]: state.bookmarks });
+  }
+  if (!saved[KEYS.iconMigrated]) {
+    writeStoreInternal({ [KEYS.iconMigrated]: true });
   }
 
   state.collapsedGroups = (saved[KEYS.collapsed] && typeof saved[KEYS.collapsed] === 'object') ? saved[KEYS.collapsed] : {};

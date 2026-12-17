@@ -27,8 +27,9 @@ export function extractDomain(url) {
   }
 }
 
-// 常见营销/追踪参数：比较与去重时剔除，避免同一页面因参数不同被重复收录
-const TRACKING_PARAM_RE = /^(utm_.+|spm|fbclid|gclid|dclid|msclkid|yclid|mc_cid|mc_eid|igshid|ref|ref_src|ref_url|vd_source|share_source|share_medium)$/i;
+// 常见营销/追踪参数：比较与去重时剔除，避免同一页面因参数不同被重复收录。
+// 注意：不包含 ref / igshid 等可能承载业务语义的参数（如 GitHub、文档站的 ?ref=），避免误判重复。
+const TRACKING_PARAM_RE = /^(utm_.+|spm|fbclid|gclid|dclid|msclkid|mc_cid|vd_source)$/i;
 
 export function stripTrackingParams(search) {
   const raw = String(search || '').replace(/^\?/, '');

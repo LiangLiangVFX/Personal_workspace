@@ -36,7 +36,9 @@ export const KEYS = {
   initialized: 'ws_v11_initialized',
   lastQuickSave: 'ws_v11_last_quick_save',
   tombstones: 'ws_v11_tombstones',
-  syncMeta: 'ws_v11_sync_meta'
+  syncMeta: 'ws_v11_sync_meta',
+  iconMigrated: 'ws_v11_icon_migrated',
+  iconSyncHash: 'ws_v11_icon_sync_hash'
 };
 
 export const PRE_RESET_SNAPSHOT_KEY = 'ws_v11_pre_reset_snapshot';

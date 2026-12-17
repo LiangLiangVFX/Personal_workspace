@@ -1,0 +1,78 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+
+// icons.js 依赖 state.js -> window
+globalThis.window = { WS_DEFAULT_DATA: {}, addEventListener(){}, removeEventListener(){}, location: { search: '' } };
+globalThis.document = { getElementById: () => null, querySelectorAll: () => [], addEventListener(){} };
+globalThis.localStorage = { getItem: () => null, setItem(){} };
+
+const iconDb = await import('../js/app/icon-db.js');
+const icons = await import('../js/app/icons.js');
+
+const ICON_A = 'data:image/png;base64,' + 'A'.repeat(24);
+const ICON_B = 'data:image/webp;base64,' + 'B'.repeat(24);
+
+test('icon-db 在无 IndexedDB 环境下降级为内存 Map 并可读写', async () => {
+  iconDb.__resetIconDbForTests();
+  await iconDb.putIcon('custom:1', ICON_A, 'custom', 1000);
+  await iconDb.bulkPutIcons([
+    { key: 'custom:2', dataUrl: ICON_B, source: 'cache', updatedAt: 2000 },
+    { key: '', dataUrl: ICON_B }
+  ]);
+  assert.equal((await iconDb.getIcon('custom:1')).dataUrl, ICON_A);
+  assert.equal((await iconDb.getAllIcons()).length, 2);
+  assert.equal((await iconDb.getAllIcons('custom')).length, 1);
+  assert.equal((await iconDb.getAllIcons('cache')).length, 1);
+  await iconDb.deleteIcon('custom:1');
+  assert.equal(await iconDb.getIcon('custom:1'), null);
+});
+
+test('migrateLegacyIconsToDb 将内嵌 base64 customIcon 迁移为 iconKey', async () => {
+  iconDb.__resetIconDbForTests();
+  await icons.initIconCache();
+  const bookmarks = [
+    { id: 'b1', url: 'https://a.com/', customIcon: ICON_A },
+    { id: 'b2', url: 'https://b.com/', customIcon: 'https://cdn.example.com/icon.png' },
+    { id: 'b3', url: 'https://c.com/' }
+  ];
+  const migrated = await icons.migrateLegacyIconsToDb(bookmarks);
+  assert.equal(migrated, 1);
+  assert.equal(bookmarks[0].iconKey, 'custom:b1');
+  assert.equal(bookmarks[0].customIcon, undefined);
+  assert.ok(bookmarks[0].iconUpdatedAt > 0);
+  assert.equal(bookmarks[1].customIcon, 'https://cdn.example.com/icon.png');
+  assert.equal(bookmarks[1].iconKey, undefined);
+  assert.equal(bookmarks[2].iconKey, undefined);
+
+  assert.equal(icons.getIconDataByKey('custom:b1'), ICON_A);
+  assert.equal(icons.getBookmarkIconData(bookmarks[0]), ICON_A);
+  assert.equal(icons.getBookmarkIconData(bookmarks[1]), 'https://cdn.example.com/icon.png');
+
+  // 再次迁移应为幂等
+  assert.equal(await icons.migrateLegacyIconsToDb(bookmarks), 0);
+});
+
+test('setBookmarkCustomIconData / clearBookmarkCustomIconData 维护图标库与书签字段', async () => {
+  iconDb.__resetIconDbForTests();
+  await icons.initIconCache();
+  const bm = { id: 'b9', url: 'https://x.com/' };
+  await icons.setBookmarkCustomIconData(bm, ICON_B, 'custom');
+  assert.equal(bm.iconKey, 'custom:b9');
+  assert.equal(bm.customIcon, undefined);
+  assert.equal((await iconDb.getIcon('custom:b9')).dataUrl, ICON_B);
+  assert.equal(icons.getBookmarkIconData(bm), ICON_B);
+
+  await icons.clearBookmarkCustomIconData(bm);
+  assert.equal(bm.iconKey, undefined);
+  assert.equal(bm.customIcon, undefined);
+  assert.equal(await iconDb.getIcon('custom:b9'), null);
+  assert.equal(icons.getBookmarkIconData(bm), '');
+});
+
+test('initIconCache 从图标库重建内存镜像', async () => {
+  iconDb.__resetIconDbForTests();
+  await iconDb.putIcon('custom:z', ICON_A, 'custom', 123);
+  await icons.initIconCache();
+  assert.equal(icons.getIconDataByKey('custom:z'), ICON_A);
+  assert.deepEqual(icons.getIconDataMap(), { 'custom:z': ICON_A });
+});

@@ -28,10 +28,96 @@ import {
 } from './state.js';
 import { saveCoreState, writeStoreInternal } from './storage.js';
 import { showToast } from './ui-utils.js';
+import { bulkPutIcons, deleteIcon, getAllIcons, putIcon } from './icon-db.js';
 
 const OFFICIAL_BRAND_ENTRIES = Object.entries(OFFICIAL_BRAND_SVGS);
 const ICON_LOCALIZE_CONCURRENCY = 4;
 let offlineIconScriptPromise = null;
+/** 内存图标镜像：key -> dataUrl，启动时由 initIconCache 从 IndexedDB 一次性载入 */
+const iconDataCache = new Map();
+
+export async function initIconCache() {
+  const all = await getAllIcons();
+  iconDataCache.clear();
+  all.forEach(rec => {
+    if (rec && rec.key && rec.dataUrl) iconDataCache.set(rec.key, rec.dataUrl);
+  });
+  return iconDataCache.size;
+}
+
+export function getIconDataByKey(key) {
+  return key ? (iconDataCache.get(key) || '') : '';
+}
+
+export function getIconDataMap() {
+  const out = {};
+  iconDataCache.forEach((dataUrl, key) => { out[key] = dataUrl; });
+  return out;
+}
+
+export function setIconCacheEntry(key, dataUrl) {
+  if (key && dataUrl) iconDataCache.set(key, dataUrl);
+}
+
+export function getBookmarkIconData(bm) {
+  if (!bm) return '';
+  const direct = sanitizeImageSrc(bm.customIcon);
+  if (direct) return direct;
+  if (bm.iconKey) return sanitizeImageSrc(iconDataCache.get(bm.iconKey) || '');
+  return '';
+}
+
+/** 将 base64 图标写入 IndexedDB，书签对象只保留轻量 iconKey */
+export async function setBookmarkCustomIconData(bm, dataUrl, source = 'custom') {
+  if (!bm || !bm.id) return '';
+  const safe = sanitizeImageSrc(dataUrl);
+  if (!safe) return '';
+  const key = bm.iconKey || `custom:${bm.id}`;
+  iconDataCache.set(key, safe);
+  await putIcon(key, safe, source, Date.now());
+  bm.iconKey = key;
+  bm.iconUpdatedAt = Date.now();
+  delete bm.customIcon;
+  return key;
+}
+
+export async function clearBookmarkCustomIconData(bm) {
+  if (!bm) return;
+  if (bm.iconKey) {
+    iconDataCache.delete(bm.iconKey);
+    await deleteIcon(bm.iconKey);
+  }
+  delete bm.iconKey;
+  delete bm.iconUpdatedAt;
+  delete bm.customIcon;
+}
+
+/** 一次性迁移：把旧数据中内嵌的 data:image customIcon 搬入 IndexedDB，替换为 iconKey */
+export async function migrateLegacyIconsToDb(bookmarks) {
+  if (!Array.isArray(bookmarks) || bookmarks.length === 0) return 0;
+  const entries = [];
+  let migrated = 0;
+  const nowTs = Date.now();
+  bookmarks.forEach(bm => {
+    if (!bm || typeof bm !== 'object') return;
+    const raw = typeof bm.customIcon === 'string' ? bm.customIcon.trim() : '';
+    if (!raw.startsWith('data:image')) return;
+    const safe = sanitizeImageSrc(raw);
+    if (!safe) {
+      delete bm.customIcon;
+      return;
+    }
+    const key = bm.iconKey || `custom:${bm.id}`;
+    entries.push({ key, dataUrl: safe, source: 'custom', updatedAt: nowTs });
+    iconDataCache.set(key, safe);
+    bm.iconKey = key;
+    bm.iconUpdatedAt = nowTs;
+    delete bm.customIcon;
+    migrated++;
+  });
+  if (entries.length > 0) await bulkPutIcons(entries);
+  return migrated;
+}
 
 /**
  * 按需异步加载 242KB 的离线图标字典（js/bookmarks-data.js），避免首屏 HTML 解析阻塞。
@@ -117,7 +203,7 @@ export function getHighDefIconInfo(bm) {
   const host = extractDomain(bm.url).toLowerCase();
   const cleanHost = host.replace(/^www\./, '');
   const bustTs = iconBustMap.get(bm.id);
-  const safeCustomIcon = sanitizeImageSrc(bm.customIcon);
+  const safeCustomIcon = getBookmarkIconData(bm);
 
   if (safeCustomIcon && !bustTs) return { primarySrc: safeCustomIcon, hd1: '', hd2: '', fb1: '', host };
 
@@ -306,7 +392,7 @@ export async function refreshBookmarkIcon(bmId, fallbackRender) {
 
   try {
     const base64Icon = await fetchFastestHostIconBase64(host, bm.url);
-    bm.customIcon = base64Icon;
+    await setBookmarkCustomIconData(bm, base64Icon, 'custom');
     bm.updatedAt = Date.now();
     hdUpgradedCache.set(host, base64Icon);
     saveCoreState();
@@ -344,7 +430,7 @@ export async function localizeRemoteCustomIcons() {
       if (base64Icon) {
         const liveBm = state.bookmarks.find(b => b.id === target.id);
         if (liveBm) {
-          liveBm.customIcon = base64Icon;
+          await setBookmarkCustomIconData(liveBm, base64Icon, 'custom');
           if (host) hdUpgradedCache.set(host, base64Icon);
           updatedIds.push(liveBm.id);
           converted++;

@@ -4,7 +4,9 @@ import assert from 'node:assert/strict';
 import {
   buildGistFilesPayload,
   mergeBookmarksWithTombstones,
+  mergeTombstones,
   mergeTodos,
+  normalizeTombstoneKey,
   pruneTombstones,
   pruneTodos,
   parseGistFilesPayload,
@@ -49,6 +51,34 @@ test('buildGistFilesPayload 将 base64 图标与自定义 Logo 拆分到图标�
   assert.equal(main.bookmarks[1].customIcon, 'https://cdn.example.com/x.png');
   assert.equal(icons.icons['example.com/a'], icon);
   assert.ok(icons.customLogo.startsWith('data:image/png;base64,'));
+});
+
+test('buildGistFilesPayload 支持 iconKey 从 IndexedDB 图标库取数并保留 tags', () => {
+  const icon = 'data:image/webp;base64,' + 'C'.repeat(40);
+  const files = buildGistFilesPayload({
+    rawBms: [
+      { id: 'b1', space: 'ai', group: 'g', title: 'T', url: 'https://example.com/a', desc: '', iconKey: 'custom:b1', tags: ['UE5', '材质'] }
+    ],
+    spaceGroups: {},
+    todos: [],
+    memo: '',
+    tombstones: {},
+    nowTs: 3000,
+    iconDataByKey: { 'custom:b1': icon },
+    settings: { customLogo: '' }
+  });
+  const main = JSON.parse(files['personal_workspace_sync.json'].content);
+  const icons = JSON.parse(files['personal_workspace_icons.json'].content);
+  assert.equal(main.bookmarks[0].customIcon, undefined);
+  assert.deepEqual(main.bookmarks[0].tags, ['UE5', '材质']);
+  assert.equal(icons.icons['example.com/a'], icon);
+});
+
+test('hashString 稳定且对内容变化敏感', async () => {
+  const { hashString } = await import('../js/shared/net.js');
+  assert.equal(hashString('abc'), hashString('abc'));
+  assert.notEqual(hashString('abc'), hashString('abd'));
+  assert.match(hashString(''), /^[0-9a-f]{8}$/);
 });
 
 test('parseGistFilesPayload 从图标文件回填自定义图标与 Logo', async () => {
@@ -132,6 +162,29 @@ test('pruneTombstones 清理过期并限制数量', () => {
   const limited = pruneTombstones(many, now);
   assert.equal(Object.keys(limited).length, 500);
   assert.ok('s0.com' in limited);
+});
+
+test('normalizeTombstoneKey 将旧版无协议墓碑 Key 对齐到新 canonicalUrlKey 规则', () => {
+  assert.equal(normalizeTombstoneKey('example.com/page?utm_source=x'), 'example.com/page');
+  assert.equal(normalizeTombstoneKey('https://www.Example.com/Page/?fbclid=1'), 'example.com/page');
+  assert.equal(normalizeTombstoneKey(''), '');
+});
+
+test('mergeTombstones 归一化双方旧 Key 并对同 Key 取最大时间戳', () => {
+  const now = 10_000_000;
+  const localOld = { 'example.com/page?utm_source=old': now - 5000 };
+  const remoteNew = { 'example.com/page': now - 1000 };
+  const merged = mergeTombstones(localOld, remoteNew, now);
+  assert.deepEqual(merged, { 'example.com/page': now - 1000 });
+  // 旧墓碑规范化后同样能阻止旧书签复活
+  const res = mergeBookmarksWithTombstones(
+    [{ id: 'a', url: 'https://example.com/page', title: 'A', updatedAt: now - 9000 }],
+    [],
+    {},
+    localOld,
+    now
+  );
+  assert.equal(res.bookmarks.length, 0);
 });
 
 test('mergeTodos 按 updatedAt 合并并传播删除', () => {

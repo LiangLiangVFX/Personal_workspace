@@ -36,11 +36,33 @@ export function buildGhHeaders(token) {
   };
 }
 
+/**
+ * 墓碑 Key 归一化：旧版本墓碑以 "host/path?query"（无协议）形式存储，
+ * 升级到带追踪参数清洗的新 canonicalUrlKey 规则后，需要把旧 Key 对齐到新规则。
+ */
+export function normalizeTombstoneKey(rawKey) {
+  if (!rawKey || typeof rawKey !== 'string') return '';
+  const trimmed = rawKey.trim();
+  if (!trimmed) return '';
+  if (/^https?:\/\//i.test(trimmed)) return canonicalUrlKey(trimmed);
+  try {
+    return canonicalUrlKey(`https://${trimmed}`);
+  } catch {
+    return canonicalUrlKey(trimmed);
+  }
+}
+
 export function pruneTombstones(rawMap, now = Date.now()) {
   if (!rawMap || typeof rawMap !== 'object' || Array.isArray(rawMap)) return {};
   const minTs = now - TOMBSTONE_MAX_AGE_MS;
-  const entries = Object.entries(rawMap)
-    .filter(([k, ts]) => typeof k === 'string' && k && typeof ts === 'number' && ts > minTs)
+  const merged = new Map();
+  for (const [k, ts] of Object.entries(rawMap)) {
+    if (typeof ts !== 'number' || !(ts > minTs)) continue;
+    const nk = normalizeTombstoneKey(k);
+    if (!nk) continue;
+    if (!merged.has(nk) || ts > merged.get(nk)) merged.set(nk, ts);
+  }
+  const entries = Array.from(merged.entries())
     .sort((a, b) => b[1] - a[1])
     .slice(0, TOMBSTONE_MAX_COUNT);
   return Object.fromEntries(entries);
@@ -104,15 +126,29 @@ export async function parseGistFilesPayload(gistJson) {
   return data;
 }
 
-export function buildGistFilesPayload({ rawBms, spaceGroups, todos, memo, settings, tombstones, nowTs }) {
+/** FNV-1a 32 位字符串哈希（用于判断云端图标文件是否需要重新打包上传） */
+export function hashString(str) {
+  const s = String(str || '');
+  let h = 0x811c9dc5;
+  for (let i = 0; i < s.length; i++) {
+    h ^= s.charCodeAt(i);
+    h = Math.imul(h, 0x01000193);
+  }
+  return (h >>> 0).toString(16).padStart(8, '0');
+}
+
+export function buildGistFilesPayload({ rawBms, spaceGroups, todos, memo, settings, tombstones, nowTs, iconDataByKey = {} }) {
   const iconsMap = {};
   const cleanBookmarks = (Array.isArray(rawBms) ? rawBms : []).map(b => {
     const item = { id: b.id, space: b.space, group: b.group, title: b.title, url: b.url, desc: b.desc };
     if (b.pinned) item.pinned = true;
     if (b.quickSavedAt) item.quickSavedAt = b.quickSavedAt;
     if (typeof b.updatedAt === 'number' && b.updatedAt > 0) item.updatedAt = b.updatedAt;
-    if (b.customIcon) {
-      const safeIcon = sanitizeImageSrc(b.customIcon);
+    if (Array.isArray(b.tags) && b.tags.length > 0) item.tags = b.tags;
+    // 自定义图标：优先从 IndexedDB 图标库按 iconKey 取数，兼容旧数据中的 customIcon 字段
+    const rawIcon = (b.iconKey && iconDataByKey[b.iconKey]) || b.customIcon;
+    if (rawIcon) {
+      const safeIcon = sanitizeImageSrc(rawIcon);
       if (safeIcon) {
         if (safeIcon.startsWith('data:image')) {
           if (safeIcon.length <= MAX_SYNC_ICON_LENGTH) {
@@ -196,7 +232,10 @@ export function mergeTodos(localTodos, remoteTodos, now = Date.now()) {
 }
 
 export function mergeBookmarksWithTombstones(localBms, remoteBms, localTombs = {}, remoteTombs = {}, now = Date.now()) {
-  const mergedTombstones = mergeTombstones(localTombs, remoteTombs, now);
+  // 先归一化双方墓碑 Key（兼容升级前无协议的旧墓碑 Key），再参与比对
+  const normLocalTombs = pruneTombstones(localTombs, now);
+  const normRemoteTombs = pruneTombstones(remoteTombs, now);
+  const mergedTombstones = mergeTombstones(normLocalTombs, normRemoteTombs, now);
   const localList = Array.isArray(localBms) ? localBms : [];
   const remoteList = Array.isArray(remoteBms) ? remoteBms : [];
 
@@ -237,7 +276,7 @@ export function mergeBookmarksWithTombstones(localBms, remoteBms, localTombs = {
         result.push(next);
       }
     } else {
-      const remoteTombAt = (remoteTombs && typeof remoteTombs[k] === 'number') ? remoteTombs[k] : 0;
+      const remoteTombAt = normRemoteTombs[k] || 0;
       if (remoteTombAt > lbTime) {
         removedByRemote++;
         return;
@@ -252,7 +291,7 @@ export function mergeBookmarksWithTombstones(localBms, remoteBms, localTombs = {
     seenKeys.add(k);
 
     const rbTime = typeof rb.updatedAt === 'number' ? rb.updatedAt : 0;
-    const localTombAt = (localTombs && typeof localTombs[k] === 'number') ? localTombs[k] : 0;
+    const localTombAt = normLocalTombs[k] || 0;
     if (localTombAt > rbTime) {
       skippedByLocalTomb++;
       return;

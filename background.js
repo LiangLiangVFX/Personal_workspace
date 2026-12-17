@@ -22,8 +22,10 @@ import {
   fetchWithTimeout,
   buildGhHeaders,
   buildGistFilesPayload,
+  hashString,
   pruneTombstones
 } from './js/shared/net.js';
+import { getAllIcons, putIcon } from './js/app/icon-db.js';
 
 const SYNC_RETRY_ALARM = 'ws_sync_retry';
 const SYNC_LOCK_KEY = 'ws_bg_sync_lock';
@@ -334,13 +336,18 @@ async function cacheQuickSaveIconBg(bmId, rawUrl, favIconUrl = '') {
   }
   if (!dataUrl) return;
 
+  const iconKey = `custom:${bmId}`;
+  await putIcon(iconKey, dataUrl, 'custom', Date.now());
+
   await enqueueStorageMutation(async () => {
     const saved = await chrome.storage.local.get([KEYS.bookmarks, KEYS.pendingSaves]);
     const patchList = list => {
       if (!Array.isArray(list)) return false;
       const item = list.find(b => b.id === bmId);
       if (!item) return false;
-      item.customIcon = dataUrl;
+      item.iconKey = iconKey;
+      item.iconUpdatedAt = Date.now();
+      delete item.customIcon;
       item.updatedAt = Date.now();
       return true;
     };
@@ -401,7 +408,7 @@ async function quickSaveUrl(rawUrl, rawTitle = '', favIconUrl = '', opts = {}) {
       return {
         existed: true,
         bmId: existing.id,
-        needIconCache: !existing.customIcon || /^https?:\/\//i.test(existing.customIcon)
+        needIconCache: !existing.iconKey && (!existing.customIcon || /^https?:\/\//i.test(existing.customIcon))
       };
     }
 
@@ -672,7 +679,7 @@ export async function executeBackgroundPush(force = false) {
   const allKeys = [
     KEYS.bookmarks, KEYS.spaceGroups, KEYS.todos, KEYS.memo, KEYS.updatedAt, KEYS.ghSync,
     KEYS.theme, KEYS.accent, KEYS.rightPanel, KEYS.city, KEYS.collapsed, KEYS.customLogo,
-    KEYS.tombstones
+    KEYS.tombstones, KEYS.iconSyncHash
   ];
   const saved = await chrome.storage.local.get(allKeys);
   const cfg = saved[KEYS.ghSync];
@@ -728,6 +735,11 @@ export async function executeBackgroundPush(force = false) {
 
   const nowTs = Math.max(Date.now(), typeof saved[KEYS.updatedAt] === 'number' ? saved[KEYS.updatedAt] : 0);
   const tombstones = pruneTombstones(saved[KEYS.tombstones], nowTs);
+  const iconRecords = await getAllIcons('custom');
+  const iconDataByKey = {};
+  iconRecords.forEach(rec => {
+    if (rec && rec.key && rec.dataUrl) iconDataByKey[rec.key] = rec.dataUrl;
+  });
   const files = buildGistFilesPayload({
     rawBms,
     spaceGroups: saved[KEYS.spaceGroups] || {},
@@ -735,6 +747,7 @@ export async function executeBackgroundPush(force = false) {
     memo: saved[KEYS.memo],
     tombstones,
     nowTs,
+    iconDataByKey,
     settings: {
       theme: saved[KEYS.theme] || 'dark',
       accent: saved[KEYS.accent] || 'indigo',
@@ -746,6 +759,12 @@ export async function executeBackgroundPush(force = false) {
   });
 
   const isCreate = !cfg.gistId;
+  const iconsHash = files[GIST_ICONS_FILENAME] ? hashString(files[GIST_ICONS_FILENAME].content) : '';
+  if (!isCreate) {
+    // 自定义图标与 Logo 未变化时跳过图标文件上传，仅 PATCH 主数据文件
+    const savedHash = saved[KEYS.iconSyncHash];
+    if (savedHash && savedHash === iconsHash) delete files[GIST_ICONS_FILENAME];
+  }
   const endpoint = isCreate
     ? 'https://api.github.com/gists'
     : `https://api.github.com/gists/${encodeURIComponent(cfg.gistId)}`;
@@ -782,6 +801,7 @@ export async function executeBackgroundPush(force = false) {
     [KEYS.ghSync]: nextCfg,
     [KEYS.updatedAt]: nowTs,
     [KEYS.tombstones]: tombstones,
+    [KEYS.iconSyncHash]: iconsHash,
     [KEYS.syncConflict]: null
   });
   await markSyncMeta({ dirty: false, dirtyAt: 0, retryCount: 0, lastError: '' });

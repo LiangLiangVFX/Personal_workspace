@@ -2,12 +2,13 @@
    GitHub 私有 Gist 双文件分离同步与 Tombstone-aware 三路无损智能合并引擎
    ========================================================================== */
 
-import { DEFAULT_WEATHER_CITY, KEYS, MAX_SYNC_LOGO_LENGTH, getAppVersion } from '../shared/constants.js';
+import { DEFAULT_WEATHER_CITY, GIST_ICONS_FILENAME, KEYS, MAX_SYNC_LOGO_LENGTH, getAppVersion } from '../shared/constants.js';
 import { sanitizeBookmarksList, sanitizeImageSrc } from '../shared/url-utils.js';
 import {
   buildGhHeaders,
   buildGistFilesPayload,
   fetchWithTimeout,
+  hashString,
   mergeBookmarksWithTombstones,
   mergeTodos,
   parseGistFilesPayload,
@@ -16,7 +17,7 @@ import {
 import { INITIAL_SPACE_GROUPS, IS_EXTENSION, state } from './state.js';
 import { getGroupsForSpace, flushStorageWrites, saveCoreState, storeGetAll, writeStoreInternal } from './storage.js';
 import { applyThemeUI, applyRightPanelUI, setAccentColor, showToast } from './ui-utils.js';
-import { stripRedundantDictionaryIcons } from './icons.js';
+import { getIconDataMap, migrateLegacyIconsToDb, stripRedundantDictionaryIcons } from './icons.js';
 import { renderWorkspaceViews } from './render.js';
 import { changeWeatherCity, flushMemoWriteNow, handleMemoInput, renderTodoList, saveTodos, updateMemoCount } from './telemetry.js';
 
@@ -152,9 +153,11 @@ export function applySettingsPayload(settings) {
   if (Object.keys(toSave).length > 0) writeStoreInternal(toSave);
 }
 
-export function applySyncPayload(data) {
+export async function applySyncPayload(data) {
   if (!data || !Array.isArray(data.bookmarks)) return false;
   state.bookmarks = sanitizeBookmarksList(data.bookmarks);
+  // 云端图标文件回填的 base64 customIcon 在这里迁入 IndexedDB，本地仅保留 iconKey
+  await migrateLegacyIconsToDb(state.bookmarks);
   if (data.spaceGroups && typeof data.spaceGroups === 'object') {
     state.spaceGroups = { ...JSON.parse(JSON.stringify(INITIAL_SPACE_GROUPS)), ...data.spaceGroups };
   }
@@ -258,9 +261,18 @@ async function executePushStandalone(silent, force, { keepalive = false } = {}) 
       memo: document.getElementById('quickMemoArea')?.value || '',
       tombstones: state.tombstones,
       nowTs,
-      settings
+      settings,
+      iconDataByKey: getIconDataMap()
     });
     const isCreate = !state.ghSyncConfig.gistId;
+    const iconsHash = files[GIST_ICONS_FILENAME] ? hashString(files[GIST_ICONS_FILENAME].content) : '';
+    if (!isCreate) {
+      // 自定义图标与 Logo 未变化时跳过图标文件上传，仅 PATCH 主数据文件
+      const savedHash = (await storeGetAll([KEYS.iconSyncHash]))[KEYS.iconSyncHash];
+      if (savedHash && savedHash === iconsHash) {
+        delete files[GIST_ICONS_FILENAME];
+      }
+    }
     const endpoint = isCreate
       ? 'https://api.github.com/gists'
       : `https://api.github.com/gists/${encodeURIComponent(state.ghSyncConfig.gistId)}`;
@@ -287,7 +299,7 @@ async function executePushStandalone(silent, force, { keepalive = false } = {}) 
     state.localUpdatedAt = nowTs;
     state.ghSyncConfig.lastSyncAt = Date.now();
     state.ghSyncConfig.lastRemoteUpdatedAt = nowTs;
-    writeStoreInternal({ [KEYS.ghSync]: state.ghSyncConfig, [KEYS.updatedAt]: state.localUpdatedAt });
+    writeStoreInternal({ [KEYS.ghSync]: state.ghSyncConfig, [KEYS.updatedAt]: state.localUpdatedAt, [KEYS.iconSyncHash]: iconsHash });
     updateSyncBadgeUI('idle');
     if (!silent) showToast('☁️ 已成功上传最新数据到 GitHub 私有 Gist');
     return true;
@@ -359,6 +371,7 @@ export async function mergeConflictWithRemote() {
     );
     state.bookmarks = mergedResult.bookmarks;
     state.tombstones = mergedResult.tombstones;
+    await migrateLegacyIconsToDb(state.bookmarks);
 
     if (remoteData.spaceGroups && typeof remoteData.spaceGroups === 'object') {
       Object.entries(remoteData.spaceGroups).forEach(([sp, list]) => {
@@ -474,7 +487,7 @@ export async function pullFromGist(onlyIfNewer = false) {
       }
     }
 
-    if (applySyncPayload(remoteData)) {
+    if (await applySyncPayload(remoteData)) {
       state.ghSyncConfig.lastSyncAt = Date.now();
       state.ghSyncConfig.lastRemoteUpdatedAt = remoteTime || state.localUpdatedAt;
       writeStoreInternal({ [KEYS.ghSync]: state.ghSyncConfig, [KEYS.syncConflict]: null });

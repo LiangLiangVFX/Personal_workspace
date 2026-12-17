@@ -24,8 +24,9 @@ test('canonicalUrlKey 剔除常见追踪参数后再比较', () => {
     canonicalUrlKey('https://example.com/page?id=7')
   );
   assert.equal(canonicalUrlKey('https://example.com/page?utm_source=x'), 'example.com/page');
-  assert.equal(canonicalUrlKey('https://example.com/page?spm=a1.b2&ref=abc&gclid=1'), 'example.com/page');
-  // 非追踪参数保留
+  assert.equal(canonicalUrlKey('https://example.com/page?spm=a1.b2&gclid=1&vd_source=abc'), 'example.com/page');
+  // ref / igshid 等可能承载业务语义的参数保留，避免误判重复
+  assert.equal(canonicalUrlKey('https://example.com/page?ref=abc'), 'example.com/page?ref=abc');
   assert.equal(canonicalUrlKey('https://example.com/page?ref_id=5'), 'example.com/page?ref_id=5');
 });
 
