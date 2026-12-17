@@ -75,7 +75,7 @@ js/
     ├── liquid-glass.js   液态玻璃交互引擎（弹簧按钮/开关/滑块/分段标签/滑动确认+WebGL2 透镜）
     ├── command-palette.js 全局命令面板
     ├── tools.js            工具箱路由（动态 import 懒加载）
-    ├── tools/              8 个工具子模块 + shared.js
+    ├── tools/              9 个工具子模块 + shared.js
     ├── data-center.js      数据中心门面（统一导出）
     └── data/               bookmark-crud.js · link-checker.js · backup-io.js · bookmarks-html.js
 tests/                  node:test 单元测试
