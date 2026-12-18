@@ -12,9 +12,9 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: 20
+          node-version: 22
       - name: Run unit tests (incl. CSS class static check)
-        run: node --test "tests/*.test.js"
+        run: npm test
       - name: Release whitelist & version check
         run: node scripts/check-release.mjs
 
@@ -24,7 +24,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: 20
+          node-version: 22
       - name: Install devDependencies
         run: npm install --no-audit --no-fund
       - name: Run ESLint
@@ -36,7 +36,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: 20
+          node-version: 22
       - name: Install devDependencies
         run: npm install --no-audit --no-fund
       - name: Install Playwright Chromium (Chrome for Testing)

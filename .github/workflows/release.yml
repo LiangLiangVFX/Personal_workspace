@@ -15,9 +15,9 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: 20
+          node-version: 22
       - name: Run unit tests
-        run: node --test "tests/*.test.js"
+        run: npm test
       - name: Release whitelist & version check
         run: node scripts/check-release.mjs
       - name: Package extension zip (白名单，仅打包运行时文件)
