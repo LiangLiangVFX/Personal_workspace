@@ -17,6 +17,7 @@ import {
 import { renderCardIconInnerHtml } from './icons.js';
 import { searchBookmarksWeighted, searchBuiltinTools, syncKeyboardHighlight } from './search.js';
 import { icon, splitEmojiPrefix } from '../shared/svg-icons.js';
+import { enhanceDockTabs } from './liquid-glass.js';
 
 const SPACE_META_MAP = new Map(SPACES_CONFIG.map(sp => [sp.id, sp]));
 let pendingRefreshOpts = null;
@@ -31,6 +32,21 @@ export function getCardGridClass() {
 export function renderSpaceDock() {
   const dock = document.getElementById('spaceDockBar');
   if (!dock) return;
+
+  const prevIndicator = dock.querySelector('.lg-dock-indicator');
+  let travelFrom = null;
+  if (prevIndicator) {
+    const cRect = dock.getBoundingClientRect();
+    const pRect = prevIndicator.getBoundingClientRect();
+    if (pRect.width > 0 && pRect.height > 0) {
+      travelFrom = {
+        x: pRect.left - cRect.left - dock.clientLeft + dock.scrollLeft,
+        y: pRect.top - cRect.top - dock.clientTop + dock.scrollTop,
+        width: pRect.width,
+        height: pRect.height
+      };
+    }
+  }
 
   dock.innerHTML = SPACES_CONFIG.map((sp, idx) => {
     const isLocalFiltering = state.currentEngine === 'local' && !!state.searchQuery.trim();
@@ -66,6 +82,7 @@ export function renderSpaceDock() {
       </button>
     `;
   }).join('');
+  enhanceDockTabs(dock, { from: travelFrom });
 }
 
 export function renderSidebarGroups() {

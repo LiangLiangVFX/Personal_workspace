@@ -117,6 +117,10 @@ textarea:focus-visible,
 
 /* v12.2 强调色收敛：高饱和强调色仅用于选中态与主操作，去掉双色渐变 */
 .lg-tab-indicator,
+.lg-dock-indicator {
+  background: var(--accent-fill, var(--accent)) !important;
+  background: color-mix(in srgb, var(--accent-fill, var(--accent)) 88%, transparent) !important;
+}
 .lg-switch.is-on .lg-switch-track,
 .lg-slider-fill {
   background: var(--accent-fill, var(--accent)) !important;
