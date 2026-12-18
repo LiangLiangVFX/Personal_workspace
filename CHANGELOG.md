@@ -19,6 +19,11 @@
 - 数据中心弹窗滚动主体新增底部渐隐提示（`pointer-events: none`，兼容浅/深色主题与 `prefers-reduced-transparency`，滚动到底自动隐藏），并收紧卡片间距 2–4px
 - 版本升至 `13.0.0`；CI 的 E2E job 增加跨端同步 Mock E2E
 
+### Tests
+- 单测扩至 **89 例**：新增 `migrations.test.js`（4 例：顺序迁移 / 跳过已应用版本 / 失败回滚 / 旧标志基线推断）、`diagnostics.test.js`（6 例：50 条环形缓冲、Token/Gist/URL 脱敏、页面与后台日志合并排序与 100 条上限、导出兜底）、`session-token.test.js`（3 例：`chrome.storage.session` / `sessionStorage` 降级、`resolveBackgroundToken` 会话态严格只读 session 且不回退本地残留 Token）、图标 LRU 与图标哈希稳定性断言
+- 全量冒烟扩至 **31 项**：新增 Schema 版本与旧标志清理、会话态 Token 开关与诊断导出入口、隐藏弹窗 `inert`、数据中心滚动渐隐提示（`pointer-events: none` + 滚到底自动隐藏）、SVG 折射滤镜与 Dock 透镜、确认按钮隐藏、透镜静止停帧
+- 跨端同步 Mock E2E 扩至 **2 项**：新增会话态 Token 与脱敏诊断报告导出用例，校验报告包含 `context: 'page' | 'background'` 合并日志与后台同步记录、保留最新 100 条上限且全文不含明文 Token
+
 ## v12.3.0 — 2026-12-18
 
 ### Added
