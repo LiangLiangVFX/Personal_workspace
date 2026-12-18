@@ -50,10 +50,10 @@
 /* 白字强调按钮与渐变徽章使用对比度达标底色 */
 .theme-solid-bg { background-color: var(--accent-fill, var(--accent)) !important; }
 .theme-grad-bg {
-  background: linear-gradient(135deg, var(--accent-fill, var(--accent)), var(--accent-sec-fill, var(--accent-sec))) !important;
+  background: var(--accent-fill, var(--accent)) !important;
 }
 .dock-item-active {
-  background: linear-gradient(135deg, var(--accent-fill, var(--accent)), var(--accent-sec-fill, var(--accent-sec))) !important;
+  background: var(--accent-fill, var(--accent)) !important;
 }
 .engine-tab-active { background-color: var(--accent-fill, var(--accent)) !important; }
 .theme-text { color: var(--accent-text-light, var(--accent)) !important; }
@@ -113,4 +113,18 @@ textarea:focus-visible,
     transition-duration: 0.01ms !important;
     scroll-behavior: auto !important;
   }
+}
+
+/* v12.2 强调色收敛：高饱和强调色仅用于选中态与主操作，去掉双色渐变 */
+.lg-tab-indicator,
+.lg-switch.is-on .lg-switch-track,
+.lg-slider-fill {
+  background: var(--accent-fill, var(--accent)) !important;
+}
+.lg-slide-fill {
+  background: rgba(244, 63, 94, 0.32) !important;
+}
+.theme-badge {
+  background-color: rgba(var(--accent-rgb), 0.1) !important;
+  border-color: rgba(var(--accent-rgb), 0.18) !important;
 }

@@ -311,6 +311,7 @@
 .bg-slate-100\/80 { background-color: rgba(241, 245, 249, 0.8); }
 .bg-slate-100\/85 { background-color: rgba(241, 245, 249, 0.85); }
 .bg-slate-200 { background-color: #e2e8f0; }
+.bg-slate-600 { background-color: #475569; }
 .bg-slate-200\/70 { background-color: rgba(226, 232, 240, 0.7); }
 .bg-slate-200\/80 { background-color: rgba(226, 232, 240, 0.8); }
 .bg-indigo-500 { background-color: #6366f1; }
@@ -351,6 +352,7 @@
 
 /* 文字色（浅色 & 深色） */
 .text-white { color: #ffffff; }
+.text-slate-300 { color: #cbd5e1; }
 .text-slate-400 { color: #94a3b8; }
 .text-slate-500 { color: #64748b; }
 .text-slate-600 { color: #475569; }
@@ -378,6 +380,7 @@
 .dark .dark\:text-slate-300 { color: #cbd5e1; }
 .dark .dark\:text-slate-400 { color: #94a3b8; }
 .dark .dark\:text-slate-500 { color: #64748b; }
+.dark .dark\:text-slate-600 { color: #94a3b8; }
 .dark .dark\:text-indigo-300 { color: #a5b4fc; }
 .dark .dark\:text-violet-300 { color: #c4b5fd; }
 .dark .dark\:text-cyan-300 { color: #67e8f9; }

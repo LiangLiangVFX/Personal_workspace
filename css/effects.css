@@ -41,7 +41,7 @@ button:focus-visible, select:focus-visible { outline: 2px solid var(--accent); o
 [data-accent="emerald"] { --accent: #10b981; --accent-sec: #06b6d4; --accent-rgb: 16, 185, 129; }
 [data-accent="rose"]    { --accent: #f43f5e; --accent-sec: #f59e0b; --accent-rgb: 244, 63, 94; }
 
-.theme-grad-bg { background: linear-gradient(135deg, var(--accent), var(--accent-sec)) !important; }
+.theme-grad-bg { background: var(--accent-fill, var(--accent)) !important; }
 .theme-solid-bg { background-color: var(--accent) !important; }
 .theme-text { color: var(--accent) !important; }
 .theme-badge {
@@ -83,56 +83,39 @@ button:focus-visible, select:focus-visible { outline: 2px solid var(--accent); o
   filter: blur(48px);
 }
 
-/* 玻璃高光卡片容器 */
+/* 卡片表面：弱化描边与阴影，用明度差建立层次 */
 .specular-card {
   position: relative;
-  background: rgba(255, 255, 255, 0.88);
-  border: 1px solid rgba(226, 232, 240, 0.95);
-  box-shadow: 0 2px 6px rgba(15, 23, 42, 0.03), 0 8px 24px -4px rgba(15, 23, 42, 0.04);
+  background: rgba(255, 255, 255, 0.9);
+  border: 1px solid rgba(15, 23, 42, 0.05);
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.03);
   backdrop-filter: blur(20px);
   -webkit-backdrop-filter: blur(20px);
-  transition: transform 0.28s cubic-bezier(0.34, 1.56, 0.64, 1), border-color 0.25s ease, box-shadow 0.25s ease, background-color 0.25s ease, opacity 0.2s ease;
+  transition: transform 0.28s cubic-bezier(0.32, 0.72, 0, 1), border-color 0.25s ease, box-shadow 0.25s ease, background-color 0.25s ease, opacity 0.2s ease;
 }
 .dark .specular-card {
-  background: rgba(17, 23, 38, 0.78);
-  border: 1px solid rgba(255, 255, 255, 0.075);
-  box-shadow: 0 8px 28px -4px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+  background: rgba(19, 24, 38, 0.82);
+  border: 1px solid rgba(255, 255, 255, 0.055);
+  box-shadow: none;
 }
 
 /* ==========================================================
    2. 五重书签微交互动效系统（100% 完整保留）+ 拖拽/键盘高亮反馈
    ========================================================== */
 .spotlight-card { position: relative; overflow: hidden; }
-.spotlight-card::before {
-  content: '';
-  position: absolute;
-  top: 0; left: 12%; right: 12%; height: 1px;
-  background: linear-gradient(90deg, transparent, rgba(var(--accent-rgb), 0.75), transparent);
-  opacity: 0;
-  transition: opacity 0.3s ease;
-  z-index: 2;
-  pointer-events: none;
-}
-.spotlight-card::after {
-  content: '';
-  position: absolute;
-  inset: 0;
-  background: radial-gradient(260px circle at var(--mouse-x, -200px) var(--mouse-y, -200px), rgba(var(--accent-rgb), 0.15), transparent 80%);
-  opacity: 0;
-  transition: opacity 0.3s ease;
-  pointer-events: none;
-  border-radius: inherit;
-  z-index: 1;
-}
-.spotlight-card:hover::before,
-.spotlight-card:hover::after { opacity: 1; }
+.spotlight-card::before,
+.spotlight-card::after { content: none; }
 
 .bookmark-card:hover {
-  transform: translateY(-4px) scale(1.01);
-  box-shadow: 0 16px 32px -8px rgba(var(--accent-rgb), 0.22), 0 4px 12px -2px rgba(0, 0, 0, 0.08);
-  border-color: rgba(var(--accent-rgb), 0.55) !important;
+  transform: translateY(-2px);
+  box-shadow: 0 6px 18px -8px rgba(15, 23, 42, 0.16);
+  border-color: rgba(15, 23, 42, 0.09) !important;
 }
-.bookmark-card:active { transform: translateY(-1px) scale(0.99); }
+.dark .bookmark-card:hover {
+  box-shadow: 0 8px 22px -10px rgba(0, 0, 0, 0.55);
+  border-color: rgba(255, 255, 255, 0.1) !important;
+}
+.bookmark-card:active { transform: translateY(0) scale(0.995); }
 
 .bookmark-card.kbd-active-card {
   border-color: var(--accent) !important;
@@ -173,43 +156,16 @@ button:focus-visible, select:focus-visible { outline: 2px solid var(--accent); o
 }
 
 .icon-wrapper { position: relative; z-index: 2; }
-.icon-wrapper::before {
-  content: '';
-  position: absolute;
-  inset: -3px;
-  border-radius: 14px;
-  background: linear-gradient(135deg, var(--accent), var(--accent-sec));
-  opacity: 0;
-  filter: blur(8px);
-  transform: scale(0.85);
-  transition: all 0.35s cubic-bezier(0.34, 1.56, 0.64, 1);
-  z-index: -1;
-}
-.bookmark-card:hover .icon-wrapper::before { opacity: 0.65; transform: scale(1.12); }
+.icon-wrapper::before { content: none; }
 
 .icon-container {
   transition: transform 0.36s cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 0.3s ease, border-color 0.3s ease;
   position: relative;
   overflow: hidden;
 }
-.icon-container::after {
-  content: '';
-  position: absolute;
-  top: -50%;
-  left: -120%;
-  width: 65%;
-  height: 200%;
-  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.45), transparent);
-  transform: rotate(35deg);
-  transition: left 0.55s ease;
-  pointer-events: none;
-}
-.bookmark-card:hover .icon-container {
-  transform: translateY(-2px) scale(1.12) rotate(-6deg);
-  box-shadow: 0 8px 20px -4px rgba(var(--accent-rgb), 0.45);
-  border-color: rgba(var(--accent-rgb), 0.5);
-}
-.bookmark-card:hover .icon-container::after { left: 150%; }
+.icon-container::after { content: none; }
+.bookmark-card:hover .icon-container { border-color: rgba(15, 23, 42, 0.1); }
+.dark .bookmark-card:hover .icon-container { border-color: rgba(255, 255, 255, 0.1); }
 
 .icon-img {
   image-rendering: -webkit-optimize-contrast;
@@ -217,7 +173,7 @@ button:focus-visible, select:focus-visible { outline: 2px solid var(--accent); o
   filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.08));
   transition: transform 0.32s cubic-bezier(0.34, 1.56, 0.64, 1);
 }
-.bookmark-card:hover .icon-img { transform: scale(1.1); }
+.bookmark-card:hover .icon-img { transform: none; }
 
 .launch-arrow {
   opacity: 0;
@@ -229,8 +185,8 @@ button:focus-visible, select:focus-visible { outline: 2px solid var(--accent); o
   transform: translate(2px, -2px);
   color: var(--accent);
 }
-.nav-btn:hover .nav-icon { transform: scale(1.22) rotate(-8deg); }
-.nav-icon { transition: transform 0.25s cubic-bezier(0.34, 1.56, 0.64, 1); display: inline-block; }
+.nav-btn:hover .nav-icon { transform: none; }
+.nav-icon { transition: none; display: inline-flex; align-items: center; justify-content: center; }
 
 /* 动画关键帧 */
 @keyframes colonBlink { 0%, 100% { opacity: 1; } 50% { opacity: 0.25; } }
@@ -250,3 +206,80 @@ button:focus-visible, select:focus-visible { outline: 2px solid var(--accent); o
   to { opacity: 1; transform: scale(1); }
 }
 .ctx-menu-pop { animation: menuPop 0.14s cubic-bezier(0.34, 1.56, 0.64, 1); }
+
+
+/* ==========================================================
+   3. v12.2 图标、键帽、数字防抖与表面分层
+   ========================================================== */
+svg { flex-shrink: 0; vertical-align: middle; }
+.ico, [data-icon] { display: inline-flex; align-items: center; justify-content: center; line-height: 0; }
+.ico-inline { display: inline-flex; align-items: center; justify-content: center; margin-right: 0.35em; line-height: 0; }
+
+/* 实体键帽：等宽字体 + 细微内阴影 */
+.keycap, kbd.keycap {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 1.45rem;
+  padding: 0.08rem 0.4rem;
+  border-radius: 0.4rem;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
+  font-size: 0.68rem;
+  font-weight: 600;
+  line-height: 1.35;
+  color: #475569;
+  background: #ffffff;
+  border: 1px solid rgba(15, 23, 42, 0.1);
+  box-shadow: inset 0 -1px 0 rgba(15, 23, 42, 0.08), 0 1px 0 rgba(15, 23, 42, 0.04);
+}
+.dark .keycap, .dark kbd.keycap {
+  color: #cbd5e1;
+  background: rgba(30, 41, 59, 0.92);
+  border-color: rgba(255, 255, 255, 0.1);
+  box-shadow: inset 0 -1px 0 rgba(0, 0, 0, 0.4);
+}
+
+/* 数字防抖：时钟 / 倒计时 / 天气温度 / 字数统计 / 时间码统一等宽数字 */
+.font-mono,
+#clockHM, #clockSec, #clockDate, #clockWeekday,
+#cnyDays, #cnyHours, #cnyMinutes, #cnySeconds,
+#weatherTemp, #weatherFeels, #weatherHumid, #weatherWind,
+#memoCharCount, #todoStatsText, #todoPendingBadge,
+#appVersionBadge, #sidebarCountBadge, #cnyTargetDate {
+  font-variant-numeric: tabular-nums;
+  font-feature-settings: "tnum" 1;
+}
+
+/* 表面明度分层：侧栏与仪表盘去掉描边与阴影，突出搜索区与书签区 */
+.left-sidebar > .specular-card,
+#rightTelemetryPanel > .specular-card {
+  background: rgba(255, 255, 255, 0.46);
+  border-color: transparent;
+  box-shadow: none;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+.dark .left-sidebar > .specular-card,
+.dark #rightTelemetryPanel > .specular-card {
+  background: rgba(20, 26, 41, 0.5);
+  border-color: transparent;
+  box-shadow: none;
+}
+.left-sidebar .spotlight-card::before,
+.left-sidebar .spotlight-card::after,
+#rightTelemetryPanel .spotlight-card::before,
+#rightTelemetryPanel .spotlight-card::after { content: none; }
+
+/* 书签卡片 Favicon 连续曲率底衬与内边距 */
+.bookmark-card .icon-container {
+  border-radius: 13px;
+  padding: 5px;
+  background: #f8fafc;
+  border: 1px solid rgba(15, 23, 42, 0.06);
+  box-shadow: none;
+}
+.dark .bookmark-card .icon-container {
+  background: rgba(30, 41, 59, 0.75);
+  border-color: rgba(255, 255, 255, 0.06);
+}
+.bookmark-card .icon-container .icon-img { border-radius: 8px; }

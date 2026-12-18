@@ -2,19 +2,19 @@
    3. 专属语义化组件样式（Dock、搜索栏按钮、弹窗、表单、右键菜单）
    ========================================================== */
 .space-dock-shell {
-  background: rgba(241, 245, 249, 0.78);
-  border: 1px solid rgba(203, 213, 225, 0.75);
-  box-shadow: inset 0 1px 2px rgba(15, 23, 42, 0.05);
+  background: rgba(241, 245, 249, 0.7);
+  border: 1px solid rgba(15, 23, 42, 0.05);
+  box-shadow: none;
 }
 .dark .space-dock-shell {
-  background: rgba(10, 15, 28, 0.72);
-  border: 1px solid rgba(255, 255, 255, 0.08);
-  box-shadow: inset 0 2px 6px rgba(0, 0, 0, 0.35);
+  background: rgba(10, 15, 28, 0.6);
+  border: 1px solid rgba(255, 255, 255, 0.06);
+  box-shadow: none;
 }
 .dock-item-active {
-  background: linear-gradient(135deg, var(--accent), var(--accent-sec)) !important;
+  background: var(--accent-fill, var(--accent)) !important;
   color: #ffffff !important;
-  box-shadow: 0 4px 14px -2px rgba(var(--accent-rgb), 0.55);
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.08);
 }
 
 .icon-tool-btn {
@@ -85,19 +85,14 @@
   bottom: -2.5rem;
   width: 9rem;
   height: 9rem;
-  background: linear-gradient(135deg, rgba(244, 63, 94, 0.2), rgba(245, 158, 11, 0.2));
-  border-radius: 9999px;
-  filter: blur(32px);
+  display: none;
 }
 .cny-title-grad {
-  background: linear-gradient(90deg, #f43f5e, #f59e0b);
-  -webkit-background-clip: text;
-  background-clip: text;
-  color: transparent;
+  color: #e11d48;
 }
 .cny-day-box {
-  background: linear-gradient(180deg, rgba(244, 63, 94, 0.12), transparent);
-  border: 1px solid rgba(244, 63, 94, 0.22);
+  background: rgba(244, 63, 94, 0.06);
+  border: 1px solid rgba(244, 63, 94, 0.16);
 }
 .cny-unit-box {
   background-color: rgba(241, 245, 249, 0.8);
@@ -109,7 +104,7 @@
 }
 .cny-progress-fill {
   width: 75%;
-  background: linear-gradient(90deg, #f43f5e, #f97316, #fbbf24);
+  background: #f43f5e;
 }
 
 .ctx-menu-item {
