@@ -9,7 +9,7 @@ import { refreshBookmarkIcon } from './icons.js';
 import { renderMainContent, renderWorkspaceViews } from './render.js';
 import { state } from './state.js';
 import { recordTombstones, saveCoreState, writeStoreInternal } from './storage.js';
-import { openBookmarkUrl } from './telemetry.js';
+import { getVisitStatKey, openBookmarkUrl } from './telemetry.js';
 import { bindToolsEvents } from './tools.js';
 import { closeCardContextMenu, showToast } from './ui-utils.js';
 
@@ -121,8 +121,13 @@ export function bindModalEvents() {
         return true;
       });
       if (removedIds.size > 0) {
+        const removedUrls = state.recentVisits.filter(r => removedIds.has(r.id)).map(r => r.url).filter(Boolean);
         state.recentVisits = state.recentVisits.filter(r => !removedIds.has(r.id));
         writeStoreInternal({ [KEYS.recentVisits]: state.recentVisits });
+        if (state.visitStats && typeof state.visitStats === 'object') {
+          removedUrls.forEach(u => { const k = getVisitStatKey(u); if (k) delete state.visitStats[k]; });
+          writeStoreInternal({ [KEYS.visitStats]: state.visitStats });
+        }
         saveCoreState();
         document.getElementById('dcTotalCount').textContent = `${state.bookmarks.length} 个书签`;
         renderWorkspaceViews({ preserveScroll: true }); scanDuplicateBookmarks();
@@ -140,6 +145,10 @@ export function bindModalEvents() {
       }
       state.recentVisits = state.recentVisits.filter(r => r.id !== id);
       writeStoreInternal({ [KEYS.recentVisits]: state.recentVisits });
+      if (removed?.url && state.visitStats && typeof state.visitStats === 'object') {
+        const k = getVisitStatKey(removed.url);
+        if (k && k in state.visitStats) { delete state.visitStats[k]; writeStoreInternal({ [KEYS.visitStats]: state.visitStats }); }
+      }
       saveCoreState();
       document.getElementById('dcTotalCount').textContent = `${state.bookmarks.length} 个书签`;
       renderWorkspaceViews({ preserveScroll: true }); scanDuplicateBookmarks();

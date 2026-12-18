@@ -10,8 +10,11 @@ import {
   pruneTombstones,
   pruneTodos,
   parseGistFilesPayload,
+  resolveGistFileContent,
+  isAllowedGistRawUrl,
   TODO_TOMBSTONE_MAX_AGE_MS
 } from '../js/shared/net.js';
+import { getDiagnostics, clearDiagnostics } from '../js/shared/diagnostics.js';
 
 test('buildGistFilesPayload 始终输出主数据与图标两个文件', () => {
   const files = buildGistFilesPayload({
@@ -252,4 +255,78 @@ test('图标文件内容不含易变 updatedAt，图标未变化时跨次推送�
   const f2 = build(999999);
   assert.equal(f1['personal_workspace_icons.json'].content, f2['personal_workspace_icons.json'].content);
   assert.equal(hashString(f1['personal_workspace_icons.json'].content), hashString(f2['personal_workspace_icons.json'].content));
+});
+
+test('resolveGistFileContent 支持 truncated 文件经 raw_url 拉取完整正文且不携带 Authorization', async () => {
+  const fullMain = JSON.stringify({
+    updatedAt: 777,
+    bookmarks: [{ id: 'r1', space: 'ai', group: 'g', title: 'Truncated', url: 'https://example.com/r', desc: '' }],
+    settings: { customLogo: '' },
+    tombstones: {}
+  });
+  const fullIcons = JSON.stringify({ customLogo: '', icons: { 'example.com/r': 'data:image/png;base64,AAAA' } });
+  const calls = [];
+  const fetcher = async (url, opts) => {
+    calls.push({ url, headers: opts.headers || {} });
+    if (url.includes('raw-main')) return { ok: true, status: 200, text: async () => fullMain };
+    if (url.includes('raw-icons')) return { ok: true, status: 200, text: async () => fullIcons };
+    return { ok: false, status: 404, text: async () => '' };
+  };
+  const gistJson = {
+    files: {
+      'personal_workspace_sync.json': {
+        filename: 'personal_workspace_sync.json',
+        truncated: true,
+        content: fullMain.slice(0, 12),
+        raw_url: 'https://gist.githubusercontent.com/user/abc/raw-main'
+      },
+      'personal_workspace_icons.json': {
+        filename: 'personal_workspace_icons.json',
+        truncated: true,
+        content: '{"icons":',
+        raw_url: 'https://gist.githubusercontent.com/user/abc/raw-icons'
+      }
+    }
+  };
+  const parsed = await parseGistFilesPayload(gistJson, { fetcher });
+  assert.equal(parsed.updatedAt, 777);
+  assert.equal(parsed.bookmarks[0].title, 'Truncated');
+  assert.equal(parsed.bookmarks[0].customIcon, 'data:image/png;base64,AAAA');
+  assert.equal(calls.length, 2);
+  for (const c of calls) {
+    assert.equal(c.headers.Authorization, undefined, 'raw_url 请求不得携带 Authorization');
+    assert.equal(c.headers.authorization, undefined);
+  }
+});
+
+test('resolveGistFileContent 拒绝非白名单 raw_url 并在 401/403/404 时受控报错并写诊断日志', async () => {
+  clearDiagnostics();
+  assert.equal(isAllowedGistRawUrl('https://gist.githubusercontent.com/a/b/raw'), true);
+  assert.equal(isAllowedGistRawUrl('http://gist.githubusercontent.com/a/b/raw'), false);
+  assert.equal(isAllowedGistRawUrl('https://evil.example.com/raw'), false);
+  assert.equal(isAllowedGistRawUrl('http://127.0.0.1:8080/raw'), true);
+  assert.equal(isAllowedGistRawUrl('javascript:alert(1)'), false);
+
+  await assert.rejects(
+    () => resolveGistFileContent({ truncated: true, raw_url: 'https://evil.example.com/steal' }, { fetcher: async () => ({ ok: true, text: async () => '' }) }),
+    /不受信任/
+  );
+  assert.ok(getDiagnostics().some(l => l.category === 'sync' && l.level === 'error'));
+
+  for (const status of [401, 403, 404]) {
+    await assert.rejects(
+      () => resolveGistFileContent(
+        { truncated: true, raw_url: 'https://gist.githubusercontent.com/u/a/raw' },
+        { fetcher: async () => ({ ok: false, status, text: async () => '' }) }
+      ),
+      new RegExp(`HTTP ${status}`)
+    );
+  }
+  assert.ok(getDiagnostics().filter(l => l.category === 'sync' && l.level === 'error').length >= 4);
+  // 非 truncated 直接返回 content，不触发网络请求
+  let called = 0;
+  const plain = await resolveGistFileContent({ content: '{"a":1}', truncated: false }, { fetcher: async () => { called++; return { ok: true, text: async () => '' }; } });
+  assert.equal(plain, '{"a":1}');
+  assert.equal(called, 0);
+  clearDiagnostics();
 });

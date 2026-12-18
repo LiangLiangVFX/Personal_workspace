@@ -78,6 +78,7 @@ export async function initApp() {
 
   state.collapsedGroups = (saved[KEYS.collapsed] && typeof saved[KEYS.collapsed] === 'object') ? saved[KEYS.collapsed] : {};
   state.recentVisits = Array.isArray(saved[KEYS.recentVisits]) ? saved[KEYS.recentVisits] : [];
+  state.visitStats = (saved[KEYS.visitStats] && typeof saved[KEYS.visitStats] === 'object') ? saved[KEYS.visitStats] : {};
   state.todos = pruneTodos(Array.isArray(saved[KEYS.todos]) ? saved[KEYS.todos] : []);
   state.prompts = prunePrompts(Array.isArray(saved[KEYS.prompts]) ? saved[KEYS.prompts] : []);
   state.weatherCacheMap = (saved[KEYS.weatherCache] && typeof saved[KEYS.weatherCache] === 'object') ? saved[KEYS.weatherCache] : {};

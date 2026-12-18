@@ -3,7 +3,7 @@
    ========================================================================== */
 
 import { CNY_TABLE, DEFAULT_WEATHER_CITY, KEYS } from '../shared/constants.js';
-import { escapeHtml, extractDomain, generateId, sanitizeUrl } from '../shared/url-utils.js';
+import { canonicalUrlKey, escapeHtml, extractDomain, generateId, sanitizeUrl } from '../shared/url-utils.js';
 import { fetchWithTimeout, pruneTodos } from '../shared/net.js';
 import { IS_EXTENSION, state } from './state.js';
 import { markLocalChangeAndSync, triggerScheduledSync, writeStoreInternal } from './storage.js';
@@ -34,22 +34,55 @@ export function renderRecentVisitsList() {
   `).join('');
 }
 
+export function getVisitStatKey(url) {
+  const key = canonicalUrlKey(url);
+  return key || String(url || '');
+}
+
+/**
+ * 记录书签访问：仅更新本地遥测（最近足迹 + 独立访问频次映射表），
+ * 不修改 bookmarks 数组、不触发云同步，避免日常浏览制造双端冲突。
+ */
 export function recordBookmarkVisit(bmId, url) {
   const bm = state.bookmarks.find(b => b.id === bmId) || { id: bmId || ('url_' + url), title: extractDomain(url), url };
+  const nowTs = Date.now();
   const idx = state.recentVisits.findIndex(r => r.id === bm.id || r.url === bm.url);
+  let count = 1;
   if (idx > -1) {
     const rec = state.recentVisits[idx];
     rec.count = (rec.count || 1) + 1;
-    rec.lastTime = Date.now();
+    rec.lastTime = nowTs;
     rec.title = bm.title || rec.title;
+    count = rec.count;
     state.recentVisits.splice(idx, 1);
     state.recentVisits.unshift(rec);
   } else {
-    state.recentVisits.unshift({ id: bm.id, title: bm.title || extractDomain(bm.url), url: bm.url, count: 1, lastTime: Date.now() });
+    state.recentVisits.unshift({ id: bm.id, title: bm.title || extractDomain(bm.url), url: bm.url, count: 1, lastTime: nowTs });
   }
   if (state.recentVisits.length > 40) state.recentVisits = state.recentVisits.slice(0, 40);
-  writeStoreInternal({ [KEYS.recentVisits]: state.recentVisits });
+  if (!state.visitStats || typeof state.visitStats !== 'object') state.visitStats = {};
+  const statKey = getVisitStatKey(bm.url);
+  if (statKey) {
+    const prev = state.visitStats[statKey];
+    const nextCount = Math.max(count, (prev?.count || 0) + 1);
+    state.visitStats[statKey] = { id: bm.id, url: bm.url, count: nextCount, lastVisited: nowTs };
+  }
+  writeStoreInternal({ [KEYS.recentVisits]: state.recentVisits, [KEYS.visitStats]: state.visitStats });
   renderRecentVisitsList();
+}
+
+export function clearVisitTelemetry() {
+  state.recentVisits = [];
+  state.visitStats = {};
+  writeStoreInternal({ [KEYS.recentVisits]: state.recentVisits, [KEYS.visitStats]: state.visitStats });
+}
+
+export function removeVisitStatByUrl(url) {
+  const key = getVisitStatKey(url);
+  if (!key || !state.visitStats || !(key in state.visitStats)) return false;
+  delete state.visitStats[key];
+  writeStoreInternal({ [KEYS.visitStats]: state.visitStats });
+  return true;
 }
 
 export function openBookmarkUrl(bmId, url, inBackground = false) {

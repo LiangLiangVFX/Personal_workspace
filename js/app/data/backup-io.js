@@ -219,7 +219,7 @@ export async function exportData() {
     return item;
   });
   // 图标资产单独放入 icons 字典（来自 IndexedDB），书签仅保留 iconKey
-  const payload = { version: getAppVersion(), spaceGroups: state.spaceGroups, bookmarks: cleanBookmarks, icons: iconsMap, todos: state.todos, prompts: state.prompts, memo, tombstones: state.tombstones, settings };
+  const payload = { version: getAppVersion(), spaceGroups: state.spaceGroups, bookmarks: cleanBookmarks, icons: iconsMap, todos: state.todos, prompts: state.prompts, memo, tombstones: state.tombstones, settings, visitStats: state.visitStats || {}, recentVisits: state.recentVisits || [] };
   const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
@@ -252,6 +252,14 @@ export function importData(file) {
         if (parsed.spaceGroups) state.spaceGroups = parsed.spaceGroups;
         if (parsed.tombstones && typeof parsed.tombstones === 'object') state.tombstones = parsed.tombstones;
         if (Array.isArray(parsed.todos)) { state.todos = parsed.todos; saveTodos(true); renderTodoList(); }
+        if (parsed.visitStats && typeof parsed.visitStats === 'object') {
+          state.visitStats = parsed.visitStats;
+          writeStoreInternal({ [KEYS.visitStats]: state.visitStats });
+        }
+        if (Array.isArray(parsed.recentVisits)) {
+          state.recentVisits = parsed.recentVisits;
+          writeStoreInternal({ [KEYS.recentVisits]: state.recentVisits });
+        }
         if (Array.isArray(parsed.prompts)) { state.prompts = prunePrompts(parsed.prompts); writeStoreInternal({ [KEYS.prompts]: state.prompts }); }
         if (typeof parsed.memo === 'string') {
           const area = document.getElementById('quickMemoArea');
@@ -369,6 +377,8 @@ export async function savePreResetSnapshot() {
     spaceGroups: JSON.parse(JSON.stringify(state.spaceGroups)),
     todos: JSON.parse(JSON.stringify(state.todos)),
     prompts: JSON.parse(JSON.stringify(state.prompts || [])),
+    visitStats: JSON.parse(JSON.stringify(state.visitStats || {})),
+    recentVisits: JSON.parse(JSON.stringify(state.recentVisits || [])),
     memo
   };
   writeStoreInternal({ [PRE_RESET_SNAPSHOT_KEY]: snapshot });
@@ -404,6 +414,14 @@ export async function restorePreResetSnapshot() {
   await migrateLegacyIconsToDb(state.bookmarks);
   if (snap.spaceGroups) state.spaceGroups = { ...JSON.parse(JSON.stringify(INITIAL_SPACE_GROUPS)), ...snap.spaceGroups };
   if (Array.isArray(snap.todos)) { state.todos = snap.todos; saveTodos(true); renderTodoList(); }
+  if (snap.visitStats && typeof snap.visitStats === 'object') {
+    state.visitStats = snap.visitStats;
+    writeStoreInternal({ [KEYS.visitStats]: state.visitStats });
+  }
+  if (Array.isArray(snap.recentVisits)) {
+    state.recentVisits = snap.recentVisits;
+    writeStoreInternal({ [KEYS.recentVisits]: state.recentVisits });
+  }
   if (Array.isArray(snap.prompts)) { state.prompts = prunePrompts(snap.prompts); writeStoreInternal({ [KEYS.prompts]: state.prompts }); }
   if (typeof snap.memo === 'string') {
     const area = document.getElementById('quickMemoArea');
@@ -441,10 +459,12 @@ export async function resetDefaultData() {
   state.spaceGroups = JSON.parse(JSON.stringify(INITIAL_SPACE_GROUPS));
   state.collapsedGroups = {};
   state.tombstones = {};
+  state.recentVisits = [];
+  state.visitStats = {};
   hdUpgradedCache.clear();
   iconBustMap.clear();
   state.localUpdatedAt = nowTs;
-  writeStoreInternal({ [KEYS.collapsed]: state.collapsedGroups, [KEYS.tombstones]: state.tombstones });
+  writeStoreInternal({ [KEYS.collapsed]: state.collapsedGroups, [KEYS.tombstones]: state.tombstones, [KEYS.recentVisits]: state.recentVisits, [KEYS.visitStats]: state.visitStats });
   stripRedundantDictionaryIcons(false);
   saveCoreState(true);
 
@@ -475,8 +495,9 @@ export async function clearAllLocalBookmarks() {
   state.spaceGroups = JSON.parse(JSON.stringify(INITIAL_SPACE_GROUPS));
   state.collapsedGroups = {};
   state.recentVisits = [];
+  state.visitStats = {};
   state.localUpdatedAt = Date.now();
-  writeStoreInternal({ [KEYS.collapsed]: state.collapsedGroups, [KEYS.recentVisits]: state.recentVisits, [KEYS.initialized]: true });
+  writeStoreInternal({ [KEYS.collapsed]: state.collapsedGroups, [KEYS.recentVisits]: state.recentVisits, [KEYS.visitStats]: state.visitStats, [KEYS.initialized]: true });
   saveCoreState(true);
 
   closeDataCenterModal();

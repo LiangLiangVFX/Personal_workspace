@@ -27,6 +27,7 @@ import { clearBookmarkCustomIconData, setBookmarkCustomIconData } from '../icons
 import { renderWorkspaceViews, switchSpace } from '../render.js';
 import { finishDragUpdate } from '../dnd.js';
 import { splitEmojiPrefix } from '../../shared/svg-icons.js';
+import { getVisitStatKey } from '../telemetry.js';
 
 export function populateSelectGroups(selectEl, spaceId, selectedGroup = '') {
   if (!selectEl) return;
@@ -175,14 +176,21 @@ export function deleteBookmark(id) {
   if (idx === -1) return;
   const target = state.bookmarks[idx];
   const removedVisit = state.recentVisits.find(r => r.id === id) || null;
-  pushUndo({ type: 'bookmark-delete', bm: { ...target }, index: idx, visit: removedVisit });
+  const statKey = getVisitStatKey(target.url);
+  const removedStat = (state.visitStats && statKey && state.visitStats[statKey]) ? { ...state.visitStats[statKey] } : null;
+  pushUndo({ type: 'bookmark-delete', bm: { ...target }, index: idx, visit: removedVisit, visitStatKey: statKey, visitStat: removedStat });
 
   state.bookmarks.splice(idx, 1);
   if (!state.bookmarks.some(b => canonicalUrlKey(b.url) === canonicalUrlKey(target.url))) {
     recordTombstones([target.url]);
   }
   state.recentVisits = state.recentVisits.filter(r => r.id !== id);
-  writeStoreInternal({ [KEYS.recentVisits]: state.recentVisits });
+  const statPatch = { [KEYS.recentVisits]: state.recentVisits };
+  if (state.visitStats && statKey && statKey in state.visitStats) {
+    delete state.visitStats[statKey];
+    statPatch[KEYS.visitStats] = state.visitStats;
+  }
+  writeStoreInternal(statPatch);
   saveCoreState();
   renderWorkspaceViews({ preserveScroll: true });
 
@@ -196,7 +204,7 @@ export function undoLastAction() {
     return false;
   }
   if (entry.type === 'bookmark-delete') {
-    const { bm, index, visit } = entry;
+    const { bm, index, visit, visitStatKey, visitStat } = entry;
     const restoredUrls = [bm.url];
     clearTombstones(restoredUrls);
     if (!state.bookmarks.some(b => b.id === bm.id)) {
@@ -208,6 +216,10 @@ export function undoLastAction() {
     if (visit && !state.recentVisits.some(r => r.id === visit.id)) {
       state.recentVisits.unshift(visit);
       writeStoreInternal({ [KEYS.recentVisits]: state.recentVisits });
+    }
+    if (visitStat && visitStatKey && state.visitStats && !(visitStatKey in state.visitStats)) {
+      state.visitStats[visitStatKey] = visitStat;
+      writeStoreInternal({ [KEYS.visitStats]: state.visitStats });
     }
     saveCoreState(true);
     markLocalChangeAndSync();

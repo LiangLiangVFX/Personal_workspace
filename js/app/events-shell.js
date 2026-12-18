@@ -11,7 +11,7 @@ import { clearSearchQuiet } from './search.js';
 import { state } from './state.js';
 import { writeStoreInternal } from './storage.js';
 import { mergeConflictWithRemote, pullFromGist, pushToGist, saveGhSyncConfigFromModal } from './sync.js';
-import { openBookmarkUrl, renderRecentVisitsList, toggleRecentPopover } from './telemetry.js';
+import { clearVisitTelemetry, getVisitStatKey, openBookmarkUrl, renderRecentVisitsList, toggleRecentPopover } from './telemetry.js';
 import { closeRecentPopover, handleBrandLogoUpload, setAccentColor, showToast, toggleAccentPopover, toggleTheme } from './ui-utils.js';
 
 export function bindShellEvents() {
@@ -77,9 +77,8 @@ export function bindShellEvents() {
   document.getElementById('recentVisitsPopover')?.addEventListener('click', e => e.stopPropagation());
   document.getElementById('closeRecentPopoverBtn')?.addEventListener('click', closeRecentPopover);
   document.getElementById('clearAllHistoryBtn')?.addEventListener('click', () => {
-    if (!state.recentVisits.length) return;
-    state.recentVisits = [];
-    writeStoreInternal({ [KEYS.recentVisits]: state.recentVisits });
+    if (!state.recentVisits.length && Object.keys(state.visitStats || {}).length === 0) return;
+    clearVisitTelemetry();
     renderRecentVisitsList();
     showToast('已清空访问足迹');
   });
@@ -88,8 +87,16 @@ export function bindShellEvents() {
     if (delBtn) {
       e.stopPropagation();
       const delId = delBtn.getAttribute('data-recent-del-id');
+      const removed = state.recentVisits.find(r => r.id === delId);
       state.recentVisits = state.recentVisits.filter(r => r.id !== delId);
       writeStoreInternal({ [KEYS.recentVisits]: state.recentVisits });
+      if (removed?.url && state.visitStats && typeof state.visitStats === 'object') {
+        const key = getVisitStatKey(removed.url);
+        if (key && key in state.visitStats) {
+          delete state.visitStats[key];
+          writeStoreInternal({ [KEYS.visitStats]: state.visitStats });
+        }
+      }
       renderRecentVisitsList();
       return;
     }

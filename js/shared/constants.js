@@ -24,6 +24,7 @@ export const KEYS = {
   collapsed: 'ws_v10_collapsed_groups',
   customLogo: 'ws_v10_custom_logo',
   recentVisits: 'ws_v10_recent_visits',
+  visitStats: 'ws_v13_visit_stats',
   memo: 'ws_v10_quick_memo',
   todos: 'ws_v10_quick_todos',
   noteTab: 'ws_v10_note_tab',

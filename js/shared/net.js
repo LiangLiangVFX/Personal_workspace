@@ -12,6 +12,7 @@ import {
   getAppVersion
 } from './constants.js';
 import { canonicalUrlKey, sanitizeBookmarksList, sanitizeImageSrc } from './url-utils.js';
+import { logEvent } from './diagnostics.js';
 
 export async function fetchWithTimeout(url, options = {}, timeoutMs = 10000) {
   const controller = new AbortController();
@@ -81,28 +82,71 @@ export function mergeTombstones(localMap, remoteMap, now = Date.now()) {
   return pruneTombstones(merged, now);
 }
 
-async function readGistFileContent(fileObj) {
-  if (!fileObj) return '';
-  if (fileObj.truncated && fileObj.raw_url) {
-    const rawRes = await fetchWithTimeout(fileObj.raw_url, { cache: 'no-store' }, 10000);
-    if (rawRes.ok) return rawRes.text();
+/**
+ * 校验 Gist raw_url 白名单：仅允许 GitHub 官方 raw 域名（HTTPS）与本地测试 Mock 域名，
+ * 防止异常跳转或 SSRF。
+ */
+export function isAllowedGistRawUrl(rawUrl) {
+  try {
+    const u = new URL(String(rawUrl || ''));
+    const host = u.hostname.toLowerCase();
+    if (host === 'gist.githubusercontent.com') return u.protocol === 'https:';
+    if (host === 'localhost' || host === '127.0.0.1') return u.protocol === 'http:' || u.protocol === 'https:';
+    return false;
+  } catch {
+    return false;
   }
-  return fileObj.content || '';
 }
 
-export async function parseGistFilesPayload(gistJson) {
+/**
+ * 统一读取 Gist 文件正文：
+ * - file.truncated === true 且存在 raw_url 时拉取完整正文
+ * - 拉取 raw_url 默认不携带 Authorization（避免页面上下文触发 CORS 预检失败）
+ * - 401/403/404 等异常做受控报错并写入诊断日志
+ */
+export async function resolveGistFileContent(file, { fetcher = null, signal } = {}) {
+  if (!file) return '';
+  if (file.truncated === true && file.raw_url) {
+    if (!isAllowedGistRawUrl(file.raw_url)) {
+      logEvent('sync', 'Gist raw_url 域名不在白名单内，已拒绝拉取', { level: 'error', meta: { reason: 'untrusted_raw_url' } });
+      throw new Error('云端文件地址不受信任，已拒绝拉取');
+    }
+    const opts = { cache: 'no-store', headers: { Accept: 'text/plain' } };
+    if (signal) opts.signal = signal;
+    let res;
+    try {
+      res = fetcher ? await fetcher(file.raw_url, opts) : await fetchWithTimeout(file.raw_url, opts, 10000);
+    } catch (err) {
+      if (err?.name === 'AbortError') throw err;
+      logEvent('sync', '拉取 Gist 完整文件失败', { level: 'error', meta: { error: String(err?.message || err) } });
+      throw new Error(`拉取云端完整文件失败：${err?.message || '网络异常'}`);
+    }
+    if (!res || !res.ok) {
+      const status = res?.status || 0;
+      logEvent('sync', '拉取 Gist 完整文件返回异常状态', { level: 'error', meta: { status } });
+      if (status === 401 || status === 403 || status === 404) {
+        throw new Error(`云端完整文件不可访问（HTTP ${status}）`);
+      }
+      throw new Error(`云端完整文件拉取失败（HTTP ${status}）`);
+    }
+    return res.text();
+  }
+  return typeof file.content === 'string' ? file.content : '';
+}
+
+export async function parseGistFilesPayload(gistJson, opts = {}) {
   const files = gistJson?.files || {};
   const mainFile = files[GIST_FILENAME] || Object.values(files).find(f => f?.filename?.endsWith('.json') && f.filename !== GIST_ICONS_FILENAME);
   if (!mainFile) throw new Error('Gist 中未找到同步数据文件');
 
-  const mainRaw = await readGistFileContent(mainFile);
+  const mainRaw = await resolveGistFileContent(mainFile, opts);
   const data = JSON.parse(mainRaw);
   const cleanBms = sanitizeBookmarksList(data.bookmarks);
 
   const iconsFile = files[GIST_ICONS_FILENAME];
   if (iconsFile) {
     try {
-      const iconsRaw = await readGistFileContent(iconsFile);
+      const iconsRaw = await resolveGistFileContent(iconsFile, opts);
       const iconsPayload = JSON.parse(iconsRaw);
       const iconDict = iconsPayload?.icons && typeof iconsPayload.icons === 'object' ? iconsPayload.icons : {};
       cleanBms.forEach(bm => {
@@ -118,7 +162,9 @@ export async function parseGistFilesPayload(gistJson) {
           data.settings = { ...(data.settings || {}), customLogo: safeLogo };
         }
       }
-    } catch {}
+    } catch (err) {
+      logEvent('sync', 'Gist 图标文件解析失败，已跳过', { level: 'warn', meta: { error: String(err?.message || err) } });
+    }
   }
 
   data.bookmarks = cleanBms;

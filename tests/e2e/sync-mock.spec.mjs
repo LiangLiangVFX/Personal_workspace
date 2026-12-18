@@ -34,15 +34,49 @@ function createMockGistServer() {
     patches: [],
     gets: 0,
     failNextPatch: 0,
-    lastPatchFiles: null
+    lastPatchFiles: null,
+    truncateMain: false,
+    truncateIcons: false,
+    rawFetches: 0,
+    rawAuthHeaders: []
   };
 
+  const rawUrlFor = name => `https://gist.githubusercontent.com/mockuser/mockgist/raw/${encodeURIComponent(name)}`;
+
   const filesResponse = () => Object.fromEntries(
-    Object.entries(state.files).map(([name, file]) => [name, { filename: name, content: file.content, truncated: false }])
+    Object.entries(state.files).map(([name, file]) => {
+      const shouldTruncate = (name === MAIN_FILE && state.truncateMain) || (name === ICONS_FILE && state.truncateIcons);
+      if (shouldTruncate) {
+        return [name, {
+          filename: name,
+          content: String(file.content || '').slice(0, 24),
+          truncated: true,
+          raw_url: rawUrlFor(name)
+        }];
+      }
+      return [name, { filename: name, content: file.content, truncated: false }];
+    })
   );
 
   return {
     state,
+    async handleRaw(route, request) {
+      const url = new URL(request.url());
+      const name = decodeURIComponent(url.pathname.split('/').pop() || '');
+      state.rawFetches++;
+      const headers = request.headers();
+      state.rawAuthHeaders.push(headers.authorization || headers.Authorization || '');
+      const file = state.files[name];
+      if (!file) {
+        return route.fulfill({ status: 404, contentType: 'text/plain', body: 'not found' });
+      }
+      return route.fulfill({
+        status: 200,
+        contentType: 'text/plain',
+        headers: { 'access-control-allow-origin': '*' },
+        body: file.content
+      });
+    },
     async handle(route, request) {
       const method = request.method();
       const url = new URL(request.url());
@@ -114,6 +148,7 @@ async function launchExtensionContext(userDataDir, server) {
     ]
   });
   await context.route('https://api.github.com/gists**', route => server.handle(route, route.request()));
+  await context.route('https://gist.githubusercontent.com/**', route => server.handleRaw(route, route.request()));
   let [sw] = context.serviceWorkers();
   if (!sw) sw = await context.waitForEvent('serviceworker', { timeout: 15000 });
   const extensionId = new URL(sw.url()).host;
@@ -241,7 +276,9 @@ describe('跨端云同步多上下文 Mock E2E（v13.0.0）', () => {
     await A.page.waitForTimeout(2300);
     const patchesBeforeConflict = server.state.patches.length;
 
-    // 4) B 端本地修改 → 自动同步检测到云端更新 → 冲突横幅
+    // 4) 开启 Gist 截断模拟（truncated + raw_url）：后台冲突比对与页面合并均需补拉完整正文
+    server.state.truncateMain = true;
+    server.state.truncateIcons = true;
     await addBookmarkViaUI(B.page, { url: 'https://b-sync.example/', title: 'B-Sync-Mock' });
     await B.page.waitForSelector('#syncConflictBanner:not(.hidden)', { timeout: 10000 });
     assert.equal(await B.page.locator('#syncConflictBanner').isVisible(), true, 'B 端应显示冲突横幅');
@@ -254,6 +291,8 @@ describe('跨端云同步多上下文 Mock E2E（v13.0.0）', () => {
     const afterMerge = JSON.parse(server.state.files[MAIN_FILE].content);
     assert.ok(afterMerge.bookmarks.some(b => b.title === 'A-Sync-Mock'), '合并结果应保留 A 端修改');
     assert.ok(afterMerge.bookmarks.some(b => b.title === 'B-Sync-Mock'), '合并结果应保留 B 端修改');
+    assert.ok(server.state.rawFetches >= 2, '应通过 raw_url 补拉被截断的完整文件');
+    assert.ok(server.state.rawAuthHeaders.every(h => !h), 'raw_url 补拉不得携带 Authorization 头');
     await waitFor(() => B.page.locator('#mainContent .bookmark-card').filter({ hasText: 'A-Sync-Mock' }).count().then(n => n > 0), { label: 'B has A bookmark' });
 
     // 6) A 端拉取合并结果，随后删除书签 a3（墓碑）并上传
@@ -296,6 +335,36 @@ describe('跨端云同步多上下文 Mock E2E（v13.0.0）', () => {
     await addBookmarkViaUI(B.page, { url: 'https://b-icon-hash.example/', title: 'B-Icon-Hash' });
     await waitFor(() => server.state.patches.length > patchBefore, { label: 'icon hash auto patch', timeout: 8000 });
     assert.deepEqual(server.state.lastPatchFiles, [MAIN_FILE], '图标未变化时 PATCH 应仅包含主数据文件');
+
+    // 8.5) 访问遥测隔离：点击书签只增长本地访问统计，不改书签、不触发云推送
+    await waitFor(async () => {
+      const meta = await readLocalStorage(B.page, 'ws_v11_sync_meta');
+      return meta && meta.dirty === false;
+    }, { label: 'B icon-hash settled' });
+    await B.page.waitForTimeout(300);
+    const patchesBeforeVisit = server.state.patches.length;
+    const updatedAtBeforeVisit = await readLocalStorage(B.page, 'ws_v10_updated_at');
+    const bookmarksBeforeVisit = JSON.stringify(await readLocalStorage(B.page, 'ws_v10_bookmarks'));
+    const clickedId = await B.page.evaluate(() => {
+      const card = document.querySelector('#mainContent .bookmark-card[data-bm-id]');
+      if (!card) return '';
+      const origOpen = window.open;
+      window.open = () => null;
+      card.click();
+      window.open = origOpen;
+      return card.getAttribute('data-bm-id');
+    });
+    assert.ok(clickedId, '应存在可点击的书签卡片');
+    await waitFor(async () => {
+      const stats = await readLocalStorage(B.page, 'ws_v13_visit_stats');
+      return stats && Object.values(stats).some(v => v && v.count >= 1);
+    }, { label: 'visit stats recorded' });
+    await B.page.waitForTimeout(2300);
+    assert.equal(server.state.patches.length, patchesBeforeVisit, '点击书签不得触发云推送 PATCH');
+    assert.equal(await readLocalStorage(B.page, 'ws_v10_updated_at'), updatedAtBeforeVisit, '点击书签不得更新同步时间戳');
+    assert.equal(JSON.stringify(await readLocalStorage(B.page, 'ws_v10_bookmarks')), bookmarksBeforeVisit, '点击书签不得改写 bookmarks');
+    const visitStats = await readLocalStorage(B.page, 'ws_v13_visit_stats');
+    assert.ok(Object.values(visitStats).some(v => v && v.count >= 1), '访问统计应写入独立键 ws_v13_visit_stats');
 
     // 9) 异常重试退避：PATCH 500 → retryCount=1 + alarm；恢复后成功清零
     server.state.failNextPatch = 1;

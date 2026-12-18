@@ -14,7 +14,8 @@ import {
   buildGhHeaders,
   buildGistFilesPayload,
   hashString,
-  pruneTombstones
+  pruneTombstones,
+  resolveGistFileContent
 } from '../shared/net.js';
 import { logEvent } from '../shared/diagnostics.js';
 import { getAllIcons } from '../app/icon-db.js';
@@ -124,11 +125,7 @@ export async function executeBackgroundPush(force = false) {
         const remoteJson = await checkRes.json();
         const fileObj = remoteJson.files?.[GIST_FILENAME] || Object.values(remoteJson.files || {}).find(f => f.filename?.endsWith('.json'));
         if (fileObj) {
-          let content = fileObj.content || '';
-          if (fileObj.truncated && fileObj.raw_url) {
-            const rawRes = await fetchWithTimeout(fileObj.raw_url, { cache: 'no-store' }, 9000);
-            content = await rawRes.text();
-          }
+          const content = await resolveGistFileContent(fileObj);
           const remoteData = JSON.parse(content);
           const remoteUpdatedAt = typeof remoteData.updatedAt === 'number' ? remoteData.updatedAt : 0;
           const lastKnownRemote = typeof cfg.lastRemoteUpdatedAt === 'number' ? cfg.lastRemoteUpdatedAt : 0;

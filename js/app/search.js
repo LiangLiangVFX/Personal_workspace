@@ -5,6 +5,7 @@
 import { BUILTIN_TOOLS, ENGINE_ORDER, SEARCH_ENGINES } from '../shared/constants.js';
 import { getPinyinInitials } from '../shared/pinyin.js';
 import { parseTagQuery } from '../shared/tags.js';
+import { canonicalUrlKey } from '../shared/url-utils.js';
 import { state } from './state.js';
 import { showToast } from './ui-utils.js';
 
@@ -71,7 +72,13 @@ export function searchBookmarksWeighted(query) {
   const { tags: tagTokens, rest } = parseTagQuery(query);
   const tokens = rest.join(' ').toLowerCase().split(/\s+/).filter(Boolean);
   if (tagTokens.length === 0 && tokens.length === 0) return [];
-  const visitMap = new Map(state.recentVisits.map(r => [r.id, r.count || 1]));
+  const visitById = new Map(state.recentVisits.map(r => [r.id, r.count || 1]));
+  const visitByKey = new Map();
+  if (state.visitStats && typeof state.visitStats === 'object') {
+    Object.entries(state.visitStats).forEach(([k, v]) => {
+      if (v && typeof v === 'object') visitByKey.set(k, Math.max(0, Number(v.count) || 0));
+    });
+  }
 
   return state.bookmarks
     .map(bm => {
@@ -99,7 +106,13 @@ export function searchBookmarksWeighted(query) {
         }
       }
 
-      score += Math.min(60, (visitMap.get(bm.id) || 0) * 6) + (bm.pinned ? 18 : 0);
+      const urlKey = canonicalUrlKey(bm.url);
+      const visitCount = Math.max(
+        visitByKey.get(urlKey) || 0,
+        visitById.get(bm.id) || 0,
+        Number(bm.visits) || 0
+      );
+      score += Math.min(60, visitCount * 6) + (bm.pinned ? 18 : 0);
       return { bm, score };
     })
     .filter(Boolean)

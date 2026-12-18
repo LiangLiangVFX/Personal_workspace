@@ -3,7 +3,7 @@
    ========================================================================== */
 
 import { KEYS } from '../shared/constants.js';
-import { escapeXml } from '../shared/url-utils.js';
+import { canonicalUrlKey, escapeXml } from '../shared/url-utils.js';
 import { getPinyinInitials } from '../shared/pinyin.js';
 import { openOrFocusWorkspace } from './workspace.js';
 
@@ -18,11 +18,17 @@ export function bindOmniboxListeners() {
     const reqSeq = ++omniboxSearchSeq;
     const rawQ = (text || '').trim().toLowerCase();
     const tokens = rawQ ? rawQ.split(/\s+/).filter(Boolean) : [];
-    const saved = await chrome.storage.local.get([KEYS.bookmarks, KEYS.recentVisits]);
+    const saved = await chrome.storage.local.get([KEYS.bookmarks, KEYS.recentVisits, KEYS.visitStats]);
     if (reqSeq !== omniboxSearchSeq) return;
     const bms = Array.isArray(saved[KEYS.bookmarks]) ? saved[KEYS.bookmarks] : [];
     const visits = Array.isArray(saved[KEYS.recentVisits]) ? saved[KEYS.recentVisits] : [];
     const visitCountMap = new Map(visits.map(v => [v.id, v.count || 1]));
+    const visitStats = (saved[KEYS.visitStats] && typeof saved[KEYS.visitStats] === 'object') ? saved[KEYS.visitStats] : {};
+    const visitCountFor = b => Math.max(
+      Number(visitStats[canonicalUrlKey(b.url)]?.count) || 0,
+      visitCountMap.get(b.id) || 0,
+      Number(b.visits) || 0
+    );
 
     const scored = bms
       .map(b => {
@@ -36,7 +42,7 @@ export function bindOmniboxListeners() {
 
         let score = 0;
         if (tokens.length === 0) {
-          score = (b.pinned ? 50 : 0) + (visitCountMap.get(b.id) || 0) * 5;
+          score = (b.pinned ? 50 : 0) + visitCountFor(b) * 5;
         } else {
           for (const tk of tokens) {
             let tkScore = 0;
@@ -52,7 +58,7 @@ export function bindOmniboxListeners() {
             if (tkScore === 0) return null;
             score += tkScore;
           }
-          score += Math.min(50, (visitCountMap.get(b.id) || 0) * 5) + (b.pinned ? 15 : 0);
+          score += Math.min(50, visitCountFor(b) * 5) + (b.pinned ? 15 : 0);
         }
         return score > 0 ? { b, score } : null;
       })
