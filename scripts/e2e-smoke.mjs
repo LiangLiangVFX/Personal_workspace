@@ -1,5 +1,5 @@
 /* ==========================================================================
-   v12.2.0 扩展冒烟测试（Playwright + Chrome for Testing，零构建）
+   v12.3.0 扩展冒烟测试（Playwright + Chrome for Testing，零构建）
    运行：npm run test:e2e
    环境变量：
      E2E_HEADED=1        以有头模式运行（默认无头新 headless，支持扩展）
@@ -64,7 +64,7 @@ async function main() {
 
     check('页面标题正确', (await page.title()).includes('个人效率工作台'), await page.title());
     const versionText = await page.locator('#appVersionBadge').textContent();
-    check('版本徽标为 v12.2', /v12\.2/.test(versionText || ''), versionText || '');
+    check('版本徽标为 v12.3', /v12\.3/.test(versionText || ''), versionText || '');
 
     const initialCards = await page.locator('#mainContent .bookmark-card').count();
     check('首页渲染书签卡片', initialCards >= 5, `${initialCards} 张`);
@@ -72,6 +72,16 @@ async function main() {
     // 2) Liquid Glass：玻璃分段标签 / 玻璃开关
     const indicator = page.locator('.lg-tabs .lg-tab-indicator');
     check('搜索引擎玻璃分段指示器已挂载', (await indicator.count()) === 1);
+    const refractInfo = await indicator.evaluate(el => ({
+      cls: el.classList.contains('lg-refracting'),
+      bf: el.style.backdropFilter || '',
+      filters: document.querySelectorAll('#lg-refract-defs filter').length,
+      key: el.dataset.lgRefractKey || ''
+    }));
+    check('指示器启用 SVG 边缘折射滤镜', refractInfo.cls && refractInfo.bf.includes('url(') && refractInfo.filters > 0, `filter=${refractInfo.key} · 缓存 ${refractInfo.filters} 个`);
+    const dockInd = page.locator('.lg-dock-indicator');
+    const dockOk = (await dockInd.count()) === 1 && await dockInd.evaluate(el => el.classList.contains('lg-refracting') && (el.style.backdropFilter || '').includes('url('));
+    check('空间 Dock 玻璃透镜指示器已挂载', dockOk);
     const beforeTransform = await indicator.evaluate(el => getComputedStyle(el).transform);
     await page.locator('#searchEngineTabs [data-engine="google"]').click();
     await page.waitForTimeout(480);
@@ -170,12 +180,17 @@ async function main() {
     const lensInfo = await page.evaluate(() => {
       const knob = document.querySelector('.lg-slide-knob');
       const canvas = document.querySelector('.lg-slide-lens');
+      const confirmHidden = document.getElementById('confirmDialogModalBtn')?.classList.contains('hidden');
       return {
         hasLens: !!knob && knob.classList.contains('has-lens'),
-        canvasW: canvas ? canvas.width : 0
+        canvasW: canvas ? canvas.width : 0,
+        idle: knob ? knob.dataset.lgLensIdle : '',
+        confirmHidden: !!confirmHidden
       };
     });
     check('破坏性弹窗出现滑动确认条', true, `WebGL2 透镜: ${lensInfo.hasLens ? '已启用' : 'CSS 降级'}，canvas ${lensInfo.canvasW}px`);
+    check('滑动确认启用时隐藏红色确认按钮', lensInfo.confirmHidden === true);
+    check('透镜静止时停止 rAF（零空闲 GPU）', lensInfo.idle === '1', `data-lg-lens-idle=${lensInfo.idle}`);
     await page.locator('.lg-slide-knob').focus();
     await page.keyboard.press('ArrowRight');
     await page.keyboard.press('ArrowRight');

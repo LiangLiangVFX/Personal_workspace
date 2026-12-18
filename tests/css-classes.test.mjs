@@ -293,6 +293,9 @@ test('Liquid Glass 的 lg-* 类名全部在 CSS 中定义，关键组件位于 l
     'lg-slide-lens',
     'lg-slide-knob-icon',
     'lg-pulling',
+    'lg-dock-indicator',
+    'lg-tab-indicator',
+    'lg-refracting',
   ];
   const missingLiquid = requiredLiquid.filter((c) => !liquidDefined.has(c));
   assert.deepEqual(missingLiquid, [], `liquid-glass.css 缺少: ${missingLiquid.join(', ')}`);
