@@ -1,5 +1,21 @@
 # Changelog
 
+## v13.0.0 — 2026-12-18
+
+### Added
+- **统一 Schema 版本迁移管线**：新增 `js/shared/migrations.js`（顺序执行、快照/回滚、旧标志基线推断）与 `js/app/migrations.js`（v1 旧内嵌图标迁移 → v2 待办/Prompt/墓碑集合规范化 → v3 同步元数据基线）；统一使用 `ws_schema_version`，成功后清理旧 `ws_v11_icon_migrated` 标志；失败自动回滚存储与内存状态并记录诊断事件
+- **图标按需加载与 LRU 上限**：`initIconCache()` 不再启动全量读取 IndexedDB；新增 `ensureIconLoaded()` / `preloadIconsForBookmarkIds()`，按当前渲染视图书签并发按需加载并刷新卡片；内存缓存 LRU 上限 200（`ICON_CACHE_LIMIT`），导出备份 / 云同步时按需显式读取全量图标（`getAllIconDataMap()`）
+- **本地可观测性**：新增 `js/shared/diagnostics.js`，最近 50 条环形日志缓冲区记录迁移 / 同步 / 存储 / 降级 / 运行时异常；数据中心新增「导出诊断报告」，自动脱敏 GitHub Token、Gist ID、URL 查询参数与敏感字段
+- **凭证安全增强**：云同步配置新增「仅当前会话保存 Token」开关（默认关闭）；开启后 Token 仅写入 `chrome.storage.session`（网页端降级 `sessionStorage`），本地 `ghSync` 不落盘 Token，刷新后自动恢复，后台推送同样支持会话 Token
+- **跨端同步多上下文 Mock E2E**：新增 `tests/e2e/sync-mock.spec.mjs`（`npm run test:e2e:sync`），A/B 双持久化 Profile 通过 `context.route` 拦截 Gist API，覆盖首次创建 → 拉取基线 → 冲突横幅 → 合并两边 → 墓碑防复活 → 图标哈希跳过 → 500 重试退避与恢复清零，以及会话态 Token 与脱敏诊断报告导出
+- 新增单测：`migrations.test.js`、`diagnostics.test.js`、`session-token.test.js`，并补充图标 LRU / 图标哈希稳定性断言
+
+### Changed
+- **大文件领域拆分**：`js/app/main.js` 1029 行拆为薄入口 + `bootstrap.js` / `app-runtime.js` / `events-shell.js` / `events-content.js` / `events-modals.js` / `events-global.js`；`background.js` 858 行拆为入口 + `js/background/workspace.js` / `quick-save.js` / `omnibox.js` / `link-check.js` / `sync.js`（全部 <400 行，对外导出与行为保持兼容）
+- 修复图标文件内容包含易变 `updatedAt` 导致哈希每次变化、无法跳过上传的问题；图标文件现在仅含 `version / customLogo / icons`
+- 隐藏弹窗 / 命令面板增加 `inert` 同步并在 `.hidden` 状态关闭 `backdrop-filter`，杜绝 160ms 退出过渡期焦点泄漏与 GPU 合成层占用；滑动确认箭头 SVG 增加暗色投影
+- 版本升至 `13.0.0`；CI 的 E2E job 增加跨端同步 Mock E2E
+
 ## v12.3.0 — 2026-12-18
 
 ### Added
