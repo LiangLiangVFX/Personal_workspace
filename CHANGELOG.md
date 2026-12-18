@@ -1,5 +1,28 @@
 # Changelog
 
+## v12.3.0 — 2026-12-18
+
+### Added
+- **Chromium 原生 SVG 实时折射引擎**（`js/app/liquid-glass.js`）：基于 `feImage` 位移图 + `feDisplacementMap` + `backdrop-filter: url(#filter)`，零截屏、低开销实现真实 DOM 边缘折射
+  - 纯函数 `buildDisplacementMapPixels(w,h,r)` 生成圆角矩形边缘折射位移图（R/G 通道向内弯折）
+  - `refractionCacheKey(w,h,r)` 按尺寸与圆角缓存位移图与滤镜 ID（LRU 上限 32），相同规格控件复用同一滤镜
+  - `prefers-reduced-motion` / `prefers-reduced-transparency` / 非 Chromium / 不支持 `url()` backdrop-filter 时自动降级为常规毛玻璃，不报错
+- **Travel**：空间 Dock 新增 `.lg-dock-indicator` 玻璃透镜指示器（`enhanceDockTabs`，重渲染保留起始位实现滑移）；搜索引擎分段胶囊指示器接入 SVG 边缘折射，滑动过渡改为弹簧过冲曲线
+- **Flip & Slide**：玻璃开关与滑块按压/拖动时旋钮微幅膨胀变透、轨道施加折射畸变，松手欠阻尼回弹（`cubic-bezier(0.34, 1.65, 0.64, 1)`）
+- **Rise & Unfold**：弹窗 / 命令面板 / 右键菜单 / 浮层统一采用弹簧缩放 + 边缘高光过渡（`@starting-style` 进入 + 退出过渡，`visibility` 离散切换）
+- **Drag 透镜升级**：WebGL2 滑动确认透镜改为克制的「中性清透玻璃 + 暗红警报光泽」，色散系数 0.05 → 0.016；内部箭头改用内联 SVG 图标并加粗描边；渲染循环改为事件驱动，**静止时 `requestAnimationFrame` 完全停帧**（`data-lg-lens-idle="1"`），仅指针移动时短暂驱动
+
+### Changed
+- 滑动确认启用时隐藏下方红色确认按钮（仅保留「取消」，由滑动条完成最终确认；无滑动条降级时恢复显示按钮）
+- 命令面板打开时同步聚焦输入框（`focus({ preventScroll: true })` + rAF 兜底），修复首字被吞
+- Prompt 片段库空态双栏增加 `min-h-[320px]`，左侧提示精简为「暂无片段，点击右上角新建」并垂直居中
+- 首页细节：时钟标签 `LOCAL TELEMETRY` →「今日概览」；搜索框 placeholder 精简为「搜索书签、#标签或拼音首字母…」；深色数据中心「书签死链体检」文字色提亮为 `#fda4af`；`color-picker` 色块输出补充 `escapeHtml`
+- 版本升至 `12.3.0`
+
+### Tests
+- 单测扩至 **74 例**：新增位移图像素（中心中性 / 边缘内折 / alpha）、缓存键归一化、无浏览器环境降级安全返回测试；`css-classes.test.mjs` 增加 `.lg-dock-indicator` / `.lg-tab-indicator` / `.lg-refracting` 校验
+- 全量冒烟扩至 **27 项**：新增 SVG 折射滤镜启用与缓存检查、Dock 透镜指示器、确认按钮隐藏、透镜静止停帧检查
+
 ## v12.2.0 — 2026-12-18
 
 ### Added
