@@ -247,10 +247,10 @@
                   <span class="text-base font-bold theme-text colon-blink">:</span>
                   <span id="clockSec" class="text-base font-bold theme-text tabular-nums">00</span>
                 </div>
-                <div class="flex items-center gap-1.5 text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
-                  <span id="clockDate" class="font-medium">--年--月--日</span>
+                <div class="flex items-center gap-1.5 text-[11px] text-slate-500 dark:text-slate-400 mt-0.5 whitespace-nowrap">
+                  <span id="clockDate" class="font-medium whitespace-nowrap">--月--日</span>
                   <span class="text-slate-300 dark:text-slate-600">·</span>
-                  <span id="clockWeekday" class="font-semibold text-slate-700 dark:text-slate-300">星期-</span>
+                  <span id="clockWeekday" class="font-semibold text-slate-700 dark:text-slate-300 whitespace-nowrap">周-</span>
                 </div>
               </div>
               <div class="flex items-center gap-2 shrink-0">
@@ -275,9 +275,9 @@
             <!-- 春节倒计时：紧凑内联胶囊 -->
             <div class="mt-2 pt-2 border-t border-slate-200/60 dark:border-slate-800/80">
               <div class="flex items-center justify-between gap-1.5 text-[10px]">
-                <span class="inline-flex items-center gap-1 min-w-0"><span data-icon="sparkle"></span><span id="cnyTitle" class="font-extrabold cny-title-grad truncate">春节倒计时</span></span>
+                <span class="inline-flex items-center gap-1 min-w-0"><span data-icon="sparkle"></span><span id="cnyTitle" class="font-extrabold cny-title-grad whitespace-nowrap">春节倒计时</span></span>
                 <span class="font-mono font-semibold text-slate-600 dark:text-slate-300 whitespace-nowrap"><span id="cnyDays" class="text-rose-500 dark:text-rose-400 font-bold">000</span>天 <span id="cnyHours">00</span>:<span id="cnyMinutes">00</span>:<span id="cnySeconds" class="text-amber-500">00</span></span>
-                <span id="cnyTargetDate" class="text-[9px] font-mono px-1.5 py-0.5 rounded-full bg-rose-500/10 text-rose-500 dark:text-rose-400 border border-rose-500/20 whitespace-nowrap">农历正月初一</span>
+                <span id="cnyTargetDate" class="text-[9px] font-mono px-1.5 py-0.5 rounded-full bg-rose-500/10 text-rose-500 dark:text-rose-400 border border-rose-500/20 whitespace-nowrap shrink-0">--.-- 正月初一</span>
               </div>
               <div class="flex items-center gap-2 mt-1">
                 <span id="cnyProgressText" class="text-[10px] text-slate-400 font-mono whitespace-nowrap">年度周期已推进 --%</span>

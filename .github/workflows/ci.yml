@@ -13,6 +13,7 @@ jobs:
       - uses: actions/setup-node@v5
         with:
           node-version: 22
+          package-manager-cache: false
       - name: Run unit tests (incl. CSS class static check)
         run: npm test
       - name: Release whitelist & version check
@@ -25,6 +26,7 @@ jobs:
       - uses: actions/setup-node@v5
         with:
           node-version: 22
+          package-manager-cache: false
       - name: Install devDependencies
         run: npm install --no-audit --no-fund
       - name: Run ESLint
@@ -37,6 +39,7 @@ jobs:
       - uses: actions/setup-node@v5
         with:
           node-version: 22
+          package-manager-cache: false
       - name: Install devDependencies
         run: npm install --no-audit --no-fund
       - name: Install Playwright Chromium (Chrome for Testing)

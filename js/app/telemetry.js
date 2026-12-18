@@ -217,8 +217,8 @@ export function initClockAndCNY() {
     const now = new Date();
     setIfChanged('hm', 'clockHM', `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`);
     setIfChanged('sec', 'clockSec', String(now.getSeconds()).padStart(2, '0'));
-    setIfChanged('date', 'clockDate', `${now.getFullYear()}年${now.getMonth() + 1}月${now.getDate()}日`);
-    setIfChanged('weekday', 'clockWeekday', ['星期日', '星期一', '星期二', '星期三', '星期四', '星期五', '星期六'][now.getDay()]);
+    setIfChanged('date', 'clockDate', `${now.getMonth() + 1}月${now.getDate()}日`);
+    setIfChanged('weekday', 'clockWeekday', `周${['日', '一', '二', '三', '四', '五', '六'][now.getDay()]}`);
 
     const h = now.getHours();
     let greet = '夜深了，注意休息';
@@ -234,7 +234,7 @@ export function initClockAndCNY() {
     const prevMs = new Date(nextCNY.prevDate).getTime();
     const totalCycleMs = Math.max(86400 * 1000, targetMs - prevMs);
     const diffSec = Math.max(0, Math.floor((targetMs - now.getTime()) / 1000));
-    setIfChanged('cnyTitle', 'cnyTitle', `${nextCNY.year}${nextCNY.zodiac}春节`);
+    setIfChanged('cnyTitle', 'cnyTitle', `${nextCNY.zodiac.slice(0, 2)}春节`);
     setIfChanged('cnyTarget', 'cnyTargetDate', nextCNY.label);
     setIfChanged('cnyDays', 'cnyDays', String(Math.floor(diffSec / 86400)).padStart(2, '0'));
     setIfChanged('cnyHours', 'cnyHours', String(Math.floor((diffSec % 86400) / 3600)).padStart(2, '0'));
