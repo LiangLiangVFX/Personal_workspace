@@ -37,7 +37,7 @@ export default [
     languageOptions: {
       ecmaVersion: 2023,
       sourceType: 'module',
-      globals: { ...browserGlobals, process: 'readonly', HTMLElement: 'readonly' }
+      globals: { ...browserGlobals, process: 'readonly', HTMLElement: 'readonly', NodeFilter: 'readonly' }
     },
     rules: {
       'no-undef': 'error',

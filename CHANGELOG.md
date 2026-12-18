@@ -1,5 +1,23 @@
 # Changelog
 
+## v12.2.0 — 2026-12-18
+
+### Added
+- **内联 SVG 图标体系**：新增 `js/shared/svg-icons.js`（14.7KB，Phosphor 风格 1.5px 描边 + Simple Icons 品牌兜底），统一输出 `width="1em" height="1em" stroke-width="1.5" aria-hidden="true"`；提供 `icon()` / `iconizeText()` / `splitEmojiPrefix()` / `hydrateIcons()`，界面系统 Emoji 清零（含 ZWJ 组合序列如 🏴‍☠️）
+- **6 场景 2x 视觉复审截图脚本**：`scripts/capture-ui.mjs`（`npm run capture:ui`），复用 Playwright 扩展加载逻辑输出浅色首页 / 深色首页 / 命令面板 / 数据中心 / Prompt 片段库 / 破坏性滑动确认弹窗到 `.workbuddy-ai/screenshots/`
+
+### Changed
+- **表面分层与去 AI 化**：移除极光背景光晕、点阵背景、顶部彩色光晕与卡片 spotlight 光效；侧栏与右侧仪表盘卡片去掉描边/阴影，改用表面明度差分层；书签卡片悬停改为轻抬升 + 中性阴影；书签 Favicon 统一连续曲率底衬与 5px 内边距
+- **强调色收敛**：`theme-grad-bg`、`dock-item-active`、Liquid Glass 分段指示器/开关/滑块、春节倒计时进度条与标题全部改为单色强调，去掉双色/多色渐变
+- **排版细节**：时钟、倒计时、天气温度、字数统计、时间码等统一 `font-variant-numeric: tabular-nums`；快捷键徽标（`⌘K` / `Tab` / `?` / `Esc`）升级为等宽字体 + 内阴影实体键帽 `.keycap`
+- **微文案**：窗口标题/扩展名称/描述精简为「个人效率工作台」；替换「全景 OS」「一键」「极光靛蓝」「智能合并」「恢复出厂」等宣传腔为冷静精准的动宾表达；右键菜单标题移除 Emoji；分组名称渲染时剥离前缀 Emoji 并替换为 SVG 图标（存储格式保持兼容）
+- 空间与内置工具图标字段由 Emoji 改为语义化图标名；版本升至 `12.2.0`
+
+### Tests
+- 单测扩至 **71 例**：新增 `tests/svg-icons.test.js`（SVG 规范、品牌实心/未知回退、源文件 ≤15KB、ZWJ 前缀拆分、`iconizeText` 转义、`hydrateIcons`、默认空间/工具图标有效性）
+- `tests/e2e/extension.smoke.spec.mjs` 首屏用例新增断言：`data-icon` 全部水合为内联 SVG、首屏无系统 Emoji 文本
+- `tests/css-classes.test.mjs` 增加 `.keycap` / `.ico` / `.ico-inline` 必需类校验；全量冒烟 23 项与 release 校验保持通过
+
 ## v12.1.0 — 2026-12-17
 
 ### Added

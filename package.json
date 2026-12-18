@@ -1,7 +1,7 @@
 {
   "name": "personal-workspace-os",
   "private": true,
-  "version": "12.1.0",
+  "version": "12.2.0",
   "description": "个人效率工作台 & 全景书签导航 OS — Chrome MV3 扩展（零依赖、零构建）",
   "type": "module",
   "scripts": {
@@ -11,7 +11,8 @@
     "release:check": "node scripts/check-release.mjs",
     "lint": "eslint .",
     "format": "prettier --write .",
-    "test:e2e:smoke": "node scripts/e2e-smoke.mjs"
+    "test:e2e:smoke": "node scripts/e2e-smoke.mjs",
+    "capture:ui": "node scripts/capture-ui.mjs"
   },
   "devDependencies": {
     "eslint": "^9.13.0",

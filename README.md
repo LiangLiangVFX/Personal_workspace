@@ -1,19 +1,20 @@
-# 个人效率工作台 & 全景书签导航 OS
+# 个人效率工作台
 
-面向 CG / UE5 / AI 创作者与开发者的 Chrome MV3 本地书签导航座舱。零依赖、零构建，直接加载即可运行；也可作为普通网页打开（自动降级到 `localStorage`）。
+面向 CG / UE5 / AI 创作者与开发者的 Chrome MV3 本地书签工作台。零依赖、零构建，直接加载即可运行；也可作为普通网页打开（自动降级到 `localStorage`）。
 
 ## 功能一览
 
 - **书签导航**：6 个空间（首页聚焦 / AI 创作 / CG & 3D / 媒体设计 / 软件运维 / 本地工具），分组折叠、拖拽排序、置顶、右键菜单、管理模式
 - **搜索**：站内加权检索（多词 AND、拼音首字母、访问频次加权、`#标签` 跨空间聚合）+ Google / Bing / GitHub / B 站 / 淘宝 / 京东 外部引擎
 - **全局命令面板**：`Ctrl/Cmd + K` 聚合搜索书签、本地工具与 `>` 快捷指令（主题/同步/导出/死链体检等），无结果时回退外部引擎搜索
-- **快捷收藏**：任意网页右键菜单或 `Alt+S` 一键收藏，自动归类并补抓标题、描述与图标
+- **快捷收藏**：任意网页右键菜单或 `Alt+S` 收藏，自动归类并补抓标题、描述与图标
 - **云同步**：GitHub 私有 Gist 双文件（主数据 + 图标）同步，墓碑感知合并、冲突横幅、后台 `alarms` 退避补推；图标存于 IndexedDB，未变化时跳过图标文件上传
 - **9 个纯本地工具**（按需懒加载）：JSON 格式化、字数统计/去重、图片圆角合成、时间戳/UE5 线性色、取色与主色聚类、图片格式互转压缩、CG 帧率时间码/分辨率、Base64/URL 编解码与强密码、Prompt / 参数片段库（`{{变量}}` 模板）
-- **右侧仪表盘**：实时时钟、三路容灾天气、春节倒计时、灵感便签、今日待办、最近访问足迹
+- **右侧仪表盘**：实时时钟、三路容灾天气、春节倒计时、便签、今日待办、最近访问足迹
 - **数据中心**：JSON 备份导出/导入、浏览器 `bookmarks.html` 导入、Chrome 原生书签直读导入（可选权限）、重复网址扫描、四级死链体检、补全默认书签、重置前快照、恢复出厂 / 清空本机
 - **多维标签**：书签支持最多 8 个 `#Tag`，点击卡片标签或搜索 `#UE5` 即可跨空间聚合筛选
 - **Liquid Glass 交互层**：主按钮弹簧呼吸/按压/拖拽回弹、指针跟随高光、玻璃分段标签、玻璃开关/滑块、破坏性操作滑动确认条（含 WebGL2 折射透镜旋钮，降级安全，零依赖）
+- **图标与视觉（v12.2）**：`js/shared/svg-icons.js` 内联 SVG 图标库（Phosphor 风格 1.5px 描边 + Simple Icons 品牌兜底，<15KB），界面清零系统 Emoji；表面明度分层（侧栏/仪表盘去描边与阴影）、强调色收敛为单色、等宽数字与实体键帽徽标、书签 Favicon 统一底衬
 - **可访问性**：HIG 对比度达标主题色、浅/深色弱化文本对比度修正、统一 `:focus-visible` 焦点环、触屏 44×44 命中区、`prefers-reduced-motion/transparency/contrast` 降级
 
 ## 安装
@@ -45,23 +46,24 @@
 1. 在 GitHub 生成 **Fine-grained Personal Access Token**，仅授予 **Gist** 读写权限
 2. 打开「数据与云端同步中心」，粘贴 Token，点击「立即上传」（首次自动创建私有 Gist）
 3. 在另一台设备填入同一 Token 与 Gist ID，即可自动同步
-4. 检测到双端冲突时会弹出横幅，提供「智能合并两边 / 拉取云端最新版 / 以本机覆盖云端」
+4. 检测到双端冲突时会弹出横幅，提供「合并两边 / 拉取云端 / 覆盖云端」
 
 ## 开发与测试
 
 ```bash
-npm test               # node:test 单元测试 + CSS 类名静态校验（64 例，零依赖）
+npm test               # node:test 单元测试 + CSS 类名静态校验（71 例，零依赖）
 npm install            # 安装 devDependencies（eslint / prettier / playwright-core）
 npm run lint           # ESLint 9（0 error / 0 warning）
 npx playwright-core install chromium   # 首次运行 E2E 前安装 Chrome for Testing
 npm run test:e2e       # Playwright + node:test 扩展冒烟套件（5 项，tests/e2e/extension.smoke.spec.mjs）
 npm run test:e2e:smoke # Playwright 扩展全量冒烟（23 项，scripts/e2e-smoke.mjs）
+npm run capture:ui     # 生成 6 张 2x 视觉复审截图到 .workbuddy-ai/screenshots/
 npm run release:check  # 发版前校验：版本一致性 / Release 白名单 / manifest 引用
 ```
 
 - 扩展本体无构建步骤：修改后在 `chrome://extensions` 重新加载即可
-- 单元测试覆盖 `net.js`（合并/墓碑/待办/Prompt/Gist 拆装/图标哈希）、`url-utils.js`、`pinyin.js`、`zip-store.js`、`search.js`（含 `#tag` 检索）、`icon-db.js` 与图标迁移/懒加载、`bookmarks-html.js`、`tags.js`、`prompt-library.js`（模板变量）、`command-palette.js`、`liquid-glass.js`（弹簧物理）与 `css-classes.test.mjs`（HTML 与 `js/app/**/*.js` 静态类名 ↔ CSS 定义、幽灵类名扫描、Liquid Glass 类名、设计令牌、无障碍媒体查询）
-- E2E 冒烟覆盖：Service Worker 启动、首屏渲染、主题切换、站内搜索/空状态、命令面板（书签/工具/`>` 指令）、工具箱懒加载、玻璃滑块/开关、Prompt 变量模板、破坏性弹窗滑动确认条（WebGL2 透镜启用或降级）、`prefers-reduced-motion` 命中、零页面错误
+- 单元测试覆盖 `net.js`（合并/墓碑/待办/Prompt/Gist 拆装/图标哈希）、`url-utils.js`、`pinyin.js`、`zip-store.js`、`search.js`（含 `#tag` 检索）、`icon-db.js` 与图标迁移/懒加载、`bookmarks-html.js`、`tags.js`、`prompt-library.js`（模板变量）、`command-palette.js`、`liquid-glass.js`（弹簧物理）、`svg-icons.test.js`（图标规范/体积/ZWJ Emoji 前缀/默认空间与工具图标）与 `css-classes.test.mjs`（HTML 与 `js/app/**/*.js` 静态类名 ↔ CSS 定义、幽灵类名扫描、Liquid Glass 类名、设计令牌、无障碍媒体查询）
+- E2E 冒烟覆盖：Service Worker 启动、首屏渲染与零 Emoji/图标水合、主题切换、站内搜索/空状态、命令面板（书签/工具/`>` 指令）、工具箱懒加载、玻璃滑块/开关、Prompt 变量模板、破坏性弹窗滑动确认条（WebGL2 透镜启用或降级）、`prefers-reduced-motion` 命中、零页面错误
 - GitHub Actions：`CI` 在 Push / PR 时运行单测 + Release 校验 + Lint + E2E 三个 job；推送 `v*` 标签自动校验白名单、打包扩展 zip 并发布 Release
 
 ## 目录结构
@@ -74,7 +76,7 @@ css/                    style.css（入口）+ effects / components / utilities 
 js/
 ├── default-bookmarks.js    window.WS_DEFAULT_DATA：默认空间、分组、168 条种子书签
 ├── bookmarks-data.js       window.DEFAULT_BOOKMARKS：离线图标字典（按需异步加载）
-├── shared/                 constants.js · net.js · url-utils.js · pinyin.js
+├── shared/                 constants.js · net.js · url-utils.js · pinyin.js · tags.js · svg-icons.js（内联 SVG 图标库）
 └── app/
     ├── main / state / storage / sync / render / search / icons / icon-db / telemetry / dnd / ui-utils / zip-store
     ├── liquid-glass.js   液态玻璃交互引擎（弹簧按钮/开关/滑块/分段标签/滑动确认+WebGL2 透镜）
@@ -83,7 +85,7 @@ js/
     ├── tools/              9 个工具子模块 + shared.js
     ├── data-center.js      数据中心门面（统一导出）
     └── data/               bookmark-crud.js · link-checker.js · backup-io.js · bookmarks-html.js
-scripts/                e2e-smoke.mjs（Playwright 扩展全量冒烟）· check-release.mjs（发版白名单校验）
+scripts/                e2e-smoke.mjs（Playwright 扩展全量冒烟）· capture-ui.mjs（6 场景 2x 截图）· check-release.mjs（发版白名单校验）
 tests/                  node:test 单元测试 + css-classes.test.mjs 类名静态校验
 tests/e2e/              extension.smoke.spec.mjs（Playwright + node:test 扩展冒烟套件）
 ```

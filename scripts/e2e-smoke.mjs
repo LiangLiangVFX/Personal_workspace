@@ -1,5 +1,5 @@
 /* ==========================================================================
-   v12.1.0 扩展冒烟测试（Playwright + Chrome for Testing，零构建）
+   v12.2.0 扩展冒烟测试（Playwright + Chrome for Testing，零构建）
    运行：npm run test:e2e
    环境变量：
      E2E_HEADED=1        以有头模式运行（默认无头新 headless，支持扩展）
@@ -64,7 +64,7 @@ async function main() {
 
     check('页面标题正确', (await page.title()).includes('个人效率工作台'), await page.title());
     const versionText = await page.locator('#appVersionBadge').textContent();
-    check('版本徽标为 v12.1', /v12\.1/.test(versionText || ''), versionText || '');
+    check('版本徽标为 v12.2', /v12\.2/.test(versionText || ''), versionText || '');
 
     const initialCards = await page.locator('#mainContent .bookmark-card').count();
     check('首页渲染书签卡片', initialCards >= 5, `${initialCards} 张`);

@@ -329,6 +329,9 @@ test('关键自定义组件类与设计令牌在 CSS 中存在', () => {
     'quick-tag-btn',
     'search-box-wrap',
     'command-palette-overlay',
+    'keycap',
+    'ico',
+    'ico-inline',
   ];
   const missingClasses = requiredClasses.filter((c) => !definedClasses.has(c));
   assert.deepEqual(missingClasses, [], `缺少组件样式: ${missingClasses.join(', ')}`);

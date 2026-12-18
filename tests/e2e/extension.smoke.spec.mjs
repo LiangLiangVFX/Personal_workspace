@@ -24,7 +24,7 @@ const EXTENSION_PATH = path.resolve(__dirname, '..', '..');
 const IS_MAC = process.platform === 'darwin';
 const MOD_KEY = IS_MAC ? 'Meta' : 'Control';
 
-describe('Chrome Extension E2E Smoke Suite (v12.1.0)', () => {
+describe('Chrome Extension E2E Smoke Suite (v12.2.0)', () => {
   let context;
   let userDataDir;
   let extensionId;
@@ -89,6 +89,23 @@ describe('Chrome Extension E2E Smoke Suite (v12.1.0)', () => {
     // 验证页面已渲染出书签或核心交互元素（至少存在可点击的链接或按钮）
     const interactiveCount = await page.locator('a, button').count();
     assert.ok(interactiveCount > 10, `首屏应渲染核心交互元素，当前数量: ${interactiveCount}`);
+
+    // 图标体系：静态 data-icon 占位已全部水合为内联 SVG，首屏无系统 Emoji 文本
+    const unhydrated = await page.locator('[data-icon]').count();
+    assert.equal(unhydrated, 0, 'data-icon 占位应全部水合为内联 SVG');
+    const inlineSvgCount = await page.locator('svg[width="1em"][height="1em"][aria-hidden="true"]').count();
+    assert.ok(inlineSvgCount > 10, `首屏应渲染内联 SVG 图标，当前数量: ${inlineSvgCount}`);
+    const emojiTexts = await page.evaluate(() => {
+      const re = /[\u{1F000}-\u{1FAFF}\u{2600}-\u{27BF}\u{2B00}-\u{2BFF}]/u;
+      const hits = [];
+      const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+      let node;
+      while ((node = walker.nextNode())) {
+        if (re.test(node.nodeValue || '')) hits.push((node.nodeValue || '').trim().slice(0, 40));
+      }
+      return hits;
+    });
+    assert.deepEqual(emojiTexts, [], `首屏仍存在系统 Emoji 文本: ${emojiTexts.join(' | ')}`);
 
     assert.deepEqual(pageErrors, [], `首屏出现未捕获 pageerror: ${pageErrors.join(' | ')}`);
   });
