@@ -215,129 +215,152 @@
           <div id="mainContent" class="space-y-8"></div>
         </main>
 
-        <!-- 右栏：实时状态仪表盘（紧凑概览 + 待办 + 便签） -->
-        <aside id="rightTelemetryPanel" class="w-full lg:w-[292px] shrink-0 lg:sticky lg:top-5 flex flex-col gap-2 transition-all">
+        <!-- 右栏：实时状态仪表盘（标题栏与中栏分组标题对齐 + 时钟天气 / 待办 / 便签 / 春节倒计时） -->
+        <aside id="rightTelemetryPanel" class="w-full lg:w-[292px] shrink-0 lg:sticky lg:top-5 flex flex-col gap-3.5 transition-all">
 
-          <!-- 组件 1：紧凑概览（时钟 + 天气 + 春节内联胶囊） -->
-          <div class="specular-card spotlight-card rounded-2xl p-3 relative overflow-hidden">
-            <div class="flex items-center justify-between gap-2 mb-1.5">
-              <span class="text-[11px] font-bold uppercase tracking-wider theme-text flex items-center gap-1.5">
-                <span class="w-2 h-2 rounded-full bg-emerald-500 animate-ping"></span>
-                今日概览
-              </span>
-              <div class="flex items-center gap-1.5">
-                <span id="timeGreeting" class="text-[10px] font-semibold px-1.5 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400">工作中</span>
-                <select id="citySelector" aria-label="选择天气城市" class="text-[10px] bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 rounded-lg px-1 py-0.5 border border-slate-200 dark:border-slate-700 cursor-pointer">
-                  <option value="auto">自动定位</option>
-                  <option value="39.9042,116.4074,北京" selected>北京</option>
-                  <option value="31.2304,121.4737,上海">上海</option>
-                  <option value="23.1291,113.2644,广州">广州</option>
-                  <option value="22.5431,114.0579,深圳">深圳</option>
-                  <option value="30.2741,120.1551,杭州">杭州</option>
-                  <option value="30.5728,104.0668,成都">成都</option>
-                  <option value="35.6762,139.6503,东京">东京</option>
-                </select>
-              </div>
+          <!-- 标题栏：高度/行高/下边距与中栏分组标题行严格一致 -->
+          <div class="flex items-center justify-between gap-2 px-1 h-8 shrink-0">
+            <span class="text-sm font-extrabold tracking-tight flex items-center gap-2 text-slate-800 dark:text-slate-100">
+              <span class="w-2 h-2 rounded-full bg-emerald-500 animate-ping shrink-0"></span>
+              <span>今日概览</span>
+            </span>
+            <div class="flex items-center gap-1.5 min-w-0">
+              <span id="timeGreeting" class="text-xs font-semibold text-slate-500 dark:text-slate-400 whitespace-nowrap">下午好</span>
+              <select id="citySelector" aria-label="选择天气城市" class="text-xs bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 rounded-lg px-1.5 py-0.5 border border-slate-200 dark:border-slate-700 cursor-pointer">
+                <option value="auto">自动定位</option>
+                <option value="39.9042,116.4074,北京" selected>北京</option>
+                <option value="31.2304,121.4737,上海">上海</option>
+                <option value="23.1291,113.2644,广州">广州</option>
+                <option value="22.5431,114.0579,深圳">深圳</option>
+                <option value="30.2741,120.1551,杭州">杭州</option>
+                <option value="30.5728,104.0668,成都">成都</option>
+                <option value="35.6762,139.6503,东京">东京</option>
+              </select>
             </div>
+          </div>
 
-            <div class="flex items-center justify-between gap-2">
+          <!-- 卡片 1：时钟 & 天气（两层清晰信息，舒适呼吸感） -->
+          <div class="specular-card spotlight-card rounded-2xl p-4 relative overflow-hidden">
+            <div class="flex items-start justify-between gap-3">
               <div class="min-w-0">
                 <div class="flex items-baseline gap-0.5 font-mono tracking-tight">
-                  <span id="clockHM" class="text-2xl font-extrabold text-slate-800 dark:text-white tabular-nums">00:00</span>
-                  <span class="text-base font-bold theme-text colon-blink">:</span>
-                  <span id="clockSec" class="text-base font-bold theme-text tabular-nums">00</span>
+                  <span id="clockHM" class="text-3xl font-extrabold text-slate-800 dark:text-white tabular-nums">00:00</span>
+                  <span class="text-lg font-bold theme-text colon-blink">:</span>
+                  <span id="clockSec" class="text-lg font-bold theme-text tabular-nums">00</span>
                 </div>
-                <div class="flex items-center gap-1.5 text-[11px] text-slate-500 dark:text-slate-400 mt-0.5 whitespace-nowrap">
+                <div class="flex items-center gap-1.5 text-xs text-slate-500 dark:text-slate-400 mt-1 whitespace-nowrap">
                   <span id="clockDate" class="font-medium whitespace-nowrap">--月--日</span>
                   <span class="text-slate-300 dark:text-slate-600">·</span>
                   <span id="clockWeekday" class="font-semibold text-slate-700 dark:text-slate-300 whitespace-nowrap">周-</span>
                 </div>
               </div>
-              <div class="flex items-center gap-2 shrink-0">
+              <div class="flex items-center gap-2.5 shrink-0">
                 <div id="weatherIcon" class="text-3xl cursor-pointer text-slate-500 dark:text-slate-300" title="点击刷新实时天气" data-icon="cloud-sun"></div>
                 <div class="text-right">
                   <div class="flex items-start justify-end">
-                    <span id="weatherTemp" class="text-xl font-extrabold font-mono tabular-nums text-slate-800 dark:text-white">--</span>
-                    <span class="text-xs font-bold theme-text mt-0.5">°C</span>
+                    <span id="weatherTemp" class="text-2xl font-extrabold font-mono tabular-nums text-slate-800 dark:text-white">--</span>
+                    <span class="text-sm font-bold theme-text mt-0.5">°C</span>
                   </div>
-                  <div id="weatherDesc" class="text-[10px] font-semibold text-slate-500 dark:text-slate-400 truncate max-w-[88px]">正在同步气象数据...</div>
-                  <span id="weatherCityBadge" class="text-[10px] font-bold text-slate-700 dark:text-slate-200 bg-slate-100 dark:bg-slate-800 px-1.5 py-0.5 rounded-md cursor-pointer" title="点击刷新实时天气">北京</span>
+                  <div id="weatherDesc" class="text-xs font-semibold text-slate-500 dark:text-slate-400 whitespace-nowrap">同步中…</div>
+                  <span id="weatherCityBadge" class="text-xs font-bold text-slate-700 dark:text-slate-200 bg-slate-100 dark:bg-slate-800 px-2 py-0.5 rounded-md cursor-pointer inline-block mt-0.5" title="点击刷新实时天气">北京</span>
                 </div>
               </div>
             </div>
 
-            <div class="flex items-center justify-between gap-2 mt-2 pt-2 border-t border-slate-200/60 dark:border-slate-800/80 text-[10px] text-slate-500 dark:text-slate-400">
-              <span>体感 <b id="weatherFeels" class="font-mono font-bold text-slate-700 dark:text-slate-200">--°</b></span>
-              <span>湿度 <b id="weatherHumid" class="font-mono font-bold text-cyan-500">--%</b></span>
-              <span>风速 <b id="weatherWind" class="font-mono font-bold text-emerald-500">--km/h</b></span>
-            </div>
-
-            <!-- 春节倒计时：紧凑内联胶囊 -->
-            <div class="mt-2 pt-2 border-t border-slate-200/60 dark:border-slate-800/80">
-              <div class="flex items-center justify-between gap-1.5 text-[10px]">
-                <span class="inline-flex items-center gap-1 min-w-0"><span data-icon="sparkle"></span><span id="cnyTitle" class="font-extrabold cny-title-grad whitespace-nowrap">春节倒计时</span></span>
-                <span class="font-mono font-semibold text-slate-600 dark:text-slate-300 whitespace-nowrap"><span id="cnyDays" class="text-rose-500 dark:text-rose-400 font-bold">000</span>天 <span id="cnyHours">00</span>:<span id="cnyMinutes">00</span>:<span id="cnySeconds" class="text-amber-500">00</span></span>
-                <span id="cnyTargetDate" class="text-[9px] font-mono px-1.5 py-0.5 rounded-full bg-rose-500/10 text-rose-500 dark:text-rose-400 border border-rose-500/20 whitespace-nowrap shrink-0">--.-- 正月初一</span>
-              </div>
-              <div class="flex items-center gap-2 mt-1">
-                <span id="cnyProgressText" class="text-[10px] text-slate-400 font-mono whitespace-nowrap">年度周期已推进 --%</span>
-                <div class="flex-1 h-1 bg-slate-200 dark:bg-slate-800 rounded-full overflow-hidden">
-                  <div id="cnyProgressBar" class="h-full cny-progress-fill rounded-full transition-all duration-500"></div>
-                </div>
-              </div>
+            <div class="flex items-center justify-between gap-2 mt-2.5 pt-2.5 border-t border-slate-200/60 dark:border-slate-800/80 text-xs text-slate-500 dark:text-slate-400">
+              <span class="whitespace-nowrap">体感 <b id="weatherFeels" class="font-mono font-bold text-slate-700 dark:text-slate-200">--°</b></span>
+              <span class="whitespace-nowrap">湿度 <b id="weatherHumid" class="font-mono font-bold text-cyan-500">--%</b></span>
+              <span class="whitespace-nowrap">风速 <b id="weatherWind" class="font-mono font-bold text-emerald-500">--km/h</b></span>
             </div>
           </div>
 
-          <!-- 组件 2：今日待办（首屏直接可见可操作） -->
-          <div class="specular-card spotlight-card rounded-2xl p-3 relative overflow-hidden">
+          <!-- 卡片 2：今日待办（首屏直接可见可操作） -->
+          <div class="specular-card spotlight-card rounded-2xl p-4 relative overflow-hidden">
             <div class="flex items-center justify-between gap-2 mb-1.5">
-              <div class="flex items-center gap-1.5">
-                <span class="w-7 h-7 rounded-lg bg-amber-500/12 text-amber-500 flex items-center justify-center"><span data-icon="check-circle"></span></span>
-                <span class="text-xs font-extrabold">今日待办</span>
-                <span id="todoPendingBadge" class="hidden px-1.5 py-0.2 rounded-full text-[9px] font-mono bg-amber-500/20 text-amber-500">0</span>
+              <div class="flex items-center gap-2">
+                <span class="w-8 h-8 rounded-lg bg-amber-500/12 text-amber-500 flex items-center justify-center"><span data-icon="check-circle"></span></span>
+                <span class="text-sm font-extrabold">今日待办</span>
+                <span id="todoPendingBadge" class="hidden px-1.5 py-0.5 rounded-full text-xs font-mono bg-amber-500/20 text-amber-500">0</span>
               </div>
-              <span id="todoStatsText" class="text-[10px] font-mono text-slate-400">0 / 0 完成</span>
+              <span id="todoStatsText" class="text-xs font-mono text-slate-400 whitespace-nowrap">0 / 0 完成</span>
             </div>
             <div id="todoPane" class="relative z-10 space-y-2">
-              <form id="todoForm" class="flex gap-1.5">
+              <form id="todoForm" class="flex gap-2">
                 <input
                   type="text"
                   id="todoInput"
                   placeholder="输入今日待办，按回车添加..."
-                  class="flex-1 min-w-0 px-2.5 py-1.5 rounded-xl bg-slate-50 dark:bg-slate-900/80 border border-slate-200 dark:border-slate-700 text-xs text-slate-700 dark:text-slate-200 focus:outline-none focus:border-indigo-500"
+                  class="flex-1 min-w-0 h-[38px] px-3 rounded-xl bg-slate-50 dark:bg-slate-900/80 border border-slate-200 dark:border-slate-700 text-[13px] text-slate-700 dark:text-slate-200 placeholder-slate-400 dark:placeholder-slate-500 focus:outline-none focus:border-indigo-500"
                 >
-                <button type="submit" class="px-2.5 py-1.5 rounded-xl theme-solid-bg text-white text-xs font-bold shrink-0 hover:opacity-90 transition">＋</button>
+                <button type="submit" class="h-[38px] px-3 rounded-xl theme-solid-bg text-white text-sm font-bold shrink-0 hover:opacity-90 transition">＋</button>
               </form>
-              <div id="todoList" class="max-h-[88px] min-h-[36px] overflow-y-auto space-y-1 pr-0.5"></div>
-              <div class="flex items-center justify-end pt-1.5 border-t border-slate-200/60 dark:border-slate-800/80 text-[11px]">
-                <button type="button" id="clearDoneTodosBtn" class="px-2 py-0.5 rounded-lg bg-slate-100 hover:bg-rose-500 hover:text-white dark:bg-slate-800 dark:hover:bg-rose-600 text-slate-500 dark:text-slate-400 font-medium transition">清理已完成</button>
+              <div id="todoList" class="max-h-[120px] min-h-[36px] overflow-y-auto space-y-1 pr-0.5"></div>
+              <div class="flex items-center justify-end pt-1 border-t border-slate-200/60 dark:border-slate-800/80">
+                <button type="button" id="clearDoneTodosBtn" class="px-2.5 py-0.5 rounded-lg bg-slate-100 hover:bg-rose-500 hover:text-white dark:bg-slate-800 dark:hover:bg-rose-600 text-slate-500 dark:text-slate-400 text-xs font-medium transition">清理已完成</button>
               </div>
             </div>
           </div>
 
-          <!-- 组件 3：便签（首屏直接可见可操作） -->
-          <div class="specular-card spotlight-card rounded-2xl p-3 relative overflow-hidden">
+          <!-- 卡片 3：便签（首屏直接可见可操作） -->
+          <div class="specular-card spotlight-card rounded-2xl p-4 relative overflow-hidden">
             <div class="flex items-center justify-between gap-2 mb-1.5">
-              <div class="flex items-center gap-1.5">
-                <span class="w-7 h-7 rounded-lg bg-amber-500/12 text-amber-500 flex items-center justify-center"><span data-icon="note"></span></span>
-                <span class="text-xs font-extrabold">便签</span>
+              <div class="flex items-center gap-2">
+                <span class="w-8 h-8 rounded-lg bg-amber-500/12 text-amber-500 flex items-center justify-center"><span data-icon="note"></span></span>
+                <span class="text-sm font-extrabold">便签</span>
               </div>
-              <span id="memoSaveStatus" class="text-[10px] font-mono text-emerald-500 bg-emerald-500/10 px-2 py-0.5 rounded-full">自动保存</span>
+              <span id="memoSaveStatus" class="text-xs font-mono text-emerald-500 bg-emerald-500/10 px-2 py-0.5 rounded-full">自动保存</span>
             </div>
             <div id="memoPane" class="relative z-10">
               <textarea
                 id="quickMemoArea"
                 rows="2"
                 placeholder="记录 UE5 参数、Prompt 或临时想法（自动保存）..."
-                class="w-full p-2.5 rounded-xl bg-amber-50/50 dark:bg-slate-900/80 border border-amber-200/70 dark:border-slate-700/80 text-xs text-slate-700 dark:text-slate-200 placeholder-slate-400 dark:placeholder-slate-500 leading-relaxed focus:outline-none focus:border-amber-400 transition resize-y"
+                class="w-full p-2.5 rounded-xl bg-amber-50/50 dark:bg-slate-900/80 border border-amber-200/70 dark:border-slate-700/80 text-[13px] text-slate-700 dark:text-slate-200 placeholder-slate-400 dark:placeholder-slate-500 leading-relaxed focus:outline-none focus:border-amber-400 transition resize-y"
               ></textarea>
-              <div class="flex items-center justify-between mt-1.5 pt-1 border-t border-slate-200/60 dark:border-slate-800/80 text-[11px]">
-                <span id="memoCharCount" class="font-mono text-slate-400">0 字</span>
+              <div class="flex items-center justify-between mt-1.5 pt-1.5 border-t border-slate-200/60 dark:border-slate-800/80">
+                <span id="memoCharCount" class="font-mono text-xs text-slate-400">0 字</span>
                 <div class="flex items-center gap-1.5">
-                  <button type="button" id="insertMemoTimeBtn" class="px-2 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300 font-medium transition">+时间</button>
-                  <button type="button" id="copyMemoBtn" class="px-2 py-1 rounded-lg bg-slate-100 hover:bg-indigo-500 hover:text-white dark:bg-slate-800 dark:hover:bg-indigo-600 text-slate-600 dark:text-slate-300 font-medium transition">复制</button>
-                  <button type="button" id="clearMemoBtn" class="px-2 py-1 rounded-lg bg-slate-100 hover:bg-rose-500 hover:text-white dark:bg-slate-800 dark:hover:bg-rose-600 text-slate-500 dark:text-slate-400 font-medium transition">清空</button>
+                  <button type="button" id="insertMemoTimeBtn" class="px-2.5 py-0.5 rounded-lg bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300 text-xs font-medium transition">+时间</button>
+                  <button type="button" id="copyMemoBtn" class="px-2.5 py-0.5 rounded-lg bg-slate-100 hover:bg-indigo-500 hover:text-white dark:bg-slate-800 dark:hover:bg-indigo-600 text-slate-600 dark:text-slate-300 text-xs font-medium transition">复制</button>
+                  <button type="button" id="clearMemoBtn" class="px-2.5 py-0.5 rounded-lg bg-slate-100 hover:bg-rose-500 hover:text-white dark:bg-slate-800 dark:hover:bg-rose-600 text-slate-500 dark:text-slate-400 text-xs font-medium transition">清空</button>
                 </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- 卡片 4：春节倒计时（独立卡片，大数字格布局） -->
+          <div class="specular-card spotlight-card rounded-2xl p-4 relative overflow-hidden">
+            <div class="flex items-center justify-between gap-2 mb-3">
+              <div class="flex items-center gap-2">
+                <span class="w-8 h-8 rounded-lg bg-rose-500/10 text-rose-500 flex items-center justify-center"><span data-icon="sparkle"></span></span>
+                <span id="cnyTitle" class="text-sm font-extrabold cny-title-grad whitespace-nowrap">丁未春节</span>
+              </div>
+              <span id="cnyTargetDate" class="text-xs font-mono px-2 py-1 rounded-full bg-rose-500/10 text-rose-500 dark:text-rose-400 border border-rose-500/20 whitespace-nowrap shrink-0">02.06 正月初一</span>
+            </div>
+            <div class="grid grid-cols-4 gap-2 text-center">
+              <div class="cny-day-box rounded-xl py-2.5">
+                <div id="cnyDays" class="text-2xl font-extrabold font-mono text-rose-500 dark:text-rose-400 tabular-nums">000</div>
+                <div class="text-xs text-slate-400 mt-0.5">天</div>
+              </div>
+              <div class="cny-unit-box rounded-xl py-2.5">
+                <div id="cnyHours" class="text-2xl font-extrabold font-mono text-slate-700 dark:text-slate-200 tabular-nums">00</div>
+                <div class="text-xs text-slate-400 mt-0.5">时</div>
+              </div>
+              <div class="cny-unit-box rounded-xl py-2.5">
+                <div id="cnyMinutes" class="text-2xl font-extrabold font-mono text-slate-700 dark:text-slate-200 tabular-nums">00</div>
+                <div class="text-xs text-slate-400 mt-0.5">分</div>
+              </div>
+              <div class="cny-unit-box rounded-xl py-2.5">
+                <div id="cnySeconds" class="text-2xl font-extrabold font-mono text-amber-500 tabular-nums">00</div>
+                <div class="text-xs text-slate-400 mt-0.5">秒</div>
+              </div>
+            </div>
+            <div class="mt-3">
+              <div class="flex items-center justify-between text-xs text-slate-400 font-mono mb-1.5">
+                <span id="cnyProgressText" class="whitespace-nowrap">年度周期已推进 --%</span>
+              </div>
+              <div class="h-1.5 bg-slate-200 dark:bg-slate-800 rounded-full overflow-hidden">
+                <div id="cnyProgressBar" class="h-full cny-progress-fill rounded-full transition-all duration-500"></div>
               </div>
             </div>
           </div>

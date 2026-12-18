@@ -154,16 +154,16 @@ export function renderTodoList() {
   if (!listEl) return;
 
   if (visible.length === 0) {
-    listEl.innerHTML = `<div class="py-2 text-center text-[11px] text-slate-400">暂无今日待办，输入内容按回车添加</div>`;
+    listEl.innerHTML = `<div class="py-2 text-center text-[13px] text-slate-400">暂无今日待办，输入内容按回车添加</div>`;
     return;
   }
   listEl.innerHTML = visible.map(t => `
-    <div class="flex items-center justify-between gap-2 px-2 py-1.5 rounded-xl hover:bg-slate-100/80 dark:hover:bg-slate-800/70 transition group">
+    <div class="flex items-center justify-between gap-2 px-2.5 py-2 rounded-xl hover:bg-slate-100/80 dark:hover:bg-slate-800/70 transition group">
       <label class="flex items-center gap-2 min-w-0 flex-1 cursor-pointer">
-        <input type="checkbox" data-todo-toggle="${escapeHtml(t.id)}" ${t.done ? 'checked' : ''} class="rounded accent-indigo-600 w-3.5 h-3.5 shrink-0">
-        <span class="text-xs truncate ${t.done ? 'line-through text-slate-400' : 'text-slate-700 dark:text-slate-200'}">${escapeHtml(t.text)}</span>
+        <input type="checkbox" data-todo-toggle="${escapeHtml(t.id)}" ${t.done ? 'checked' : ''} class="rounded accent-indigo-600 w-4 h-4 shrink-0">
+        <span class="text-[13px] truncate ${t.done ? 'line-through text-slate-400' : 'text-slate-700 dark:text-slate-200'}">${escapeHtml(t.text)}</span>
       </label>
-      <button type="button" data-todo-del="${escapeHtml(t.id)}" class="opacity-0 group-hover:opacity-100 text-slate-400 hover:text-rose-500 text-[11px] px-1 transition">${icon('x')}</button>
+      <button type="button" data-todo-del="${escapeHtml(t.id)}" class="opacity-0 group-hover:opacity-100 text-slate-400 hover:text-rose-500 text-xs px-1 transition">${icon('x')}</button>
     </div>
   `).join('');
 }
@@ -343,7 +343,7 @@ export async function fetchWeatherData(lat, lon, cityName, isManualRetry = false
   if (!isManualRetry && cached && cacheAgeMs < WEATHER_STALE_TTL_MS) {
     renderWeatherUI(cached, 'stale');
   } else if (descEl) {
-    descEl.textContent = '正在同步气象数据...';
+    descEl.textContent = '同步中…';
   }
 
   const providers = [
