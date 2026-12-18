@@ -8,6 +8,11 @@ import { clamp, prefersReducedMotion } from './refraction.js';
 import { logEvent } from '../../shared/diagnostics.js';
 import { icon } from '../../shared/svg-icons.js';
 
+// 模块按需加载标记（供 E2E 验证常规首页不解析 WebGL 模块）
+if (typeof document !== 'undefined' && document.documentElement) {
+  document.documentElement.dataset.lgLensModule = 'loaded';
+}
+
 function escapeAttr(str) {
   return String(str == null ? '' : str).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 }

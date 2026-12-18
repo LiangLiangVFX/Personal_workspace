@@ -335,6 +335,12 @@ test('关键自定义组件类与设计令牌在 CSS 中存在', () => {
     'dc-scroll-wrap',
     'dc-scroll-body',
     'dc-scroll-fade',
+    'dc-tabs',
+    'dc-tab',
+    'dc-tab-active',
+    'dc-tab-panel',
+    'search-submit-btn',
+    'search-cmdk-btn',
     'keycap',
     'ico',
     'ico-inline',
@@ -367,4 +373,6 @@ test('HIG / Liquid Glass 无障碍降级规则完整存在', () => {
   assert.match(clean, /:focus-visible/);
   assert.match(clean, /\.dc-scroll-fade\s*\{[^}]*pointer-events:\s*none/);
   assert.match(clean, /\.dc-scroll-fade\.is-hidden/);
+  assert.match(clean, /\.search-submit-btn\.is-idle/);
+  assert.match(clean, /\.dc-tabs \.dc-tab-active/);
 });

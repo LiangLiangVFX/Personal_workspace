@@ -72,6 +72,36 @@ async function main() {
     const initialCards = await page.locator('#mainContent .bookmark-card').count();
     check('首页渲染书签卡片', initialCards >= 5, `${initialCards} 张`);
 
+    const navInfo = await page.evaluate(() => ({
+      sidebarText: document.getElementById('categoryNav')?.innerText || '',
+      header: document.getElementById('sidebarGroupHeader')?.textContent || '',
+      badge: document.getElementById('sidebarCountBadge')?.textContent || '',
+      duplicateSpaces: document.querySelectorAll('#categoryNav [data-nav-space="ai"], #categoryNav [data-nav-space="cg"]').length
+    }));
+    check('左栏移除重复空间直达列表', !navInfo.sidebarText.includes('空间分组直达') && navInfo.duplicateSpaces === 0);
+    check('左栏计数口径区分全部书签总数', navInfo.header === '全部书签' && Number(navInfo.badge) >= 5, `${navInfo.header} ${navInfo.badge}`);
+
+    const panelInfo = await page.evaluate(() => {
+      const todo = document.getElementById('todoPane');
+      const memo = document.getElementById('memoPane');
+      const memoActions = document.getElementById('clearMemoBtn');
+      const todoForm = document.getElementById('todoForm');
+      const rect = el => (el ? el.getBoundingClientRect() : null);
+      const t = rect(todoForm);
+      const m = rect(memoActions);
+      return {
+        todoVisible: !!todo && !todo.classList.contains('hidden') && !!t && t.height > 0,
+        memoVisible: !!memo && !memo.classList.contains('hidden') && !!m && m.height > 0,
+        todoInView: !!t && t.bottom <= window.innerHeight,
+        memoActionsInView: !!m && m.bottom <= window.innerHeight,
+        vh: window.innerHeight
+      };
+    });
+    check('右栏首屏直接可见并操作今日待办与便签', panelInfo.todoVisible && panelInfo.memoVisible && panelInfo.todoInView && panelInfo.memoActionsInView, `vh=${panelInfo.vh}`);
+
+    const lensLoadedBefore = await page.evaluate(() => document.documentElement.dataset.lgLensModule === 'loaded');
+    check('常规打开首页不加载 WebGL2 透镜模块', lensLoadedBefore === false);
+
     // 2) Liquid Glass：玻璃分段标签 / 玻璃开关
     const indicator = page.locator('.lg-tabs .lg-tab-indicator');
     check('搜索引擎玻璃分段指示器已挂载', (await indicator.count()) === 1);
@@ -93,6 +123,23 @@ async function main() {
     check('引擎切换指示器滑动跟随', activeEngine === 'google' && beforeTransform !== afterTransform);
     await page.locator('#searchEngineTabs [data-engine="local"]').click();
     await page.waitForTimeout(200);
+
+    // 2.5) 搜索区：⌘K 可点击入口与空闲态筛选按钮
+    const cmdKBtn = await page.locator('#searchCmdKBtn').count();
+    await page.locator('#searchCmdKBtn').click();
+    await page.waitForSelector('#commandPalette:not(.hidden)', { timeout: 3000 });
+    const cmdKOpened = await page.locator('#commandPalette').evaluate(el => !el.classList.contains('hidden'));
+    await page.keyboard.press('Escape');
+    await page.waitForTimeout(150);
+    check('搜索框 ⌘K 键帽按钮可打开命令面板', cmdKBtn === 1 && cmdKOpened);
+    const idleStateEmpty = await page.evaluate(() => document.getElementById('searchSubmitBtn')?.classList.contains('is-idle'));
+    await page.fill('#searchInput', 'github');
+    await page.waitForTimeout(250);
+    const idleStateTyping = await page.evaluate(() => document.getElementById('searchSubmitBtn')?.classList.contains('is-idle'));
+    await page.fill('#searchInput', '');
+    await page.waitForTimeout(250);
+    const idleStateCleared = await page.evaluate(() => document.getElementById('searchSubmitBtn')?.classList.contains('is-idle'));
+    check('搜索筛选按钮空闲态弱化、输入后恢复强调色', idleStateEmpty === true && idleStateTyping === false && idleStateCleared === true);
 
     // 3) 主题切换
     const initialDark = await page.evaluate(() => document.documentElement.classList.contains('dark'));
@@ -175,6 +222,17 @@ async function main() {
     const dcTabCount = await page.locator('#dcTabs .dc-tab').count();
     const dcDefaultPanel = await page.evaluate(() => !document.getElementById('dcPanelSync')?.classList.contains('hidden'));
     check('数据中心 4 页签且默认停留在云同步', dcTabCount === 4 && dcDefaultPanel, `${dcTabCount} 个页签`);
+    await page.locator('#dcTabSync').focus();
+    await page.keyboard.press('ArrowRight');
+    await page.waitForTimeout(180);
+    const tabKb = await page.evaluate(() => ({
+      active: document.querySelector('#dcTabs .dc-tab-active')?.getAttribute('data-dc-tab'),
+      importVisible: !document.getElementById('dcPanelImport')?.classList.contains('hidden'),
+      syncHidden: document.getElementById('dcPanelSync')?.classList.contains('hidden')
+    }));
+    check('数据中心页签支持键盘左右切换', tabKb.active === 'import' && tabKb.importVisible && tabKb.syncHidden, `active=${tabKb.active}`);
+    await page.locator('#dcTabSync').click();
+    await page.waitForTimeout(150);
     const switchWrapped = await page.locator('.lg-switch #ghAutoSyncToggle.lg-switch-input').count();
     check('玻璃开关增强（自动同步）', switchWrapped === 1);
     const sessionSwitchWrapped = await page.locator('.lg-switch #ghTokenSessionOnlyToggle.lg-switch-input').count();
@@ -212,6 +270,8 @@ async function main() {
     check('破坏性弹窗出现滑动确认条', true, `WebGL2 透镜: ${lensInfo.hasLens ? '已启用' : 'CSS 降级'}，canvas ${lensInfo.canvasW}px`);
     check('滑动确认启用时隐藏红色确认按钮', lensInfo.confirmHidden === true);
     check('透镜静止时停止 rAF（零空闲 GPU）', lensInfo.idle === '1', `data-lg-lens-idle=${lensInfo.idle}`);
+    const lensLoadedAfter = await page.evaluate(() => document.documentElement.dataset.lgLensModule === 'loaded');
+    check('滑动确认初始化时按需加载 lens-webgl.js', lensLoadedAfter === true);
     await page.locator('.lg-slide-knob').focus();
     await page.keyboard.press('ArrowRight');
     await page.keyboard.press('ArrowRight');
