@@ -79,7 +79,7 @@ export const SPACE_GRAD_MAP = {
 export const ENGINE_ORDER = ['local', 'google', 'bing', 'github', 'bilibili', 'taobao', 'jd'];
 
 export const SEARCH_ENGINES = {
-  local:    { name: '站内书签', btnText: '筛选', placeholder: '输入多词(空格分隔)或拼音首字母检索（/ 聚焦 · Tab 切引擎 · 1-6 切空间 · Ctrl+点击后台打开）...', url: '' },
+  local:    { name: '站内书签', btnText: '筛选', placeholder: '搜索书签、#标签或拼音首字母…', url: '' },
   google:   { name: 'Google',   btnText: 'Google 搜索', placeholder: '在 Google 中搜索全球技术文档、UE5 资料与 CG 教程，按回车直达...', url: 'https://www.google.com/search?q=' },
   bing:     { name: 'Bing',     btnText: '必应搜索', placeholder: '在微软 Bing 中搜索全球网页与技术资料，按回车直达...', url: 'https://cn.bing.com/search?q=' },
   github:   { name: 'GitHub',   btnText: '搜开源项目', placeholder: '在 GitHub 检索开源项目、ComfyUI 自定义节点与实用脚本...', url: 'https://github.com/search?q=' },

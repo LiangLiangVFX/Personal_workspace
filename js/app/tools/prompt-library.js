@@ -77,10 +77,10 @@ export function mount(container, ctx) {
           </div>
           <button type="button" id="plNewBtn" class="px-3 py-1.5 rounded-lg theme-solid-bg text-white font-semibold">＋ 新建片段</button>
         </div>
-        <div class="grid grid-cols-1 sm:grid-cols-5 gap-3">
+        <div class="grid grid-cols-1 sm:grid-cols-5 gap-3 min-h-[320px]">
           <div class="sm:col-span-2 space-y-1.5 max-h-80 overflow-y-auto pr-1">
             ${list.length === 0
-              ? `<div class="p-4 rounded-xl bg-slate-100 dark:bg-slate-800/70 text-center text-slate-400">暂无片段，点击右上角「新建片段」创建</div>`
+              ? `<div class="h-full min-h-[280px] p-4 rounded-xl bg-slate-100 dark:bg-slate-800/70 flex items-center justify-center text-center text-slate-400 leading-relaxed">暂无片段，点击右上角新建</div>`
               : list.map(p => `
                   <button type="button" data-pl-select="${escapeHtml(p.id)}" class="w-full text-left p-2.5 rounded-xl border transition ${p.id === selectedId ? 'theme-badge border-indigo-500/40 font-semibold' : 'bg-slate-100/80 dark:bg-slate-800/60 border-slate-200/70 dark:border-slate-700/70 hover:bg-slate-200/60 dark:hover:bg-slate-800'}">
                     <div class="flex items-center justify-between gap-2">
@@ -124,7 +124,7 @@ export function mount(container, ctx) {
                 <button type="button" id="plSaveBtn" class="px-4 py-1.5 rounded-lg theme-solid-bg text-white font-semibold">${icon('save')} 保存片段</button>
               </div>
             ` : `
-              <div class="p-8 rounded-xl bg-slate-100 dark:bg-slate-800/70 text-center text-slate-400">选择左侧片段进行编辑，或新建一个模板</div>
+              <div class="h-full min-h-[280px] p-8 rounded-xl bg-slate-100 dark:bg-slate-800/70 flex items-center justify-center text-center text-slate-400 leading-relaxed">选择左侧片段进行编辑，或新建一个模板</div>
             `}
           </div>
         </div>

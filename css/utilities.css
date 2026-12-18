@@ -137,6 +137,8 @@
 .max-h-\[50vh\] { max-height: 50vh; }
 .max-h-80 { max-height: 20rem; }
 .min-h-\[80px\] { min-height: 80px; }
+.min-h-\[280px\] { min-height: 280px; }
+.min-h-\[320px\] { min-height: 320px; }
 .whitespace-pre-wrap { white-space: pre-wrap; }
 .max-w-full { max-width: 100%; }
 .max-w-sm { max-width: 24rem; }
@@ -386,6 +388,7 @@
 .dark .dark\:text-cyan-300 { color: #67e8f9; }
 .dark .dark\:text-emerald-400 { color: #34d399; }
 .dark .dark\:text-amber-300 { color: #fcd34d; }
+.dark .dark\:text-rose-300 { color: #fda4af; }
 .dark .dark\:text-amber-400 { color: #fbbf24; }
 .dark .dark\:text-rose-400 { color: #fb7185; }
 .placeholder-slate-400::placeholder { color: #94a3b8; }

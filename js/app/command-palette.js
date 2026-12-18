@@ -124,7 +124,11 @@ export function createCommandPalette({ onCommand, onOpenBookmark, onOpenTool } =
     input.value = '';
     activeIdx = 0;
     render();
-    setTimeout(() => input.focus(), 20);
+    // 同步聚焦，避免打开后的第一个按键被吞掉
+    input.focus({ preventScroll: true });
+    if (typeof requestAnimationFrame === 'function') {
+      requestAnimationFrame(() => { if (isOpen() && document.activeElement !== input) input.focus({ preventScroll: true }); });
+    }
   };
 
   input?.addEventListener('input', () => {

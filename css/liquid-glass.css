@@ -371,7 +371,7 @@ button[data-lg-btn].lg-pulling { cursor: grabbing; }
   cursor: grab;
   touch-action: none;
   transform: translate3d(0, 0, 0);
-  background: radial-gradient(circle at 32% 28%, rgba(255, 255, 255, 0.96), rgba(226, 232, 240, 0.78) 55%, rgba(148, 163, 184, 0.75));
+  background: radial-gradient(circle at 32% 28%, rgba(255, 255, 255, 0.97), rgba(226, 232, 240, 0.86) 55%, rgba(148, 163, 184, 0.82));
   box-shadow: 0 4px 12px rgba(15, 23, 42, 0.3), inset 0 1px 0 rgba(255, 255, 255, 0.95), inset 0 -2px 4px rgba(15, 23, 42, 0.18);
 }
 .lg-slide-knob.is-springing { transition: transform 0.46s cubic-bezier(0.34, 1.45, 0.64, 1); }
@@ -407,5 +407,10 @@ button[data-lg-btn].lg-pulling { cursor: grabbing; }
 }
 .lg-slide-knob.has-lens .lg-slide-knob-icon {
   color: #ffffff;
-  text-shadow: 0 1px 2px rgba(15, 23, 42, 0.55);
+  text-shadow: 0 0 6px rgba(127, 29, 29, 0.7), 0 1px 2px rgba(0, 0, 0, 0.65);
+}
+.lg-slide-knob-icon svg {
+  width: 18px;
+  height: 18px;
+  stroke-width: 2.2;
 }

@@ -235,14 +235,15 @@ function showInteractiveDialog({ mode, title, message, placeholder = '', default
     }
   }
 
-  // 破坏性确认操作：额外提供玻璃「滑动确认」条（防误触，可键盘操作，原确认按钮仍可用）
+  // 破坏性确认操作：提供玻璃「滑动确认」条；启用时隐藏红色确认按钮，由滑动条完成最终确认
   const slideWrap = document.getElementById('dialogSlideConfirm');
+  let slideMounted = false;
   if (slideWrap) {
     destroySlideToConfirm();
     slideWrap.innerHTML = '';
     if (mode === 'confirm' && danger) {
       slideWrap.classList.remove('hidden');
-      mountSlideToConfirm(slideWrap, {
+      slideMounted = !!mountSlideToConfirm(slideWrap, {
         label: `向右滑动以${confirmText}`,
         onConfirm: () => finishActiveDialog(true)
       });
@@ -250,6 +251,7 @@ function showInteractiveDialog({ mode, title, message, placeholder = '', default
       slideWrap.classList.add('hidden');
     }
   }
+  if (confirmBtn) confirmBtn.classList.toggle('hidden', slideMounted);
 
   return new Promise(resolve => {
     activeDialogSession = {

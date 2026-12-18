@@ -9,6 +9,8 @@
    全部效果遵循 prefers-reduced-motion，且无 WebGL 时不影响任何功能。
    ========================================================================== */
 
+import { icon } from '../shared/svg-icons.js';
+
 export function clamp(v, min, max) {
   return Math.min(max, Math.max(min, v));
 }
@@ -375,13 +377,6 @@ export function enhanceGlassTabs(container) {
 /* --------------------------------------------------------------------------
    4. WebGL2 折射透镜（滑动确认旋钮，渐进增强）
    -------------------------------------------------------------------------- */
-function hexToRgb01(hex) {
-  const m = /^#?([0-9a-f]{6})$/i.exec(String(hex || '').trim());
-  if (!m) return [0.31, 0.27, 0.9];
-  const n = parseInt(m[1], 16);
-  return [((n >> 16) & 255) / 255, ((n >> 8) & 255) / 255, (n & 255) / 255];
-}
-
 function initLensRenderer(canvas) {
   if (!canvas || typeof canvas.getContext !== 'function') return null;
   let gl = null;
@@ -412,10 +407,13 @@ uniform float uProgress;
 vec3 env(vec2 p) {
   float d1 = length(p - vec2(-0.35, 0.42));
   float d2 = length(p - vec2(0.42, -0.36));
-  vec3 base = mix(uColorA, uColorB, smoothstep(-0.8, 0.8, p.x * 0.7 + p.y * 0.5));
-  base += vec3(0.55, 0.62, 0.95) * smoothstep(0.85, 0.0, d1) * 0.55;
-  base += vec3(0.92, 0.56, 0.82) * smoothstep(0.8, 0.0, d2) * 0.42;
-  base += 0.05 * sin(p.y * 9.0 + uTime * 0.9);
+  // 克制的中性清透玻璃底色 + 暗红警报光泽
+  vec3 glass = vec3(0.70, 0.74, 0.80);
+  vec3 alert = vec3(0.52, 0.10, 0.14);
+  vec3 base = mix(glass, alert, smoothstep(-0.9, 0.9, p.x * 0.7 + p.y * 0.45) * 0.62);
+  base += vec3(0.95, 0.97, 1.0) * smoothstep(0.85, 0.0, d1) * 0.30;
+  base += vec3(0.95, 0.44, 0.48) * smoothstep(0.8, 0.0, d2) * 0.22;
+  base += 0.025 * sin(p.y * 9.0 + uTime * 0.9);
   return base;
 }
 
@@ -434,7 +432,7 @@ void main() {
 
   vec3 refr = refract(vec3(0.0, 0.0, -1.0), n, 0.72);
   vec2 baseP = p * 0.55 + refr.xy * 0.85;
-  float ca = 0.05 * (0.35 + r2);
+  float ca = 0.016 * (0.35 + r2);
   vec3 col;
   col.r = env(baseP + refr.xy * ca).r;
   col.g = env(baseP).g;
@@ -443,11 +441,11 @@ void main() {
   vec2 lp = uPointer * 0.8 + vec2(-0.35, 0.42);
   float spec = pow(max(0.0, dot(n, normalize(vec3(lp, 0.85)))), 16.0);
   float rim = pow(1.0 - clamp(n.z, 0.0, 1.0), 2.0);
-  col += vec3(1.0) * spec * 0.8;
-  col += mix(uColorA, vec3(1.0), 0.6) * rim * 0.45;
-  col = mix(col, vec3(1.0), uProgress * 0.22);
+  col += vec3(1.0) * spec * 0.7;
+  col += mix(alert, vec3(1.0), 0.55) * rim * 0.38;
+  col = mix(col, vec3(0.98, 0.92, 0.92), uProgress * 0.14);
 
-  float alpha = inside * clamp(0.74 + rim * 0.35, 0.0, 1.0);
+  float alpha = inside * clamp(0.80 + rim * 0.28, 0.0, 1.0);
   outColor = vec4(col * alpha, alpha);
 }`;
 
@@ -485,14 +483,9 @@ void main() {
   const uColorB = gl.getUniformLocation(prog, 'uColorB');
   const uProgress = gl.getUniformLocation(prog, 'uProgress');
 
-  let css = null;
-  try {
-    css = typeof getComputedStyle === 'function' ? getComputedStyle(document.body) : null;
-  } catch {
-    css = null;
-  }
-  const colorA = hexToRgb01(css ? (css.getPropertyValue('--accent-fill').trim() || css.getPropertyValue('--accent').trim()) : '');
-  const colorB = hexToRgb01(css ? (css.getPropertyValue('--accent-sec-fill').trim() || css.getPropertyValue('--accent-sec').trim()) : '');
+  // 固定中性玻璃 + 暗红警报色，不再跟随主题强调色
+  const colorA = [0.70, 0.74, 0.80];
+  const colorB = [0.52, 0.10, 0.14];
   gl.uniform3fv(uColorA, colorA);
   gl.uniform3fv(uColorB, colorB);
   gl.viewport(0, 0, canvas.width, canvas.height);
@@ -559,7 +552,7 @@ export function mountSlideToConfirm(container, { label = '滑动确认', onConfi
       </div>
       <button type="button" class="lg-slide-knob" role="slider" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" aria-label="${escapeAttr(label)}">
         <canvas class="lg-slide-lens" width="84" height="84" aria-hidden="true"></canvas>
-        <span class="lg-slide-knob-icon">→</span>
+        <span class="lg-slide-knob-icon">${icon('arrow-right', { weight: 2 })}</span>
       </button>
     </div>`;
 

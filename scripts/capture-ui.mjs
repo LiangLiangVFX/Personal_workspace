@@ -60,14 +60,17 @@ async function main() {
     }
     await shot('01-home-light.png');
 
-    // 2. 深色首页
+    // 2. 深色首页（等待主题 Toast 完全消失，避免遮挡右下角倒计时）
     await page.click('#themeBtn');
-    await page.waitForTimeout(450);
+    await page.waitForTimeout(300);
+    await page.waitForFunction(() => !document.querySelector('#toastContainer .toast-animate'), null, { timeout: 5000 });
+    await page.waitForTimeout(200);
     await shot('02-home-dark.png');
 
     // 3. 全局命令面板
     await page.keyboard.press(`${MOD}+k`);
     await page.waitForSelector('#commandPalette:not(.hidden)');
+    await page.waitForFunction(() => document.activeElement?.id === 'cpInput', null, { timeout: 5000 });
     await page.keyboard.type('ue5', { delay: 40 });
     await page.waitForTimeout(350);
     await shot('03-command-palette.png');

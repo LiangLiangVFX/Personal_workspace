@@ -58,9 +58,9 @@ export function drawPaletteImg(img) {
   const el = document.getElementById('extractedSwatches');
   if (el) {
     el.innerHTML = swatches.map(hex => `
-      <button type="button" data-copy-hex="${hex}" class="p-2 rounded-xl border border-slate-200/60 dark:border-slate-700 flex flex-col items-center gap-1 hover:scale-105 transition">
-        <span class="w-full h-7 rounded-lg shadow-inner" style="background:${hex}"></span>
-        <span class="font-mono text-[10px]">${hex}</span>
+      <button type="button" data-copy-hex="${escapeHtml(hex)}" class="p-2 rounded-xl border border-slate-200/60 dark:border-slate-700 flex flex-col items-center gap-1 hover:scale-105 transition">
+        <span class="w-full h-7 rounded-lg shadow-inner" style="background:${escapeHtml(hex)}"></span>
+        <span class="font-mono text-[10px]">${escapeHtml(hex)}</span>
       </button>
     `).join('');
   }
