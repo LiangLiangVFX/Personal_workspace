@@ -1,7 +1,7 @@
 // ESLint 9 flat config（需先执行 npm install 安装 devDependencies）
 const browserGlobals = {
   window: 'readonly', document: 'readonly', navigator: 'readonly', chrome: 'readonly',
-  localStorage: 'readonly', console: 'readonly', CSS: 'readonly', Intl: 'readonly',
+  localStorage: 'readonly', sessionStorage: 'readonly', console: 'readonly', CSS: 'readonly', Intl: 'readonly',
   setTimeout: 'readonly', clearTimeout: 'readonly', setInterval: 'readonly', clearInterval: 'readonly',
   requestAnimationFrame: 'readonly', cancelAnimationFrame: 'readonly', queueMicrotask: 'readonly',
   fetch: 'readonly', URL: 'readonly', URLSearchParams: 'readonly', Blob: 'readonly',

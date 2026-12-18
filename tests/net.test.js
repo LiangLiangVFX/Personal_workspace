@@ -240,3 +240,16 @@ test('pruneTodos 清理超过 30 天的删除墓碑，保留未删除项', () =>
   const out = pruneTodos([oldDeleted, freshDeleted, active], now);
   assert.deepEqual(out.map(t => t.id).sort(), ['act', 'fresh']);
 });
+
+test('图标文件内容不含易变 updatedAt，图标未变化时跨次推送哈希一致', async () => {
+  const { hashString } = await import('../js/shared/net.js');
+  const icon = 'data:image/webp;base64,' + 'D'.repeat(40);
+  const build = nowTs => buildGistFilesPayload({
+    rawBms: [{ id: 'b1', space: 'ai', group: 'g', title: 'T', url: 'https://example.com/a', desc: '', customIcon: icon }],
+    spaceGroups: {}, todos: [], memo: '', tombstones: {}, nowTs, settings: { customLogo: '' }
+  });
+  const f1 = build(1000);
+  const f2 = build(999999);
+  assert.equal(f1['personal_workspace_icons.json'].content, f2['personal_workspace_icons.json'].content);
+  assert.equal(hashString(f1['personal_workspace_icons.json'].content), hashString(f2['personal_workspace_icons.json'].content));
+});

@@ -69,10 +69,36 @@ test('setBookmarkCustomIconData / clearBookmarkCustomIconData 维护图标库与
   assert.equal(icons.getBookmarkIconData(bm), '');
 });
 
-test('initIconCache 从图标库重建内存镜像', async () => {
+test('initIconCache 不再全量载入，按需 ensureIconLoaded 读取并写入缓存', async () => {
   iconDb.__resetIconDbForTests();
   await iconDb.putIcon('custom:z', ICON_A, 'custom', 123);
   await icons.initIconCache();
+  assert.equal(icons.getIconCacheSize(), 0);
+  assert.equal(icons.getIconDataByKey('custom:z'), '');
+  const loaded = await icons.ensureIconLoaded('custom:z');
+  assert.equal(loaded, ICON_A);
   assert.equal(icons.getIconDataByKey('custom:z'), ICON_A);
-  assert.deepEqual(icons.getIconDataMap(), { 'custom:z': ICON_A });
+  assert.equal(icons.getIconCacheSize(), 1);
+  // 并发请求合并
+  const [a, b] = await Promise.all([icons.ensureIconLoaded('custom:z'), icons.ensureIconLoaded('custom:z')]);
+  assert.equal(a, ICON_A);
+  assert.equal(b, ICON_A);
+});
+
+test('图标内存缓存 LRU 上限 200 并淘汰最久未使用条目', async () => {
+  await icons.initIconCache();
+  assert.equal(icons.ICON_CACHE_LIMIT, 200);
+  for (let i = 0; i < 205; i++) {
+    icons.setIconCacheEntry(`k${i}`, `data:image/png;base64,${i}`);
+  }
+  assert.equal(icons.getIconCacheSize(), 200);
+  assert.equal(icons.getIconDataByKey('k0'), '');
+  assert.equal(icons.getIconDataByKey('k4'), '');
+  assert.equal(icons.getIconDataByKey('k5'), 'data:image/png;base64,5');
+  // 访问 k5 后它变为最近使用；写入新条目应淘汰 k6
+  assert.equal(icons.getIconDataByKey('k5'), 'data:image/png;base64,5');
+  icons.setIconCacheEntry('k205', 'data:image/png;base64,205');
+  assert.equal(icons.getIconDataByKey('k5'), 'data:image/png;base64,5');
+  assert.equal(icons.getIconDataByKey('k6'), '');
+  assert.equal(icons.getIconCacheSize(), 200);
 });

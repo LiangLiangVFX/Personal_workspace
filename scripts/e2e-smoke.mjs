@@ -1,5 +1,5 @@
 /* ==========================================================================
-   v12.3.0 扩展冒烟测试（Playwright + Chrome for Testing，零构建）
+   v13.0.0 扩展冒烟测试（Playwright + Chrome for Testing，零构建）
    运行：npm run test:e2e
    环境变量：
      E2E_HEADED=1        以有头模式运行（默认无头新 headless，支持扩展）
@@ -64,7 +64,10 @@ async function main() {
 
     check('页面标题正确', (await page.title()).includes('个人效率工作台'), await page.title());
     const versionText = await page.locator('#appVersionBadge').textContent();
-    check('版本徽标为 v12.3', /v12\.3/.test(versionText || ''), versionText || '');
+    check('版本徽标为 v13.0', /v13\.0/.test(versionText || ''), versionText || '');
+
+    const schemaInfo = await page.evaluate(() => new Promise(resolve => chrome.storage.local.get(['ws_schema_version', 'ws_v11_icon_migrated'], res => resolve(res))));
+    check('Schema 迁移版本为 3 且旧标志位已清理', schemaInfo.ws_schema_version === 3 && !('ws_v11_icon_migrated' in schemaInfo), `schema=${schemaInfo.ws_schema_version}`);
 
     const initialCards = await page.locator('#mainContent .bookmark-card').count();
     check('首页渲染书签卡片', initialCards >= 5, `${initialCards} 张`);
@@ -171,6 +174,9 @@ async function main() {
     await page.waitForSelector('#dataCenterModal:not(.hidden)', { timeout: 5000 });
     const switchWrapped = await page.locator('.lg-switch #ghAutoSyncToggle.lg-switch-input').count();
     check('玻璃开关增强（自动同步）', switchWrapped === 1);
+    const sessionSwitchWrapped = await page.locator('.lg-switch #ghTokenSessionOnlyToggle.lg-switch-input').count();
+    const diagBtn = await page.locator('#dcExportDiagBtn').count();
+    check('会话态 Token 开关与诊断导出入口存在', sessionSwitchWrapped === 1 && diagBtn === 1);
 
     await page.locator('#dcDangerToggleBtn').click();
     await page.waitForSelector('#dcDangerBox:not(.hidden)', { timeout: 3000 });
