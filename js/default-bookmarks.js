@@ -4,12 +4,12 @@
 
 window.WS_DEFAULT_DATA = {
   SPACES_CONFIG: [
-    { id: 'home',     icon: '🏠', name: '首页聚焦',   grad: 'from-amber-500 to-rose-500',   virtual: true },
-    { id: 'ai',       icon: '🤖', name: 'AI 创作',    grad: 'from-indigo-500 to-purple-600' },
-    { id: 'cg',       icon: '🎮', name: 'CG & 3D',    grad: 'from-blue-500 to-cyan-500' },
-    { id: 'media',    icon: '🎬', name: '媒体设计',   grad: 'from-fuchsia-500 to-orange-500' },
-    { id: 'software', icon: '📦', name: '软件运维',   grad: 'from-emerald-500 to-teal-600' },
-    { id: 'tools',    icon: '🛠️', name: '本地工具',   grad: 'from-cyan-500 to-indigo-600',  isTools: true }
+    { id: 'home',     icon: 'home', name: '首页聚焦',   grad: 'from-amber-500 to-rose-500',   virtual: true },
+    { id: 'ai',       icon: 'robot', name: 'AI 创作',    grad: 'from-indigo-500 to-purple-600' },
+    { id: 'cg',       icon: 'game', name: 'CG & 3D',    grad: 'from-blue-500 to-cyan-500' },
+    { id: 'media',    icon: 'film', name: '媒体设计',   grad: 'from-fuchsia-500 to-orange-500' },
+    { id: 'software', icon: 'package', name: '软件运维',   grad: 'from-emerald-500 to-teal-600' },
+    { id: 'tools',    icon: 'wrench', name: '本地工具',   grad: 'from-cyan-500 to-indigo-600',  isTools: true }
   ],
 
   INITIAL_SPACE_GROUPS: {

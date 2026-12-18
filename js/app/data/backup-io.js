@@ -1,5 +1,5 @@
 /* ==========================================================================
-   数据备份与维护：JSON 导出/导入、重置前快照、恢复出厂/清空本机、界面重置、默认书签补全
+   数据备份与维护：JSON 导出/导入、重置前快照、恢复默认/清空本机、界面重置、默认书签补全
    ========================================================================== */
 
 import { DEFAULT_WEATHER_CITY, KEYS, PRE_RESET_SNAPSHOT_KEY, getAppVersion } from '../../shared/constants.js';
@@ -166,7 +166,7 @@ export function confirmBookmarkImport() {
   }
   const space = document.getElementById('biSpaceSelect')?.value || 'media';
   const mode = document.getElementById('biGroupMode')?.value || 'folder';
-  const singleRaw = (document.getElementById('biSingleGroupInput')?.value || '📥 导入书签').trim();
+  const singleRaw = (document.getElementById('biSingleGroupInput')?.value || '导入书签').trim();
   const singleGroup = singleRaw.match(/^\S+\s+/) ? singleRaw : `📁 ${singleRaw}`;
   const nowTs = Date.now();
   let imported = 0;
@@ -318,7 +318,7 @@ export function mergeMissingDefaultBookmarks() {
 export async function resetUiAndCaches() {
   const confirmed = await openConfirmDialog({
     title: '重置界面与缓存',
-    message: '将恢复默认深色主题、极光靛蓝强调色、展开全部折叠分组，并清理天气与图标缓存。\n\n你的书签、便签和待办完全不会受影响，是否继续？',
+    message: '将恢复默认主题、默认强调色、展开全部分组，并清理天气与图标缓存。\n\n书签、便签和待办不受影响，是否继续？',
     confirmText: '确认重置'
   });
   if (!confirmed) return;
@@ -422,9 +422,9 @@ export async function resetDefaultData() {
     showToast('⚠️ 未检测到 js/default-bookmarks.js，无法恢复默认');
     return;
   }
-  const msg = `当前本机共有 ${state.bookmarks.length} 条书签，确定要替换为出厂默认的 ${INITIAL_BOOKMARKS.length} 条吗？\n\n🛡️ 安全保障：\n1. 重置前会自动保存本机快照并下载 JSON 备份（随时可还原）\n2. 仅重置本机，不会自动覆盖 GitHub 云端 Gist`;
+  const msg = `当前本机共有 ${state.bookmarks.length} 条书签，确定要替换为默认的 ${INITIAL_BOOKMARKS.length} 条书签吗？\n\n安全说明：\n1. 重置前会自动保存本机快照并下载 JSON 备份（随时可还原）\n2. 仅重置本机，不会自动覆盖 GitHub 云端 Gist`;
   const confirmed = await openConfirmDialog({
-    title: '恢复出厂默认数据',
+    title: '恢复默认数据',
     message: msg,
     confirmText: '确认恢复默认',
     danger: true
@@ -450,7 +450,7 @@ export async function resetDefaultData() {
 
   closeDataCenterModal();
   switchSpace('home', 'all');
-  showToast(`🔄 本机已恢复默认 ${state.bookmarks.length} 条（已自动留底快照，云端数据未受影响）`, { duration: 4500 });
+  showToast(`🔄 本机已恢复默认 ${state.bookmarks.length} 条书签（已自动保存快照，云端数据不受影响）`, { duration: 4500 });
 }
 
 export async function clearAllLocalBookmarks() {
@@ -458,7 +458,7 @@ export async function clearAllLocalBookmarks() {
     showToast('💡 本机书签列表已经是空的');
     return;
   }
-  const msg = `⚠️ 高危操作：确定要清空本机全部 ${state.bookmarks.length} 条书签吗？\n\n🛡️ 执行前会自动保存快照并下载 JSON 备份，且不会覆盖 GitHub 云端数据。`;
+  const msg = `高危操作：确定要清空本机全部 ${state.bookmarks.length} 条书签吗？\n\n执行前会自动保存快照并下载 JSON 备份，且不会覆盖 GitHub 云端数据。`;
   const confirmed = await openConfirmDialog({
     title: '清空全部本机书签',
     message: msg,
@@ -481,6 +481,6 @@ export async function clearAllLocalBookmarks() {
 
   closeDataCenterModal();
   switchSpace('home', 'all');
-  showToast('🧹 已清空本机书签（随时可在数据中心一键恢复快照或拉取云端）', { duration: 4500 });
+  showToast('🧹 已清空本机书签（可在数据中心恢复快照或拉取云端）', { duration: 4500 });
 }
 

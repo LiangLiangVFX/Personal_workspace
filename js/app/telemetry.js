@@ -8,6 +8,7 @@ import { fetchWithTimeout, pruneTodos } from '../shared/net.js';
 import { IS_EXTENSION, state } from './state.js';
 import { markLocalChangeAndSync, triggerScheduledSync, writeStoreInternal } from './storage.js';
 import { closeAccentPopover, closeCardContextMenu, showToast } from './ui-utils.js';
+import { icon } from '../shared/svg-icons.js';
 
 export function renderRecentVisitsList() {
   const listEl = document.getElementById('recentVisitsList');
@@ -27,7 +28,7 @@ export function renderRecentVisitsList() {
       </div>
       <div class="flex items-center gap-1.5 shrink-0">
         <span class="px-2 py-0.5 rounded-full text-[10px] font-mono font-bold theme-badge border">${item.count || 1} 次</span>
-        <button type="button" data-recent-del-id="${escapeHtml(item.id)}" class="w-6 h-6 rounded-lg text-slate-400 hover:text-rose-500 hover:bg-rose-500/10 flex items-center justify-center text-xs transition">✕</button>
+        <button type="button" data-recent-del-id="${escapeHtml(item.id)}" class="w-6 h-6 rounded-lg text-slate-400 hover:text-rose-500 hover:bg-rose-500/10 flex items-center justify-center text-xs transition">${icon('x')}</button>
       </div>
     </div>
   `).join('');
@@ -54,13 +55,13 @@ export function recordBookmarkVisit(bmId, url) {
 export function openBookmarkUrl(bmId, url, inBackground = false) {
   const safe = sanitizeUrl(url);
   if (!safe) {
-    showToast('⚠️ 仅支持打开 http/https 安全网址');
+    showToast('仅支持打开 http/https 安全网址');
     return;
   }
   recordBookmarkVisit(bmId, safe);
   if (inBackground && IS_EXTENSION && chrome.tabs && chrome.tabs.create) {
     chrome.tabs.create({ url: safe, active: false });
-    showToast('📑 已在后台新标签页静默打开');
+    showToast('已在后台标签页打开');
   } else {
     window.open(safe, '_blank', 'noopener,noreferrer');
   }
@@ -136,7 +137,7 @@ export function renderTodoList() {
         <input type="checkbox" data-todo-toggle="${escapeHtml(t.id)}" ${t.done ? 'checked' : ''} class="rounded accent-indigo-600 w-3.5 h-3.5 shrink-0">
         <span class="text-xs truncate ${t.done ? 'line-through text-slate-400' : 'text-slate-700 dark:text-slate-200'}">${escapeHtml(t.text)}</span>
       </label>
-      <button type="button" data-todo-del="${escapeHtml(t.id)}" class="opacity-0 group-hover:opacity-100 text-slate-400 hover:text-rose-500 text-[11px] px-1 transition">✕</button>
+      <button type="button" data-todo-del="${escapeHtml(t.id)}" class="opacity-0 group-hover:opacity-100 text-slate-400 hover:text-rose-500 text-[11px] px-1 transition">${icon('x')}</button>
     </div>
   `).join('');
 }
@@ -194,12 +195,12 @@ export function initClockAndCNY() {
     setIfChanged('weekday', 'clockWeekday', ['星期日', '星期一', '星期二', '星期三', '星期四', '星期五', '星期六'][now.getDay()]);
 
     const h = now.getHours();
-    let greet = '🌙 夜深注意休息';
-    if (h >= 5 && h < 9) greet = '🌅 早安·元气开启';
-    else if (h >= 9 && h < 12) greet = '⚡ 黄金专注时段';
-    else if (h >= 12 && h < 14) greet = '🍱 午间小憩充能';
-    else if (h >= 14 && h < 18) greet = '☀️ 高效创作中';
-    else if (h >= 18 && h < 22) greet = '🌆 晚间灵感时刻';
+    let greet = '夜深了，注意休息';
+    if (h >= 5 && h < 9) greet = '早安';
+    else if (h >= 9 && h < 12) greet = '上午好，专注创作';
+    else if (h >= 12 && h < 14) greet = '午间休息一下';
+    else if (h >= 14 && h < 18) greet = '下午好';
+    else if (h >= 18 && h < 22) greet = '晚上好';
     setIfChanged('greet', 'timeGreeting', greet);
 
     const nextCNY = CNY_TABLE.find(item => new Date(item.date).getTime() > now.getTime()) || CNY_TABLE[CNY_TABLE.length - 1];
@@ -228,26 +229,26 @@ export function initClockAndCNY() {
 }
 
 function parseWMOWeather(code) {
-  if (code === 0) return { icon: '☀️', desc: '晴朗无云 · 适宜创作' };
-  if (code === 1 || code === 2) return { icon: '⛅', desc: '晴间多云 · 体感舒适' };
-  if (code === 3) return { icon: '☁️', desc: '阴天多云 · 光线柔和' };
-  if (code >= 45 && code <= 48) return { icon: '🌫️', desc: '轻雾弥漫 · 注意出行' };
-  if (code >= 51 && code <= 67) return { icon: '🌧️', desc: '微雨阵雨 · 记得带伞' };
-  if ((code >= 71 && code <= 77) || code === 85 || code === 86) return { icon: '❄️', desc: '降雪天气 · 注意保暖' };
-  if (code >= 80 && code <= 82) return { icon: '🌦️', desc: '局部阵雨 · 空气清新' };
-  if (code >= 95) return { icon: '⛈️', desc: '雷阵雨 · 留意天气变化' };
-  return { icon: '🌤️', desc: '天气良好' };
+  if (code === 0) return { icon: 'sun', desc: '晴' };
+  if (code === 1 || code === 2) return { icon: 'cloud-sun', desc: '多云' };
+  if (code === 3) return { icon: 'cloud', desc: '阴' };
+  if (code >= 45 && code <= 48) return { icon: 'fog', desc: '雾' };
+  if (code >= 51 && code <= 67) return { icon: 'cloud-rain', desc: '小雨' };
+  if ((code >= 71 && code <= 77) || code === 85 || code === 86) return { icon: 'cloud-snow', desc: '雪' };
+  if (code >= 80 && code <= 82) return { icon: 'cloud-sun', desc: '阵雨' };
+  if (code >= 95) return { icon: 'cloud-lightning', desc: '雷阵雨' };
+  return { icon: 'cloud-sun', desc: '多云' };
 }
 
 function parseWttrCode(code) {
-  if (code === 113) return { icon: '☀️', desc: '晴朗无云 · 适宜创作' };
-  if (code === 116) return { icon: '⛅', desc: '晴间多云 · 体感舒适' };
-  if (code === 119 || code === 122) return { icon: '☁️', desc: '阴天多云 · 光线柔和' };
-  if ([143, 248, 260].includes(code)) return { icon: '🌫️', desc: '轻雾弥漫 · 注意出行' };
-  if ([200, 386, 389, 392, 395].includes(code)) return { icon: '⛈️', desc: '雷阵雨 · 留意天气变化' };
-  if ([179, 182, 185, 227, 230, 323, 326, 329, 332, 335, 338, 368, 371].includes(code)) return { icon: '❄️', desc: '降雪天气 · 注意保暖' };
-  if ([176, 263, 266, 293, 296, 299, 302, 305, 308, 353, 356, 359].includes(code)) return { icon: '🌧️', desc: '微雨阵雨 · 记得带伞' };
-  return { icon: '🌤️', desc: '天气良好' };
+  if (code === 113) return { icon: 'sun', desc: '晴' };
+  if (code === 116) return { icon: 'cloud-sun', desc: '多云' };
+  if (code === 119 || code === 122) return { icon: 'cloud', desc: '阴' };
+  if ([143, 248, 260].includes(code)) return { icon: 'fog', desc: '雾' };
+  if ([200, 386, 389, 392, 395].includes(code)) return { icon: 'cloud-lightning', desc: '雷阵雨' };
+  if ([179, 182, 185, 227, 230, 323, 326, 329, 332, 335, 338, 368, 371].includes(code)) return { icon: 'cloud-snow', desc: '雪' };
+  if ([176, 263, 266, 293, 296, 299, 302, 305, 308, 353, 356, 359].includes(code)) return { icon: 'cloud-rain', desc: '小雨' };
+  return { icon: 'cloud-sun', desc: '多云' };
 }
 
 function renderWeatherUI(w, cacheMode = false) {
@@ -257,7 +258,7 @@ function renderWeatherUI(w, cacheMode = false) {
   const feelsEl = document.getElementById('weatherFeels');
   const humidEl = document.getElementById('weatherHumid');
   const windEl = document.getElementById('weatherWind');
-  if (iconEl) iconEl.textContent = w.icon;
+  if (iconEl) iconEl.innerHTML = icon(w.icon);
   if (tempEl) tempEl.textContent = w.temp;
   if (descEl) {
     if (cacheMode === 'stale' && w.savedAt) {
@@ -332,7 +333,7 @@ export async function fetchWeatherData(lat, lon, cityName, isManualRetry = false
       state.weatherCacheMap[cityName] = { ...result, savedAt: Date.now() };
       writeStoreInternal({ [KEYS.weatherCache]: state.weatherCacheMap });
       renderWeatherUI(result, false);
-      if (isManualRetry) showToast(`⛅ ${cityName}实时天气已刷新`);
+      if (isManualRetry) showToast(`${cityName} 实时天气已刷新`);
       return;
     } catch {}
   }
@@ -340,7 +341,7 @@ export async function fetchWeatherData(lat, lon, cityName, isManualRetry = false
   if (reqSeq !== state.weatherRequestSeq) return;
   if (cached) renderWeatherUI(cached, 'stale');
   else if (descEl) descEl.textContent = '网络暂不可达 · 点图标重试';
-  if (isManualRetry) showToast('⚠️ 三路气象源均连接超时，请检查网络或代理设置');
+  if (isManualRetry) showToast('气象源连接超时，请检查网络或代理设置');
 }
 
 export function changeWeatherCity(val, notify = true, skipSync = false) {
@@ -370,7 +371,7 @@ export function changeWeatherCity(val, notify = true, skipSync = false) {
   } else {
     const [lat, lon, name] = val.split(',');
     fetchWeatherData(parseFloat(lat), parseFloat(lon), name || '北京');
-    if (notify) showToast(`⛅ 已切换实时天气城市：${name || '北京'}`);
+    if (notify) showToast(`天气城市已切换为${name || '北京'}`);
   }
 }
 

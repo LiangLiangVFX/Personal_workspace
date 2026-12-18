@@ -6,6 +6,7 @@ import { state } from './state.js';
 import { getGroupsForSpace, saveCoreState } from './storage.js';
 import { renderWorkspaceViews } from './render.js';
 import { showToast } from './ui-utils.js';
+import { splitEmojiPrefix } from '../shared/svg-icons.js';
 
 export function clearAllDragClasses() {
   document.querySelectorAll('.dragging-card, .drag-over-card, .nav-drop-target, .section-drop-target, .group-dragging').forEach(el => {
@@ -31,7 +32,7 @@ export function moveBookmarkTo(bmId, targetSpace, targetGroup) {
   bm.updatedAt = Date.now();
   if (!state.spaceGroups[targetSpace]) state.spaceGroups[targetSpace] = [];
   if (!state.spaceGroups[targetSpace].includes(targetGroup)) state.spaceGroups[targetSpace].push(targetGroup);
-  finishDragUpdate(`📂 已将「${bm.title}」移至「${targetGroup}」`);
+  finishDragUpdate(`已将「${bm.title}」移至「${splitEmojiPrefix(targetGroup).text || targetGroup}」`);
 }
 
 export function toggleEditMode() {
@@ -52,7 +53,7 @@ export function toggleEditMode() {
   if (logoOverlay) logoOverlay.classList.toggle('hidden', !state.isEditMode);
 
   renderWorkspaceViews({ preserveScroll: true });
-  showToast(state.isEditMode ? '⚙️ 已开启管理模式：支持拖拽排序、左栏分组调序或跨空间移动' : '✅ 已退出管理模式，所有变更已自动保存');
+  showToast(state.isEditMode ? '已进入管理模式：可拖拽排序、调整分组顺序或跨空间移动' : '已退出管理模式，更改已保存');
 }
 
 /** 卡片拖拽排序（HTML5 DnD 与触屏 Pointer 拖拽共用） */
@@ -70,7 +71,7 @@ export function reorderBookmarkTo(draggedId, targetBmId) {
   movedItem.updatedAt = Date.now();
   const newToIdx = state.bookmarks.findIndex(b => b.id === targetBmId);
   state.bookmarks.splice(fromIdx < toIdx ? newToIdx + 1 : newToIdx, 0, movedItem);
-  finishDragUpdate(`✨ 已调整「${movedItem.title}」的排列顺序`);
+  finishDragUpdate(`已调整「${movedItem.title}」的顺序`);
   return true;
 }
 
@@ -157,7 +158,7 @@ export function bindPointerDrag(container) {
       if (card && card.getAttribute('data-bm-id') !== d.id) {
         if (card.closest('[data-non-sortable="1"]')) {
           clearAllDragClasses();
-          showToast('💡 该区域按动态规则排序，可拖至左侧分组或顶部空间移动');
+          showToast('此区域按规则排序，可拖至左侧分组或顶部空间');
           return;
         }
         reorderBookmarkTo(d.id, card.getAttribute('data-bm-id'));
@@ -177,7 +178,7 @@ export function bindPointerDrag(container) {
           if (bm) {
             bm.pinned = true;
             bm.updatedAt = Date.now();
-            finishDragUpdate(`⭐ 已将「${bm.title}」置顶到首页聚焦`);
+            finishDragUpdate(`已将「${bm.title}」置顶到首页`);
             return;
           }
         }
@@ -203,7 +204,7 @@ export function bindPointerDrag(container) {
         list.splice(fromIdx, 1);
         list.splice(toIdx, 0, d.name);
         state.spaceGroups[d.spaceId] = list;
-        finishDragUpdate(`↕️ 已调整分组「${d.name}」的显示顺序`);
+        finishDragUpdate(`已调整分组「${d.name}」的顺序`);
         return;
       }
     }
@@ -257,7 +258,7 @@ export function bindNavDropDelegation(container) {
         list.splice(fromIdx, 1);
         list.splice(toIdx, 0, srcName);
         state.spaceGroups[sp] = list;
-        finishDragUpdate(`↕️ 已调整分组「${srcName}」的显示顺序`);
+        finishDragUpdate(`已调整分组「${srcName}」的顺序`);
       } else if (state.draggedBookmarkId) {
         moveBookmarkTo(state.draggedBookmarkId, sp, gr);
       }
@@ -270,7 +271,7 @@ export function bindNavDropDelegation(container) {
       if (bm) {
         bm.pinned = true;
         bm.updatedAt = Date.now();
-        finishDragUpdate(`⭐ 已将「${bm.title}」置顶到首页聚焦`);
+        finishDragUpdate(`已将「${bm.title}」置顶到首页`);
       }
     }
   });

@@ -1,7 +1,8 @@
 /* 工具：字数统计 & 文本按行去重 */
 import { escapeHtml } from '../../shared/url-utils.js';
+import { icon } from '../../shared/svg-icons.js';
 
-export const title = '📝 字数统计 & 文本按行去重工具';
+export const title = '字数统计 & 文本按行去重工具';
 
 function updateTextStats() {
   const val = document.getElementById('textToolInput')?.value || '';
@@ -26,8 +27,8 @@ export function mount(container, ctx) {
         <div class="p-2.5 rounded-xl bg-slate-100 dark:bg-slate-800"><div class="text-slate-400">总行数</div><div id="stLines" class="text-base font-extrabold font-mono text-emerald-500">0</div></div>
       </div>
       <div class="flex flex-wrap gap-2">
-        <button type="button" data-tool-btn="text-dedup" class="px-4 py-2 rounded-xl theme-solid-bg text-white text-xs font-semibold">🧹 按行去重并清理空行</button>
-        <button type="button" data-tool-btn="text-copy" class="px-4 py-2 rounded-xl bg-emerald-600 text-white text-xs font-semibold">📋 复制文本</button>
+        <button type="button" data-tool-btn="text-dedup" class="px-4 py-2 rounded-xl theme-solid-bg text-white text-xs font-semibold">${icon('broom')} 按行去重并清理空行</button>
+        <button type="button" data-tool-btn="text-copy" class="px-4 py-2 rounded-xl bg-emerald-600 text-white text-xs font-semibold">${icon('copy')} 复制文本</button>
       </div>
     </div>`;
 

@@ -1,7 +1,8 @@
 /* 工具：编码加解密 & 强密码生成 */
 import { escapeHtml } from '../../shared/url-utils.js';
+import { icon } from '../../shared/svg-icons.js';
 
-export const title = '🔐 编码加解密 & 强密码生成器';
+export const title = '编码加解密 & 强密码生成器';
 
 function utf8ToBase64(str) {
   const bytes = new TextEncoder().encode(str);
@@ -57,7 +58,7 @@ export function mount(container, ctx) {
       <div class="p-3.5 rounded-xl bg-slate-100/80 dark:bg-slate-800/60 space-y-2">
         <div class="flex items-center justify-between">
           <span class="font-bold">2. 随机安全强密码生成器</span>
-          <button type="button" data-tool-btn="pwd-gen" class="px-3 py-1 rounded-lg theme-solid-bg text-white font-semibold">⚡ 重新生成</button>
+          <button type="button" data-tool-btn="pwd-gen" class="px-3 py-1 rounded-lg theme-solid-bg text-white font-semibold">${icon('bolt')} 重新生成</button>
         </div>
         <div class="flex items-center gap-2">
           <input type="text" id="pwdOutput" readonly value="${escapeHtml(ctx.toolSessionCache.pwd)}" class="flex-1 px-3 py-2 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 font-mono font-bold theme-text">

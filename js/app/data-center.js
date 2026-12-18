@@ -13,6 +13,7 @@ import { storeGetAll } from './storage.js';
 import { showToast } from './ui-utils.js';
 import { populateSyncModalFields } from './sync.js';
 import { LINK_CHECK_ORIGINS, abortRunningLinkCheck } from './data/link-checker.js';
+import { icon } from '../shared/svg-icons.js';
 
 export {
   populateSelectGroups,
@@ -52,7 +53,7 @@ const EXTRA_OPTIONAL_PERMISSIONS = ['bookmarks'];
 
 export async function releaseLinkCheckPermission() {
   if (!IS_EXTENSION || !chrome.permissions?.remove) {
-    showToast('💡 仅扩展环境可管理探测权限');
+    showToast('仅扩展环境可管理探测权限');
     return;
   }
   let removedAny = false;
@@ -66,20 +67,20 @@ export async function releaseLinkCheckPermission() {
       removedAny = (await chrome.permissions.remove({ permissions: EXTRA_OPTIONAL_PERMISSIONS })) || removedAny;
     }
   } catch {}
-  showToast(removedAny ? '🔓 已释放扩展敏感权限（全网探测 / 浏览器书签读取）' : '💡 当前未授予敏感权限');
+  showToast(removedAny ? '已释放敏感权限：全网探测与浏览器书签读取' : '当前未授予敏感权限');
   refreshMaintenanceUI();
 }
 
 export async function refreshMaintenanceUI() {
   document.getElementById('dcDangerBox')?.classList.add('hidden');
   const arrow = document.getElementById('dcDangerArrow');
-  if (arrow) arrow.textContent = '▾';
+  if (arrow) arrow.innerHTML = icon('arrow-down');
 
   const resetBtn = document.getElementById('dcResetBtn');
   if (resetBtn) {
-    resetBtn.textContent = INITIAL_BOOKMARKS.length > 0
-      ? `🔄 恢复默认 (${INITIAL_BOOKMARKS.length}条)`
-      : '🔄 恢复出厂默认';
+    resetBtn.innerHTML = INITIAL_BOOKMARKS.length > 0
+      ? `${icon('refresh')} 恢复默认（${INITIAL_BOOKMARKS.length} 条）`
+      : `${icon('refresh')} 恢复默认`;
   }
 
   const releaseBtn = document.getElementById('dcReleasePermBtn');
@@ -138,7 +139,7 @@ export function scanDuplicateBookmarks() {
   box.classList.remove('hidden');
 
   if (dupGroups.length === 0) {
-    box.innerHTML = `<div class="text-center py-2 text-emerald-500 font-semibold">✅ 体检通过！当前 ${state.bookmarks.length} 个书签中没有任何重复网址</div>`;
+    box.innerHTML = `<div class="text-center py-2 text-emerald-500 font-semibold">${icon('check-circle')} 未发现重复网址（共 ${state.bookmarks.length} 个书签）</div>`;
     return;
   }
 
@@ -146,14 +147,14 @@ export function scanDuplicateBookmarks() {
   box.innerHTML = `
     <div class="flex items-center justify-between pb-1.5 border-b border-slate-200/70 dark:border-slate-700/70">
       <span class="font-bold text-amber-500">发现 ${dupGroups.length} 组重复（共 ${dupTotal} 条冗余）</span>
-      <button type="button" data-dup-clean-all="1" class="px-2.5 py-1 rounded-lg bg-rose-500 hover:bg-rose-400 text-white text-[11px] font-bold transition">🧹 一键去重</button>
+      <button type="button" data-dup-clean-all="1" class="px-2.5 py-1 rounded-lg bg-rose-500 hover:bg-rose-400 text-white text-[11px] font-bold transition">${icon('broom')} 去重</button>
     </div>
     ${dupGroups.map(g => `
       <div class="space-y-1 py-1 border-b border-slate-200/40 dark:border-slate-800 last:border-0">
         <div class="font-mono text-[10px] text-slate-400 truncate">${escapeHtml(g[0].url)}</div>
         ${g.map((item, idx) => `
           <div class="flex items-center justify-between gap-2 pl-2">
-            <span class="truncate">${idx === 0 ? '✅ 保留：' : '⚠️ 重复：'}${escapeHtml(item.title)} <span class="text-slate-400">(${escapeHtml(item.group)})</span></span>
+            <span class="truncate">${idx === 0 ? `${icon('check-circle')} 保留：` : `${icon('warning')} 重复：`}${escapeHtml(item.title)} <span class="text-slate-400">(${escapeHtml(item.group)})</span></span>
             ${idx > 0 ? `<button type="button" data-dup-del-id="${escapeHtml(item.id)}" class="text-rose-500 hover:underline shrink-0">删除</button>` : ''}
           </div>
         `).join('')}

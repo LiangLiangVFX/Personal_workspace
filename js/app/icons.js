@@ -6,8 +6,7 @@ import {
   BROKEN_BASE64_HOSTS,
   KEYS,
   MAX_SYNC_ICON_LENGTH,
-  OFFICIAL_BRAND_SVGS,
-  SPACE_GRAD_MAP
+  OFFICIAL_BRAND_SVGS
 } from '../shared/constants.js';
 import {
   escapeHtml,
@@ -238,8 +237,7 @@ export function getHighDefIconInfo(bm) {
 
 export function renderCardIconInnerHtml(bm) {
   const host = extractDomain(bm.url);
-  const firstChar = ((bm.title || host || 'W').replace(/[^\w\u4e00-\u9fa5]/g, '')[0] || '⚡').toUpperCase();
-  const gradClass = SPACE_GRAD_MAP[bm.space] || 'from-indigo-500 to-purple-600';
+  const firstChar = ((bm.title || host || 'W').replace(/[^\w\u4e00-\u9fa5]/g, '')[0] || 'W').toUpperCase();
   const { primarySrc, hd1, hd2, fb1 } = getHighDefIconInfo(bm);
   return primarySrc ? `
     <img
@@ -251,11 +249,11 @@ export function renderCardIconInnerHtml(bm) {
       data-step="0"
       alt=""
       loading="lazy"
-      class="icon-img w-7 h-7 object-contain rounded-md"
+      class="icon-img w-full h-full object-contain"
     >
-    <span class="hidden icon-img w-full h-full items-center justify-center font-extrabold text-sm bg-gradient-to-br ${gradClass} text-white rounded-xl">${escapeHtml(firstChar)}</span>
+    <span class="hidden icon-img w-full h-full items-center justify-center font-extrabold text-sm bg-slate-600 text-white rounded-lg">${escapeHtml(firstChar)}</span>
   ` : `
-    <span class="icon-img w-full h-full flex items-center justify-center font-extrabold text-sm bg-gradient-to-br ${gradClass} text-white rounded-xl">${escapeHtml(firstChar)}</span>
+    <span class="icon-img w-full h-full flex items-center justify-center font-extrabold text-sm bg-slate-600 text-white rounded-lg">${escapeHtml(firstChar)}</span>
   `;
 }
 

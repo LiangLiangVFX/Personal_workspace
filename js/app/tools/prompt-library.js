@@ -4,8 +4,9 @@ import { KEYS } from '../../shared/constants.js';
 import { prunePrompts } from '../../shared/net.js';
 import { state } from '../state.js';
 import { markLocalChangeAndSync, writeStoreInternal } from '../storage.js';
+import { icon } from '../../shared/svg-icons.js';
 
-export const title = '📚 Prompt / 参数片段库（变量模板）';
+export const title = 'Prompt / 参数片段库（变量模板）';
 export const PROMPT_CATEGORIES = ['AI 绘画', 'LLM 提示词', 'UE5 控制台命令', 'FFmpeg 常用参数', '其他'];
 
 let selectedId = null;
@@ -114,13 +115,13 @@ export function mount(container, ctx) {
               <div>
                 <div class="flex items-center justify-between mb-1">
                   <label class="text-slate-400">成品预览</label>
-                  <button type="button" id="plCopyBtn" class="px-3 py-1 rounded-lg bg-emerald-600 text-white font-semibold">📋 复制成品</button>
+                  <button type="button" id="plCopyBtn" class="px-3 py-1 rounded-lg bg-emerald-600 text-white font-semibold">${icon('copy')} 复制成品</button>
                 </div>
                 <pre id="plPreview" class="p-2.5 rounded-xl bg-slate-100 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 font-mono text-[11px] whitespace-pre-wrap break-words max-h-32 overflow-y-auto"></pre>
               </div>
               <div class="flex justify-between gap-2 pt-1">
-                <button type="button" id="plDeleteBtn" class="px-3 py-1.5 rounded-lg bg-rose-500/10 text-rose-500 hover:bg-rose-500 hover:text-white font-semibold transition">🗑️ 删除片段</button>
-                <button type="button" id="plSaveBtn" class="px-4 py-1.5 rounded-lg theme-solid-bg text-white font-semibold">💾 保存片段</button>
+                <button type="button" id="plDeleteBtn" class="px-3 py-1.5 rounded-lg bg-rose-500/10 text-rose-500 hover:bg-rose-500 hover:text-white font-semibold transition">${icon('trash')} 删除片段</button>
+                <button type="button" id="plSaveBtn" class="px-4 py-1.5 rounded-lg theme-solid-bg text-white font-semibold">${icon('save')} 保存片段</button>
               </div>
             ` : `
               <div class="p-8 rounded-xl bg-slate-100 dark:bg-slate-800/70 text-center text-slate-400">选择左侧片段进行编辑，或新建一个模板</div>

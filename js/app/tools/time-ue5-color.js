@@ -1,7 +1,8 @@
 /* 工具：时间戳 & UE5 Shader 颜色转换 */
 import { escapeHtml } from '../../shared/url-utils.js';
+import { icon } from '../../shared/svg-icons.js';
 
-export const title = '⏱️ 时间戳 & UE5 Shader 颜色转换器';
+export const title = '时间戳 & UE5 Shader 颜色转换器';
 
 function convertTimestamp(ctx) {
   const raw = document.getElementById('tsInput')?.value.trim() || '';
@@ -11,12 +12,12 @@ function convertTimestamp(ctx) {
   if (!raw) { out.textContent = ''; return; }
   const num = Number(raw);
   if (!Number.isFinite(num)) {
-    out.textContent = '⚠️ 请输入有效数字时间戳';
+    out.innerHTML = `${icon('warning')} 请输入有效数字时间戳`;
     return;
   }
   const ms = Math.abs(num) < 1e11 ? num * 1000 : num;
   const d = new Date(ms);
-  out.textContent = Number.isNaN(d.getTime()) ? '⚠️ 超出有效日期范围' : d.toLocaleString();
+  out.innerHTML = Number.isNaN(d.getTime()) ? `${icon('warning')} 超出有效日期范围` : escapeHtml(d.toLocaleString());
 }
 
 function syncColorHex(val, ctx) {

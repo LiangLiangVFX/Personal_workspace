@@ -5,6 +5,7 @@
 import { escapeHtml, isPrivateHostOrUrl, sanitizeUrl } from '../../shared/url-utils.js';
 import { IS_EXTENSION, state } from '../state.js';
 import { showToast } from '../ui-utils.js';
+import { icon } from '../../shared/svg-icons.js';
 
 export const LINK_CHECK_ORIGINS = ['https://*/*', 'http://*/*'];
 
@@ -39,7 +40,7 @@ export async function checkDeadLinks() {
 
   if (state.activeLinkCheckPort || state.linkCheckAbortController) {
     abortRunningLinkCheck();
-    showToast('⏹️ 已停止书签连通性体检');
+    showToast('已停止书签连通性体检');
     return;
   }
 
@@ -109,10 +110,10 @@ export async function checkDeadLinks() {
     `;
 
     const titleHtml = stopped
-      ? `⏹️ 已停止体检（已探测 ${checked}/${total}，以下为已发现结果）`
-      : (done ? '🩺 四级精确体检完成' : `🩺 正在并发探测 (${checked}/${total} · ${pct}%)...`);
+      ? `已停止体检（已探测 ${checked}/${total}，以下为已发现结果）`
+      : (done ? '连通性体检完成' : `正在探测 (${checked}/${total} · ${pct}%)…`);
     const titleClass = done && !stopped ? 'text-emerald-500' : (stopped ? 'text-amber-500' : 'theme-text');
-    const emptyHtml = rows || (done && !stopped ? `<div class="text-center py-2 text-emerald-500 font-semibold">✅ 所有可检测书签均正常返回 2xx/3xx 且响应迅速！</div>` : '');
+    const emptyHtml = rows || (done && !stopped ? `<div class="text-center py-2 text-emerald-500 font-semibold">${icon('check-circle')} 所有可检测书签均正常返回 2xx/3xx 且响应迅速</div>` : '');
 
     box.innerHTML = `
       <div class="space-y-1.5 pb-1.5 border-b border-slate-200/70 dark:border-slate-700/70">

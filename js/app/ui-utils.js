@@ -7,6 +7,7 @@ import { escapeHtml, sanitizeImageSrc } from '../shared/url-utils.js';
 import { state } from './state.js';
 import { markLocalChangeAndSync, writeStoreInternal } from './storage.js';
 import { destroySlideToConfirm, mountSlideToConfirm } from './liquid-glass.js';
+import { icon, iconizeText } from '../shared/svg-icons.js';
 
 const LOGO_CANDIDATES = ['logo.png', 'logo.svg', 'logo.webp', 'logo.jpg'];
 let logoCandidateIdx = 0;
@@ -20,7 +21,7 @@ export function showToast(msg, opts = {}) {
   const actionBtn = opts.label
     ? `<button type="button" data-toast-undo="1" class="px-2 py-0.5 rounded-lg theme-solid-bg text-white text-[11px] font-bold hover:opacity-90 transition shrink-0">${escapeHtml(opts.label)}</button>`
     : '';
-  item.innerHTML = `<span>${escapeHtml(msg)}</span><div class="flex items-center gap-1.5 shrink-0">${actionBtn}<button type="button" data-toast-close="1" class="text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 text-xs leading-none px-1">✕</button></div>`;
+  item.innerHTML = `<span class="flex items-center gap-1.5 min-w-0 leading-snug">${iconizeText(msg)}</span><div class="flex items-center gap-1.5 shrink-0">${actionBtn}<button type="button" data-toast-close="1" aria-label="关闭提示" class="text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 text-xs leading-none px-1 flex items-center justify-center">${icon('x')}</button></div>`;
   container.appendChild(item);
   const delay = opts.duration || 2400;
   setTimeout(() => {
@@ -66,14 +67,14 @@ export function initBrandLogo(savedBase64) {
 export function handleBrandLogoUpload(file) {
   if (!file) return;
   if (file.size > 1024 * 1024 * 2) {
-    showToast('⚠️ 图标文件请控制在 2MB 以内');
+    showToast('图标文件请控制在 2MB 以内');
     return;
   }
   const reader = new FileReader();
   reader.onload = ev => {
     const base64 = sanitizeImageSrc(ev.target.result);
     if (!base64) {
-      showToast('❌ 仅支持有效图片文件');
+      showToast('仅支持有效图片文件');
       return;
     }
     writeStoreInternal({ [KEYS.customLogo]: base64 });
@@ -82,7 +83,7 @@ export function handleBrandLogoUpload(file) {
     if (img) img.src = base64;
     if (fav) fav.href = base64;
     markLocalChangeAndSync();
-    showToast('🎉 左上角品牌图标已更换并同步保存');
+    showToast('品牌图标已更新并同步保存');
   };
   reader.readAsDataURL(file);
 }
@@ -92,10 +93,10 @@ export function applyThemeUI(mode) {
   const btn = document.getElementById('themeBtn');
   if (mode === 'light') {
     htmlEl.classList.remove('dark');
-    if (btn) btn.textContent = '🌙';
+    if (btn) btn.innerHTML = icon('moon');
   } else {
     htmlEl.classList.add('dark');
-    if (btn) btn.textContent = '☀️';
+    if (btn) btn.innerHTML = icon('sun');
   }
 }
 
@@ -104,9 +105,9 @@ export function toggleTheme() {
   const mode = isDark ? 'dark' : 'light';
   writeStoreInternal({ [KEYS.theme]: mode });
   const btn = document.getElementById('themeBtn');
-  if (btn) btn.textContent = isDark ? '☀️' : '🌙';
+  if (btn) btn.innerHTML = icon(isDark ? 'sun' : 'moon');
   markLocalChangeAndSync();
-  showToast(isDark ? '🌙 已切换至深邃极光暗色模式' : '☀️ 已切换至通透浅色模式');
+  showToast(isDark ? '已切换至深色外观' : '已切换至浅色外观');
 }
 
 export function closeAccentPopover() {
@@ -132,8 +133,8 @@ export function setAccentColor(colorName, notify = true, skipSync = false) {
   });
   closeAccentPopover();
   if (!skipSync) markLocalChangeAndSync();
-  const names = { indigo: '极光靛蓝', violet: '赛博紫罗兰', cyan: '深海青碧', emerald: '翡翠森绿', rose: '落日绯红' };
-  if (notify) showToast(`🎨 主题强调色已切换为：${names[colorName] || colorName}`);
+  const names = { indigo: '靛蓝', violet: '紫罗兰', cyan: '青碧', emerald: '森绿', rose: '绯红' };
+  if (notify) showToast(`强调色已切换为${names[colorName] || colorName}`);
 }
 
 export function toggleAccentPopover(e) {

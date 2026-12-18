@@ -16,6 +16,7 @@ import {
 } from './ui-utils.js';
 import { renderCardIconInnerHtml } from './icons.js';
 import { searchBookmarksWeighted, searchBuiltinTools, syncKeyboardHighlight } from './search.js';
+import { icon, splitEmojiPrefix } from '../shared/svg-icons.js';
 
 const SPACE_META_MAP = new Map(SPACES_CONFIG.map(sp => [sp.id, sp]));
 let pendingRefreshOpts = null;
@@ -55,7 +56,7 @@ export function renderSpaceDock() {
             : 'text-slate-600 dark:text-slate-300 border-transparent hover:bg-slate-200/70 dark:hover:bg-slate-800/80'
         }"
       >
-        <span>${escapeHtml(sp.icon)}</span>
+        <span class="ico">${icon(sp.icon)}</span>
         <span>${escapeHtml(sp.name)}</span>
         <span class="text-[10px] font-mono px-1.5 py-0.2 rounded-md ${
           active
@@ -89,11 +90,11 @@ export function renderSidebarGroups() {
 
     const quickSavedCount = state.bookmarks.filter(b => b.quickSavedAt).length;
     const homeItems = [
-      { key: 'all', icon: '⚡', label: '聚焦总览 (置顶+高频)', count: pinnedCount, droppablePin: false },
-      { key: 'quick', icon: '📥', label: '最近快捷收藏', count: quickSavedCount, droppablePin: false },
-      { key: 'pinned', icon: '⭐', label: '常用置顶站点', count: pinnedCount, droppablePin: true },
-      { key: 'recent', icon: '🕒', label: '最近高频访问', count: recentCount, droppablePin: false },
-      { key: 'everything', icon: '📚', label: `全站 ${state.bookmarks.length} 书签汇总`, count: state.bookmarks.length, droppablePin: false }
+      { key: 'all', icon: 'bolt', label: '聚焦总览', count: pinnedCount, droppablePin: false },
+      { key: 'quick', icon: 'inbox', label: '最近快捷收藏', count: quickSavedCount, droppablePin: false },
+      { key: 'pinned', icon: 'star', label: '常用置顶', count: pinnedCount, droppablePin: true },
+      { key: 'recent', icon: 'clock', label: '最近访问', count: recentCount, droppablePin: false },
+      { key: 'everything', icon: 'book-open', label: `全部书签 (${state.bookmarks.length})`, count: state.bookmarks.length, droppablePin: false }
     ];
 
     html = homeItems.map(item => {
@@ -103,7 +104,7 @@ export function renderSidebarGroups() {
         <button type="button" data-nav-space="home" data-nav-group="${item.key}" ${dropAttr} class="nav-btn shrink-0 w-auto lg:w-full flex items-center justify-between gap-2 px-3 py-2 rounded-xl text-xs font-semibold transition-all border ${
           active ? 'theme-badge font-bold' : 'text-slate-600 dark:text-slate-300 hover:bg-slate-200/60 dark:hover:bg-slate-800/70 border-transparent'
         }">
-          <span class="flex items-center gap-2 truncate"><span class="nav-icon">${escapeHtml(item.icon)}</span><span class="truncate">${escapeHtml(item.label)}</span></span>
+          <span class="flex items-center gap-2 truncate"><span class="nav-icon ico">${icon(item.icon)}</span><span class="truncate">${escapeHtml(item.label)}</span></span>
           <span class="px-1.5 py-0.5 rounded-md text-[10px] font-mono bg-slate-200/70 dark:bg-slate-800 text-slate-500 dark:text-slate-400">${item.count}</span>
         </button>
       `;
@@ -115,7 +116,7 @@ export function renderSidebarGroups() {
       const dropAttr = state.isEditMode ? `data-drop-type="space" data-drop-space="${escapeHtml(sp.id)}"` : '';
       html += `
         <button type="button" data-nav-space="${escapeHtml(sp.id)}" data-nav-group="all" ${dropAttr} class="nav-btn hidden lg:flex w-full items-center justify-between gap-2 px-3 py-2 rounded-xl text-xs font-semibold text-slate-600 dark:text-slate-300 hover:bg-slate-200/60 dark:hover:bg-slate-800/70 border border-transparent transition-all">
-          <span class="flex items-center gap-2 truncate"><span class="nav-icon">${escapeHtml(sp.icon)}</span><span class="truncate">${escapeHtml(sp.name)}</span></span>
+          <span class="flex items-center gap-2 truncate"><span class="nav-icon ico">${icon(sp.icon)}</span><span class="truncate">${escapeHtml(sp.name)}</span></span>
           <span class="px-1.5 py-0.5 rounded-md text-[10px] font-mono bg-slate-200/70 dark:bg-slate-800 text-slate-500 dark:text-slate-400">${spCount}</span>
         </button>
       `;
@@ -124,14 +125,14 @@ export function renderSidebarGroups() {
     if (badge) badge.textContent = BUILTIN_TOOLS.length;
     html = `
       <button type="button" data-nav-space="tools" data-nav-group="all" class="nav-btn shrink-0 w-auto lg:w-full flex items-center justify-between gap-2 px-3 py-2 rounded-xl text-xs font-bold theme-badge border transition-all">
-        <span class="flex items-center gap-2 truncate"><span class="nav-icon">🛠️</span><span>全部本地工具</span></span>
+        <span class="flex items-center gap-2 truncate"><span class="nav-icon ico">${icon('wrench')}</span><span>全部本地工具</span></span>
         <span class="px-1.5 py-0.5 rounded-md text-[10px] font-mono bg-slate-200/70 dark:bg-slate-800">${BUILTIN_TOOLS.length}</span>
       </button>
     `;
     BUILTIN_TOOLS.forEach(t => {
       html += `
         <button type="button" data-open-tool="${escapeHtml(t.type)}" class="nav-btn shrink-0 w-auto lg:w-full flex items-center gap-2 px-3 py-2 rounded-xl text-xs font-semibold text-slate-600 dark:text-slate-300 hover:bg-slate-200/60 dark:hover:bg-slate-800/70 border border-transparent transition-all">
-          <span class="nav-icon">${escapeHtml(t.icon)}</span>
+          <span class="nav-icon ico">${icon(t.icon)}</span>
           <span class="truncate">${escapeHtml(t.title)}</span>
         </button>
       `;
@@ -145,7 +146,7 @@ export function renderSidebarGroups() {
       <button type="button" data-nav-space="${escapeHtml(state.currentSpace)}" data-nav-group="all" class="nav-btn shrink-0 w-auto lg:w-full flex items-center justify-between gap-2 px-3 py-2 rounded-xl text-xs font-semibold transition-all border ${
         state.currentGroup === 'all' ? 'theme-badge font-bold' : 'text-slate-600 dark:text-slate-300 hover:bg-slate-200/60 dark:hover:bg-slate-800/70 border-transparent'
       }">
-        <span class="flex items-center gap-2 truncate"><span class="nav-icon">⚡</span><span>全部${escapeHtml(spObj.name)}</span></span>
+        <span class="flex items-center gap-2 truncate"><span class="nav-icon ico">${icon('bolt')}</span><span>全部${escapeHtml(spObj.name)}</span></span>
         <span class="px-1.5 py-0.5 rounded-md text-[10px] font-mono bg-slate-200/70 dark:bg-slate-800 text-slate-500 dark:text-slate-400">${spaceItems.length}</span>
       </button>
     `;
@@ -153,9 +154,9 @@ export function renderSidebarGroups() {
     groups.forEach(gName => {
       const active = state.currentGroup === gName;
       const count = spaceItems.filter(b => b.group === gName).length;
-      const m = gName.match(/^(\S+)\s+(.*)$/);
-      const icon = m ? m[1] : '📁';
-      const label = m ? m[2] : gName;
+      const parsedGroup = splitEmojiPrefix(gName);
+      const groupIcon = parsedGroup.icon || 'folder';
+      const label = parsedGroup.text || gName;
       const escG = escapeHtml(gName);
       const escSp = escapeHtml(state.currentSpace);
 
@@ -165,8 +166,8 @@ export function renderSidebarGroups() {
 
       const groupOps = state.isEditMode ? `
         <span class="flex items-center gap-0.5 shrink-0 ml-1">
-          <span data-group-op="rename" data-op-space="${escSp}" data-op-group="${escG}" title="重命名分组" class="w-5 h-5 rounded hover:bg-amber-500/20 text-amber-500 flex items-center justify-center text-[10px] cursor-pointer">✏️</span>
-          <span data-group-op="delete" data-op-space="${escSp}" data-op-group="${escG}" title="删除分组" class="w-5 h-5 rounded hover:bg-rose-500/20 text-rose-500 flex items-center justify-center text-[10px] cursor-pointer">✕</span>
+          <span data-group-op="rename" data-op-space="${escSp}" data-op-group="${escG}" title="重命名分组" class="w-5 h-5 rounded hover:bg-amber-500/20 text-amber-500 flex items-center justify-center text-[10px] cursor-pointer">${icon('pencil')}</span>
+          <span data-group-op="delete" data-op-space="${escSp}" data-op-group="${escG}" title="删除分组" class="w-5 h-5 rounded hover:bg-rose-500/20 text-rose-500 flex items-center justify-center text-[10px] cursor-pointer">${icon('x')}</span>
         </span>
       ` : '';
 
@@ -175,8 +176,8 @@ export function renderSidebarGroups() {
           active ? 'theme-badge font-bold' : 'text-slate-600 dark:text-slate-300 hover:bg-slate-200/60 dark:hover:bg-slate-800/70 border-transparent'
         }">
           <span class="flex items-center gap-1.5 truncate min-w-0">
-            ${state.isEditMode ? `<span class="text-[10px] text-amber-500/80 select-none cursor-grab">⠿</span>` : ''}
-            <span class="nav-icon text-sm">${escapeHtml(icon)}</span>
+            ${state.isEditMode ? `<span class="text-[10px] text-amber-500/80 select-none cursor-grab ico">${icon('drag')}</span>` : ''}
+            <span class="nav-icon text-sm ico">${icon(groupIcon)}</span>
             <span class="truncate">${escapeHtml(label)}</span>
           </span>
           <span class="flex items-center shrink-0">
@@ -203,14 +204,14 @@ export function createBookmarkCardHtml(bm, opts = {}) {
       <div class="card-action-bar mt-3 pt-2.5 border-t border-slate-200/80 dark:border-slate-700/80 flex items-center justify-between gap-1 relative z-20">
         <div class="flex items-center gap-1">
           <button type="button" data-card-action="pin" data-bm-id="${safeId}" title="${bm.pinned ? '取消首页置顶' : '置顶到首页聚焦'}" class="px-1.5 py-1 rounded-lg ${bm.pinned ? 'bg-amber-500/20 text-amber-500' : 'bg-slate-100 dark:bg-slate-800 text-slate-400 hover:text-amber-500'} text-[11px] font-bold transition">
-            ${bm.pinned ? '⭐' : '☆'}
+            ${icon('star', { fill: bm.pinned })}
           </button>
           <button type="button" data-card-action="move" data-bm-id="${safeId}" title="移动到其他空间或分组" class="px-2 py-1 rounded-lg bg-indigo-500/12 hover:bg-indigo-500 hover:text-white text-[11px] font-semibold text-indigo-500 dark:text-indigo-300 transition flex items-center gap-0.5">
-            <span>📂</span><span>移动</span>
+            <span class="ico">${icon('folder-open')}</span><span>移动</span>
           </button>
         </div>
         <div class="flex items-center gap-1">
-          ${isQuickSection ? `<button type="button" data-card-action="dismiss-quick" data-bm-id="${safeId}" title="仅移出快捷收藏列表，不删除书签" class="px-2 py-1 rounded-lg bg-emerald-500/10 hover:bg-emerald-500 hover:text-white text-[11px] font-semibold text-emerald-500 transition">✓ 移出</button>` : ''}
+          ${isQuickSection ? `<button type="button" data-card-action="dismiss-quick" data-bm-id="${safeId}" title="仅移出快捷收藏列表，不删除书签" class="px-2 py-1 rounded-lg bg-emerald-500/10 hover:bg-emerald-500 hover:text-white text-[11px] font-semibold text-emerald-500 transition flex items-center gap-1">${icon('check')} 移出</button>` : ''}
           <button type="button" data-card-action="edit" data-bm-id="${safeId}" class="px-2 py-1 rounded-lg bg-amber-500/10 hover:bg-amber-500 hover:text-white text-[11px] font-semibold text-amber-600 dark:text-amber-400 transition">编辑</button>
           <button type="button" data-card-action="delete" data-bm-id="${safeId}" class="px-2 py-1 rounded-lg bg-rose-500/10 hover:bg-rose-500 hover:text-white text-[11px] font-semibold text-rose-600 dark:text-rose-400 transition">删除</button>
         </div>
@@ -218,13 +219,15 @@ export function createBookmarkCardHtml(bm, opts = {}) {
     `;
   } else if (isQuickSection) {
     const spObj = SPACE_META_MAP.get(bm.space);
-    const locLabel = `${spObj ? spObj.icon : '📁'} ${bm.group || ''}`.trim();
+    const locGroup = splitEmojiPrefix(bm.group || '');
+    const locLabel = `${locGroup.text || bm.group || ''}`.trim();
+    const locIcon = icon(locGroup.icon || (spObj ? spObj.icon : 'folder'));
     footerHtml = `
       <div class="card-action-bar mt-2.5 pt-2 border-t border-slate-200/70 dark:border-slate-700/70 flex items-center justify-between gap-2 relative z-20">
-        <span class="text-[10px] text-slate-400 truncate" title="存放位置：${escapeHtml(locLabel)}">${escapeHtml(locLabel)}</span>
+        <span class="text-[10px] text-slate-400 truncate flex items-center gap-1" title="存放位置：${escapeHtml(locLabel)}"><span class="ico">${locIcon}</span><span class="truncate">${escapeHtml(locLabel)}</span></span>
         <div class="flex items-center gap-1 shrink-0">
-          <button type="button" data-card-action="move" data-bm-id="${safeId}" title="移动到其他空间或分组" class="px-2 py-0.5 rounded-lg bg-slate-100 hover:bg-indigo-500 hover:text-white dark:bg-slate-800 text-[10px] font-semibold text-slate-500 dark:text-slate-300 transition">📂 换组</button>
-          <button type="button" data-card-action="dismiss-quick" data-bm-id="${safeId}" title="移出快捷收藏（书签仍保留在原分组）" class="px-2 py-0.5 rounded-lg bg-emerald-500/10 hover:bg-emerald-500 hover:text-white text-emerald-500 border border-emerald-500/20 text-[10px] font-bold transition">✓ 移出</button>
+          <button type="button" data-card-action="move" data-bm-id="${safeId}" title="移动到其他空间或分组" class="px-2 py-0.5 rounded-lg bg-slate-100 hover:bg-indigo-500 hover:text-white dark:bg-slate-800 text-[10px] font-semibold text-slate-500 dark:text-slate-300 transition flex items-center gap-1">${icon('folder-open')} 换组</button>
+          <button type="button" data-card-action="dismiss-quick" data-bm-id="${safeId}" title="移出快捷收藏（书签仍保留在原分组）" class="px-2 py-0.5 rounded-lg bg-emerald-500/10 hover:bg-emerald-500 hover:text-white text-emerald-500 border border-emerald-500/20 text-[10px] font-bold transition flex items-center gap-1">${icon('check')} 移出</button>
         </div>
       </div>
     `;
@@ -243,7 +246,7 @@ export function createBookmarkCardHtml(bm, opts = {}) {
     >
       <div class="flex items-start gap-3.5 relative z-10 pointer-events-none">
         <div class="icon-wrapper shrink-0 mt-0.5">
-          <div class="icon-container w-11 h-11 rounded-xl bg-slate-100 dark:bg-slate-800/95 border border-slate-200/80 dark:border-slate-700/70 flex items-center justify-center shadow-sm">
+          <div class="icon-container w-11 h-11 rounded-xl bg-slate-100 dark:bg-slate-800/95 border border-slate-200/80 dark:border-slate-700/70 flex items-center justify-center">
             ${renderCardIconInnerHtml(bm)}
           </div>
         </div>
@@ -253,7 +256,7 @@ export function createBookmarkCardHtml(bm, opts = {}) {
             <h3 class="font-bold text-[13.5px] text-slate-800 dark:text-slate-100 group-hover:text-indigo-500 dark:group-hover:text-indigo-400 transition-colors leading-snug break-words">
               ${escapeHtml(bm.title || host)}
             </h3>
-            <span class="launch-arrow text-xs font-mono shrink-0 mt-0.5">${state.isEditMode ? '⠿' : '↗'}</span>
+            <span class="launch-arrow text-xs font-mono shrink-0 mt-0.5 ico">${state.isEditMode ? icon('drag') : icon('arrow-up-right')}</span>
           </div>
           <p class="text-xs text-slate-500 dark:text-slate-400 mt-1.5 leading-relaxed break-words">
             ${escapeHtml(bm.desc || host)}
@@ -280,14 +283,14 @@ export function createToolCardHtml(tool) {
       class="specular-card spotlight-card bookmark-card rounded-2xl p-4 cursor-pointer flex items-start gap-3.5 group h-full"
     >
       <div class="icon-wrapper shrink-0">
-        <div class="icon-container w-11 h-11 rounded-xl bg-gradient-to-br from-indigo-500/20 via-purple-500/20 to-cyan-500/20 border border-indigo-500/30 flex items-center justify-center text-xl shadow-sm">
-          <span class="icon-img">${escapeHtml(tool.icon)}</span>
+        <div class="icon-container w-11 h-11 rounded-xl bg-slate-100 dark:bg-slate-800/95 border border-slate-200/80 dark:border-slate-700/70 flex items-center justify-center text-lg text-slate-600 dark:text-slate-300">
+          <span class="icon-img ico">${icon(tool.icon)}</span>
         </div>
       </div>
       <div class="min-w-0 flex-1 relative z-10">
         <div class="flex items-center justify-between gap-1">
           <h3 class="font-bold text-[13.5px] text-slate-800 dark:text-slate-100 group-hover:text-indigo-500 dark:group-hover:text-indigo-400 transition-colors">${escapeHtml(tool.title)}</h3>
-          <span class="launch-arrow text-xs font-bold">⚡</span>
+          <span class="launch-arrow text-xs font-bold ico">${icon('arrow-up-right')}</span>
         </div>
         <p class="text-xs text-slate-500 dark:text-slate-400 mt-1.5 leading-relaxed break-words">${escapeHtml(tool.desc)}</p>
       </div>
@@ -300,7 +303,7 @@ export function renderBuiltinToolsSection(toolsList) {
     <section class="space-y-3.5">
       <div class="flex items-center justify-between px-1">
         <div class="flex items-center gap-2.5">
-          <span class="w-8 h-8 rounded-xl theme-badge border flex items-center justify-center text-base shadow-sm">🛠️</span>
+          <span class="w-8 h-8 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200/70 dark:border-slate-700/70 flex items-center justify-center text-base text-slate-500 dark:text-slate-400">${icon('wrench')}</span>
           <h2 class="text-sm sm:text-base font-extrabold tracking-tight flex items-center gap-2">
             <span>纯本地效率小工具</span>
             <span class="text-[11px] font-mono px-2 py-0.5 rounded-full theme-badge border">${toolsList.length}</span>
@@ -316,9 +319,9 @@ export function renderBuiltinToolsSection(toolsList) {
 }
 
 export function renderGroupSectionHtml(spaceId, groupName, items, allowEmptyDrop = false, allowCollapse = true, opts = {}) {
-  const m = groupName.match(/^(\S+)\s+(.*)$/);
-  const icon = m ? m[1] : '📁';
-  const cleanTitle = m ? m[2] : groupName;
+  const parsedGroup = splitEmojiPrefix(groupName);
+  const groupIcon = opts.headerIcon || parsedGroup.icon || 'folder';
+  const cleanTitle = parsedGroup.text || groupName;
   const escG = escapeHtml(groupName);
   const collapseKey = `${spaceId || 'search'}::${groupName}`;
   const isSearching = !!(state.searchQuery.trim() && state.currentEngine === 'local');
@@ -339,9 +342,9 @@ export function renderGroupSectionHtml(spaceId, groupName, items, allowEmptyDrop
       ? `<div class="${getCardGridClass()}">${items.map(bm => createBookmarkCardHtml(bm, { isQuickSection })).join('')}</div>`
       : (allowEmptyDrop ? `
         <div class="specular-card rounded-2xl p-8 text-center border-dashed border-2 border-slate-300/70 dark:border-slate-700/70 space-y-2">
-          <div class="text-2xl">📂</div>
+          <div class="text-2xl text-slate-400 flex justify-center">${icon('folder-open')}</div>
           <div class="text-xs font-semibold text-slate-500 dark:text-slate-400">分组「${escapeHtml(cleanTitle)}」暂无书签，可直接拖入卡片或点击添加</div>
-          <button type="button" data-empty-add-bm="1" class="px-3.5 py-1.5 rounded-xl theme-solid-bg text-white text-xs font-semibold">＋ 添加书签至此分组</button>
+          <button type="button" data-empty-add-bm="1" class="px-3.5 py-1.5 rounded-xl theme-solid-bg text-white text-xs font-semibold inline-flex items-center gap-1.5">${icon('plus')} 添加书签至此分组</button>
         </div>
       ` : '');
   }
@@ -349,18 +352,18 @@ export function renderGroupSectionHtml(spaceId, groupName, items, allowEmptyDrop
   if (!isCollapsed && !bodyHtml) return '';
 
   const rightHeaderHtml = isQuickSection && items.length > 0
-    ? `<button type="button" data-clear-all-quick="1" title="一键移出全部快捷收藏（不删除书签本身）" class="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-emerald-500 hover:text-white dark:bg-slate-800 text-[11px] font-semibold text-slate-500 dark:text-slate-300 transition shrink-0">🧹 清空列表</button>`
-    : (state.isEditMode && spaceId && spaceId !== 'home' ? `<span class="text-[11px] text-amber-500 font-semibold hidden sm:inline">⠿ 拖拽排序或扔进左侧分组 / 顶部 Dock</span>` : '');
+    ? `<button type="button" data-clear-all-quick="1" title="移出全部快捷收藏（不删除书签）" class="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-emerald-500 hover:text-white dark:bg-slate-800 text-[11px] font-semibold text-slate-500 dark:text-slate-300 transition shrink-0 inline-flex items-center gap-1">${icon('broom')} 清空列表</button>`
+    : (state.isEditMode && spaceId && spaceId !== 'home' ? `<span class="text-[11px] text-amber-500 font-semibold hidden sm:inline inline-flex items-center gap-1">${icon('drag')} 拖拽排序或移入左侧分组 / 顶部 Dock</span>` : '');
 
   return `
     <section ${sectionDropAttrs} data-section-collapse-key="${escapeHtml(collapseKey)}" class="space-y-3.5 transition-all rounded-2xl">
       <div class="flex items-center justify-between px-1 gap-2">
         <div ${allowCollapse && !isSearching ? `data-collapse-key="${escapeHtml(collapseKey)}" title="点击折叠或展开此分组"` : ''} class="flex items-center gap-2.5 ${allowCollapse && !isSearching ? 'cursor-pointer select-none group/sec' : ''}">
-          <span class="w-8 h-8 rounded-xl bg-slate-200/80 dark:bg-slate-800/90 border border-slate-300/60 dark:border-slate-700/70 flex items-center justify-center text-base shadow-sm">${escapeHtml(icon)}</span>
+          <span class="w-8 h-8 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200/60 dark:border-slate-700/60 flex items-center justify-center text-base text-slate-500 dark:text-slate-400">${icon(groupIcon)}</span>
           <h2 class="text-sm sm:text-base font-extrabold tracking-tight flex items-center gap-2">
             <span class="group-hover/sec:text-indigo-500 transition-colors">${escapeHtml(cleanTitle)}</span>
             <span class="text-[11px] font-mono px-2 py-0.5 rounded-full bg-slate-200/80 dark:bg-slate-800 text-slate-600 dark:text-slate-400">${items.length}</span>
-            ${allowCollapse && !isSearching ? `<span class="text-[11px] text-slate-400 group-hover/sec:text-indigo-400 transition-transform ${isCollapsed ? '-rotate-90' : ''}">▾</span>` : ''}
+            ${allowCollapse && !isSearching ? `<span class="text-[11px] text-slate-400 group-hover/sec:text-indigo-400 transition-transform ico ${isCollapsed ? '-rotate-90' : ''}">${icon('arrow-down')}</span>` : ''}
           </h2>
         </div>
         ${rightHeaderHtml}
@@ -382,11 +385,11 @@ export function renderMainContent(scrollToKbd = false, { preserveScroll = true }
     const matchedBms = searchBookmarksWeighted(rawQ);
     const isTagOnly = rawQ.includes('#') && rawQ.split(/\s+/).every(tk => tk.startsWith('#') && tk.length > 1);
     const headerLabel = isTagOnly
-      ? `🏷️ 标签筛选（${rawQ.split(/\s+/).map(tk => `#${tk.slice(1)}`).join(' + ')}）`
+      ? `标签筛选（${rawQ.split(/\s+/).map(tk => `#${tk.slice(1)}`).join(' + ')}）`
       : (tokens.length > 1
-        ? `🔎 多词组合匹配 (${tokens.join(' + ')})`
-        : '🔎 全局智能匹配（高频优先）');
-    if (matchedBms.length > 0) html += renderGroupSectionHtml('', headerLabel, matchedBms, false, false, { nonSortable: true });
+        ? `多词匹配（${tokens.join(' + ')}）`
+        : '站内匹配');
+    if (matchedBms.length > 0) html += renderGroupSectionHtml('', headerLabel, matchedBms, false, false, { nonSortable: true, headerIcon: isTagOnly ? 'tag' : 'search' });
     if (matchedTools.length > 0) html += renderBuiltinToolsSection(matchedTools);
   } else if (state.currentSpace === 'tools') {
     html += renderBuiltinToolsSection(BUILTIN_TOOLS);
@@ -412,10 +415,10 @@ export function renderMainContent(scrollToKbd = false, { preserveScroll = true }
         <section class="space-y-3.5">
           <div class="flex items-center justify-between px-1">
             <div class="flex items-center gap-2.5">
-              <span class="w-8 h-8 rounded-xl theme-badge border flex items-center justify-center text-base shadow-sm">🛠️</span>
+              <span class="w-8 h-8 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200/70 dark:border-slate-700/70 flex items-center justify-center text-base text-slate-500 dark:text-slate-400">${icon('wrench')}</span>
               <h2 class="text-sm sm:text-base font-extrabold tracking-tight">纯本地效率小工具速启</h2>
             </div>
-            <button type="button" data-goto-tools="1" class="text-xs font-bold theme-text hover:underline">查看全部 ${BUILTIN_TOOLS.length} 个 →</button>
+            <button type="button" data-goto-tools="1" class="text-xs font-bold theme-text hover:underline inline-flex items-center gap-1">查看全部 ${BUILTIN_TOOLS.length} 个 ${icon('arrow-right')}</button>
           </div>
           <div class="${getCardGridClass()}">
             ${BUILTIN_TOOLS.slice(0, 4).map(tool => createToolCardHtml(tool)).join('')}
@@ -443,7 +446,7 @@ export function renderMainContent(scrollToKbd = false, { preserveScroll = true }
   if (!html) {
     html = `
       <div class="specular-card rounded-3xl p-12 text-center space-y-3">
-        <div class="text-4xl">🔭</div>
+        <div class="text-4xl text-slate-300 dark:text-slate-600 flex justify-center">${icon('compass')}</div>
         <h3 class="text-base font-bold">当前视图暂无匹配内容</h3>
         <p class="text-xs text-slate-400">可尝试更换关键词或空格组合词，或按 Tab 切换外部搜索引擎</p>
         <button type="button" data-reset-home="1" class="mt-2 px-4 py-2 rounded-xl theme-solid-bg text-white text-xs font-semibold transition">返回首页聚焦</button>
@@ -561,7 +564,7 @@ export function toggleRightPanel() {
   applyRightPanelUI();
   renderMainContent(false);
   markLocalChangeAndSync();
-  showToast(state.isRightPanelCollapsed ? '◧ 已收起右侧仪表盘，卡片区已自动拓宽' : '◧ 已展开右侧实时仪表盘');
+  showToast(state.isRightPanelCollapsed ? '已收起右侧仪表盘' : '已展开右侧仪表盘');
 }
 
 export async function promptAddGroup() {
@@ -569,8 +572,8 @@ export async function promptAddGroup() {
   if (!spObj || spObj.virtual || spObj.isTools) return;
   const input = await openPromptDialog({
     title: `新建「${spObj.name}」分组`,
-    message: '请输入新分组名称（可带 Emoji 前缀）：',
-    placeholder: '例如：🌟 常用收藏',
+    message: '请输入新分组名称：',
+    placeholder: '例如：常用收藏',
     confirmText: '创建分组'
   });
   if (!input || !input.trim()) return;
@@ -580,19 +583,19 @@ export async function promptAddGroup() {
   if (!state.spaceGroups[state.currentSpace]) state.spaceGroups[state.currentSpace] = [];
   if (getGroupsForSpace(state.currentSpace).includes(formatted)) {
     switchSpace(state.currentSpace, formatted);
-    showToast('💡 该分组已存在，已自动切换');
+    showToast('该分组已存在，已切换');
     return;
   }
   state.spaceGroups[state.currentSpace].push(formatted);
   saveCoreState();
   switchSpace(state.currentSpace, formatted);
-  showToast(`🎉 已新建分组：${formatted}`);
+  showToast(`已新建分组：${splitEmojiPrefix(formatted).text}`);
 }
 
 export async function renameGroup(spaceId, oldName) {
   const input = await openPromptDialog({
     title: '重命名分组',
-    message: `将分组「${oldName}」更名为：`,
+    message: `将分组「${splitEmojiPrefix(oldName).text || oldName}」更名为：`,
     defaultValue: oldName,
     confirmText: '保存名称'
   });
@@ -614,17 +617,19 @@ export async function renameGroup(spaceId, oldName) {
   if (state.currentGroup === oldName) state.currentGroup = newName;
   saveCoreState();
   renderWorkspaceViews({ dock: false, sidebar: true, main: true });
-  showToast(`✏️ 分组已更名为「${newName}」`);
+  showToast(`分组已更名为「${splitEmojiPrefix(newName).text}」`);
 }
 
 export async function deleteGroup(spaceId, groupName) {
   const groups = getGroupsForSpace(spaceId);
-  if (groups.length <= 1) { showToast('⚠️ 每个空间至少需保留 1 个分组'); return; }
+  if (groups.length <= 1) { showToast('每个空间至少需保留 1 个分组'); return; }
   const affected = state.bookmarks.filter(b => b.space === spaceId && b.group === groupName).length;
   const fallbackGroup = groups.find(g => g !== groupName);
+  const cleanGroup = splitEmojiPrefix(groupName).text || groupName;
+  const cleanFallback = splitEmojiPrefix(fallbackGroup).text || fallbackGroup;
   const msg = affected > 0
-    ? `确定删除分组「${groupName}」吗？\n\n该分组内的 ${affected} 个书签将安全转移至「${fallbackGroup}」（不会删除书签）。`
-    : `确定删除空分组「${groupName}」吗？`;
+    ? `确定删除分组「${cleanGroup}」吗？\n\n该分组内的 ${affected} 个书签将转移至「${cleanFallback}」，书签本身不会被删除。`
+    : `确定删除空分组「${cleanGroup}」吗？`;
   const confirmed = await openConfirmDialog({
     title: '删除分组',
     message: msg,
@@ -649,7 +654,7 @@ export async function deleteGroup(spaceId, groupName) {
   if (state.currentGroup === groupName) state.currentGroup = 'all';
   saveCoreState();
   renderWorkspaceViews({ dock: false, sidebar: true, main: true });
-  showToast(`🗑️ 已删除分组「${groupName}」`);
+  showToast(`已删除分组「${splitEmojiPrefix(groupName).text}」`);
 }
 
 export function openCardContextMenu(e, bmId) {
@@ -662,7 +667,8 @@ export function openCardContextMenu(e, bmId) {
   if (!bm || !menu) return;
 
   state.contextMenuBmId = bmId;
-  document.getElementById('ctxPinIcon').textContent = bm.pinned ? '☆' : '⭐';
+  const pinIconEl = document.getElementById('ctxPinIcon');
+  if (pinIconEl) pinIconEl.innerHTML = icon('star', { fill: !bm.pinned });
   document.getElementById('ctxPinLabel').textContent = bm.pinned ? '取消首页置顶' : '置顶到首页';
   document.getElementById('ctxDismissQuickBtn')?.classList.toggle('hidden', !bm.quickSavedAt);
 

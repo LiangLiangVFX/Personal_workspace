@@ -1,5 +1,5 @@
 /* ==========================================================================
-   个人效率工作台 OS — Manifest V3 后台服务引擎 (v12.1 · ES Module)
+   个人效率工作台 OS — Manifest V3 后台服务引擎 (v12.2 · ES Module)
    功能：单实例启动 · 右键/Alt+S 收藏(并发串行保护) · 地址栏 ws 拼音直搜 ·
          Gist 双文件分离同步 + Alarms 休眠补推 · 后台真实状态码四级死链体检
    ========================================================================== */
@@ -119,12 +119,12 @@ chrome.action.onClicked.addListener(() => openOrFocusWorkspace());
 // ==================== 2. 任意网页二级右键菜单 & Alt+S 一键收藏 ====================
 const QUICK_SAVE_PARENT_ID = 'ws-quick-save-parent';
 const QUICK_SAVE_MENUS = [
-  { id: 'ws-qs-auto',     title: '⚡ 智能归类（首页可见）', space: 'auto',     pin: false },
-  { id: 'ws-qs-pin',      title: '⭐ 收藏并置顶到首页',     space: 'auto',     pin: true  },
-  { id: 'ws-qs-ai',       title: '🤖 存入 AI 创作',         space: 'ai',       pin: false },
-  { id: 'ws-qs-cg',       title: '🎮 存入 CG & 3D',         space: 'cg',       pin: false },
-  { id: 'ws-qs-media',    title: '🎬 存入 媒体设计',        space: 'media',    pin: false },
-  { id: 'ws-qs-software', title: '📦 存入 软件运维',        space: 'software', pin: false }
+  { id: 'ws-qs-auto',     title: '收藏到首页', space: 'auto',     pin: false },
+  { id: 'ws-qs-pin',      title: '收藏并置顶到首页',     space: 'auto',     pin: true  },
+  { id: 'ws-qs-ai',       title: '存入 AI 创作',         space: 'ai',       pin: false },
+  { id: 'ws-qs-cg',       title: '存入 CG & 3D',         space: 'cg',       pin: false },
+  { id: 'ws-qs-media',    title: '存入媒体设计',        space: 'media',    pin: false },
+  { id: 'ws-qs-software', title: '存入软件运维',        space: 'software', pin: false }
 ];
 
 const DEFAULT_GROUP_BY_SPACE = {
@@ -139,7 +139,7 @@ function registerContextMenus() {
     void chrome.runtime.lastError;
     chrome.contextMenus.create({
       id: QUICK_SAVE_PARENT_ID,
-      title: '⚡ 收藏到效率工作台',
+      title: '收藏到效率工作台',
       contexts: ['page', 'link']
     }, () => void chrome.runtime.lastError);
     QUICK_SAVE_MENUS.forEach(item => {
@@ -489,7 +489,7 @@ chrome.commands.onCommand.addListener(async command => {
 
 // ==================== 3. 地址栏 ws 直搜书签 ====================
 chrome.omnibox.setDefaultSuggestion({
-  description: '⚡ 在个人效率工作台中搜索书签（支持拼音首字母与多词空格组合）: <match>%s</match>'
+  description: '在个人效率工作台中搜索书签（支持拼音首字母与多词空格组合）: <match>%s</match>'
 });
 
 chrome.omnibox.onInputChanged.addListener(async (text, suggest) => {

@@ -7,6 +7,8 @@ import { state, toolSessionCache } from './state.js';
 import { showToast } from './ui-utils.js';
 import { loadImageFilesToActiveTool } from './tools/shared.js';
 import { enhanceLiquidControls } from './liquid-glass.js';
+import { BUILTIN_TOOLS } from '../shared/constants.js';
+import { icon, splitEmojiPrefix } from '../shared/svg-icons.js';
 
 export const TOOL_LOADERS = {
   json: () => import('./tools/json-formatter.js'),
@@ -43,13 +45,17 @@ export async function openToolModal(type) {
     }
     // 异步加载期间用户可能已切换/关闭工具
     if (state.currentToolType !== type) return;
-    if (title) title.textContent = mod.title || '🛠️ 本地工具';
+    if (title) {
+      const meta = BUILTIN_TOOLS.find(t => t.type === type);
+      const parsed = splitEmojiPrefix(mod.title || meta?.title || '本地工具');
+      title.innerHTML = `<span class="ico">${icon(meta?.icon || 'wrench')}</span><span>${parsed.text}</span>`;
+    }
     mod.mount(body, createToolContext());
     enhanceLiquidControls(body);
     modal.classList.remove('hidden');
   } catch (err) {
     console.error('工具模块加载失败:', err);
-    showToast('⚠️ 工具加载失败，请刷新页面重试');
+    showToast('工具加载失败，请刷新页面重试');
   }
 }
 

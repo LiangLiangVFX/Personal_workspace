@@ -1,5 +1,6 @@
 /* 工具：本地图片格式转换 & 批量压缩 */
 import { escapeHtml } from '../../shared/url-utils.js';
+import { icon } from '../../shared/svg-icons.js';
 import { state } from '../state.js';
 import { canvasToBlob, triggerBlobDownload } from '../zip-store.js';
 import {
@@ -10,7 +11,7 @@ import {
   updateConvertedPreview
 } from './shared.js';
 
-export const title = '🔄 本地图片格式转换 & 批量压缩 (支持多图批处理 / Ctrl+V / 拖拽)';
+export const title = '本地图片格式转换 & 批量压缩 (支持多图批处理 / Ctrl+V / 拖拽)';
 
 export function mount(container, ctx) {
   container.innerHTML = `
@@ -43,8 +44,8 @@ export function mount(container, ctx) {
       </div>
       <div class="flex flex-wrap justify-end gap-2">
         <button type="button" id="convClearBtn" data-tool-btn="conv-clear" class="hidden px-3 py-2 rounded-xl bg-slate-200 dark:bg-slate-800 font-semibold">清空队列</button>
-        <button type="button" data-tool-btn="conv-download" class="px-4 py-2 rounded-xl theme-solid-bg text-white font-semibold">💾 导出当前图片</button>
-        <button type="button" id="convBatchExportBtn" data-tool-btn="conv-download-all" class="hidden px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-semibold">📦 打包导出 ZIP</button>
+        <button type="button" data-tool-btn="conv-download" class="px-4 py-2 rounded-xl theme-solid-bg text-white font-semibold">${icon('save')} 导出当前图片</button>
+        <button type="button" id="convBatchExportBtn" data-tool-btn="conv-download-all" class="hidden px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-semibold">${icon('package')} 打包导出 ZIP</button>
       </div>
     </div>`;
 

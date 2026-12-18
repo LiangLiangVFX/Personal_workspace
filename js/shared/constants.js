@@ -2,7 +2,7 @@
    前后台共享常量定义（严格保持 ws_v10_* / ws_v11_* 存储键向后兼容）
    ========================================================================== */
 
-export const FALLBACK_VERSION = '12.1.0';
+export const FALLBACK_VERSION = '12.2.0';
 
 /** 版本号单一真源：扩展环境读取 manifest，网页降级环境回退到常量 */
 export function getAppVersion() {
@@ -54,12 +54,12 @@ export const MAX_SYNC_ICON_LENGTH = 12288;
 export const MAX_SYNC_LOGO_LENGTH = 200000;
 
 export const FALLBACK_SPACES = [
-  { id: 'home',     icon: '🏠', name: '首页聚焦',   grad: 'from-amber-500 to-rose-500',   virtual: true },
-  { id: 'ai',       icon: '🤖', name: 'AI 创作',    grad: 'from-indigo-500 to-purple-600' },
-  { id: 'cg',       icon: '🎮', name: 'CG & 3D',    grad: 'from-blue-500 to-cyan-500' },
-  { id: 'media',    icon: '🎬', name: '媒体设计',   grad: 'from-fuchsia-500 to-orange-500' },
-  { id: 'software', icon: '📦', name: '软件运维',   grad: 'from-emerald-500 to-teal-600' },
-  { id: 'tools',    icon: '🛠️', name: '本地工具',   grad: 'from-cyan-500 to-indigo-600',  isTools: true }
+  { id: 'home',     icon: 'home',     name: '首页聚焦',   grad: 'from-amber-500 to-rose-500',   virtual: true },
+  { id: 'ai',       icon: 'robot',    name: 'AI 创作',    grad: 'from-indigo-500 to-purple-600' },
+  { id: 'cg',       icon: 'game',     name: 'CG & 3D',    grad: 'from-blue-500 to-cyan-500' },
+  { id: 'media',    icon: 'film',     name: '媒体设计',   grad: 'from-fuchsia-500 to-orange-500' },
+  { id: 'software', icon: 'package',  name: '软件运维',   grad: 'from-emerald-500 to-teal-600' },
+  { id: 'tools',    icon: 'wrench',   name: '本地工具',   grad: 'from-cyan-500 to-indigo-600',  isTools: true }
 ];
 
 export const FALLBACK_SPACE_GROUPS = {
@@ -89,15 +89,15 @@ export const SEARCH_ENGINES = {
 };
 
 export const BUILTIN_TOOLS = [
-  { id: 'tool-json', title: 'JSON 格式化 / 压缩校验', desc: '纯浏览器本地校验、美化缩进与单行压缩 JSON 数据，支持一键复制结果', icon: '📋', type: 'json' },
-  { id: 'tool-text', title: '字数统计 & 文本按行去重', desc: '实时统计总字符、中文字数、英文单词与行数，支持一键按行去重与清理空行', icon: '📝', type: 'text' },
-  { id: 'tool-radius', title: '本地图片圆角合成器（支持批处理）', desc: '支持多图拖拽、多选与 Ctrl+V 贴图，基于 Canvas 纯本地一键打包透明圆角 PNG', icon: '🖼️', type: 'radius' },
-  { id: 'tool-time', title: '时间戳 & UE5 材质颜色转换', desc: 'Unix 时间戳互转、HEX 转 RGB 及 UE5 Material 线性浮点 (0.0~1.0) 颜色换算', icon: '⏱️', type: 'time' },
-  { id: 'tool-palette', title: '图片吸管取色 & 主色聚类调色板', desc: '支持 Ctrl+V 粘贴/拖拽原画，吸取 UE5 线性色值并智能聚类提取 6 大主色调', icon: '🎨', type: 'palette' },
-  { id: 'tool-converter', title: '本地图片格式转换 & 批量压缩', desc: '支持多图拖入与 Ctrl+V 贴图，纯本地批量互转 WebP/PNG/JPG 并打包导出', icon: '🔄', type: 'converter' },
-  { id: 'tool-cgcalc', title: 'CG 帧率时间码 & 分辨率计算', desc: '动画帧数(Frames)与时间码(24/25/30/60fps)互转，以及 16:9 / 21:9 画幅像素换算', icon: '🎬', type: 'cgcalc' },
-  { id: 'tool-codec', title: '编码加解密 & 强密码生成', desc: '基于标准 UTF-8 的 Base64 / URL 编解码与高强度随机安全密钥一键生成', icon: '🔐', type: 'codec' },
-  { id: 'tool-prompt', title: 'Prompt / 参数片段库（变量模板）', desc: '本地管理 AI 绘画 / LLM Prompt、UE5 命令与 FFmpeg 参数模板，自动识别 {{变量}} 占位符并一键填充复制', icon: '📚', type: 'prompt' }
+  { id: 'tool-json', title: 'JSON 格式化 / 压缩校验', desc: '纯浏览器本地校验、美化缩进与单行压缩 JSON 数据，支持复制结果', icon: 'clipboard', type: 'json' },
+  { id: 'tool-text', title: '字数统计 & 文本按行去重', desc: '实时统计总字符、中文字数、英文单词与行数，支持按行去重与清理空行', icon: 'note', type: 'text' },
+  { id: 'tool-radius', title: '本地图片圆角合成器（支持批处理）', desc: '支持多图拖拽、多选与 Ctrl+V 贴图，基于 Canvas 本地打包导出透明圆角 PNG', icon: 'image', type: 'radius' },
+  { id: 'tool-time', title: '时间戳 & UE5 材质颜色转换', desc: 'Unix 时间戳互转、HEX 转 RGB 及 UE5 Material 线性浮点 (0.0~1.0) 颜色换算', icon: 'timer', type: 'time' },
+  { id: 'tool-palette', title: '图片吸管取色 & 主色聚类调色板', desc: '支持 Ctrl+V 粘贴/拖拽原画，吸取 UE5 线性色值并自动聚类提取 6 大主色调', icon: 'palette', type: 'palette' },
+  { id: 'tool-converter', title: '本地图片格式转换 & 批量压缩', desc: '支持多图拖入与 Ctrl+V 贴图，纯本地批量互转 WebP/PNG/JPG 并打包导出', icon: 'refresh', type: 'converter' },
+  { id: 'tool-cgcalc', title: 'CG 帧率时间码 & 分辨率计算', desc: '动画帧数(Frames)与时间码(24/25/30/60fps)互转，以及 16:9 / 21:9 画幅像素换算', icon: 'film', type: 'cgcalc' },
+  { id: 'tool-codec', title: '编码加解密 & 强密码生成', desc: '基于标准 UTF-8 的 Base64 / URL 编解码与可生成高强度随机密码', icon: 'lock', type: 'codec' },
+  { id: 'tool-prompt', title: 'Prompt / 参数片段库（变量模板）', desc: '本地管理 AI 绘画 / LLM Prompt、UE5 命令与 FFmpeg 参数模板，识别 {{变量}} 占位符并填充复制', icon: 'book-open', type: 'prompt' }
 ];
 
 export const OFFICIAL_BRAND_SVGS = {
@@ -120,7 +120,7 @@ export const OFFICIAL_BRAND_SVGS = {
 };
 OFFICIAL_BRAND_SVGS['openai.com'] = OFFICIAL_BRAND_SVGS['chatgpt.com'];
 
-export const FALLBACK_FAVICON_SVG = 'data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>⚡</text></svg>';
+export const FALLBACK_FAVICON_SVG = 'data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 24 24%22 fill=%22none%22 stroke=%22%236366f1%22 stroke-width=%221.5%22 stroke-linecap=%22round%22 stroke-linejoin=%22round%22><path d=%22M13 2 4 14h7l-1 8 9-12h-7l1-8Z%22/></svg>';
 
 export const BROKEN_BASE64_HOSTS = new Set(['photomosh.com', 'www.world-creator.com', 'www.pbrmax.cn']);
 

@@ -121,6 +121,7 @@ import {
 import { bindToolsEvents, closeToolModal, openToolModal } from './tools.js';
 import { createCommandPalette } from './command-palette.js';
 import { initLiquidGlass } from './liquid-glass.js';
+import { hydrateIcons, splitEmojiPrefix } from '../shared/svg-icons.js';
 
 setSyncScheduler(scheduleAutoSync);
 setStorageErrorHandler(msg => showToast(msg, { duration: 4800 }));
@@ -201,7 +202,8 @@ function bindExtensionStorageWatcher() {
     if (changes[KEYS.lastQuickSave]?.newValue) {
       const qs = changes[KEYS.lastQuickSave].newValue;
       const spName = SPACES_CONFIG.find(s => s.id === qs.space)?.name || qs.space;
-      showToast(qs.existed ? `💡 「${qs.title}」已在「${spName} · ${qs.group}」` : `⚡ 已收藏「${qs.title}」至「${spName} · ${qs.group}」`, { duration: 4000 });
+      const qsGroup = splitEmojiPrefix(qs.group).text || qs.group;
+      showToast(qs.existed ? `「${qs.title}」已在「${spName} · ${qsGroup}」` : `已收藏「${qs.title}」至「${spName} · ${qsGroup}」`, { duration: 4000 });
     }
     if (Array.isArray(changes[KEYS.pendingSaves]?.newValue) && changes[KEYS.pendingSaves].newValue.length > 0) {
       const merged = absorbPendingSaves(changes[KEYS.pendingSaves].newValue);
@@ -282,7 +284,7 @@ function bindAllEvents() {
   document.getElementById('ghGistIdInput')?.addEventListener('input', autoSaveGhInputs);
   document.getElementById('ghAutoSyncToggle')?.addEventListener('change', () => {
     saveGhSyncConfigFromModal(false);
-    showToast(state.ghSyncConfig.autoSync ? '☁️ 已开启自动云同步' : '⏸️ 已暂停自动云同步（仍可手动推拉）');
+    showToast(state.ghSyncConfig.autoSync ? '已开启自动云同步' : '已暂停自动云同步，仍可手动上传或拉取');
   });
 
   document.getElementById('ghSaveConfigBtn')?.addEventListener('click', () => saveGhSyncConfigFromModal(true));
@@ -290,8 +292,8 @@ function bindAllEvents() {
   document.getElementById('ghPullBtn')?.addEventListener('click', async () => { await saveGhSyncConfigFromModal(false); pullFromGist(false); });
   document.getElementById('ghCopyGistIdBtn')?.addEventListener('click', () => {
     const gid = (document.getElementById('ghGistIdInput')?.value || state.ghSyncConfig.gistId || '').trim();
-    if (!gid) { showToast('💡 请先点击「立即上传」自动生成 Gist ID'); return; }
-    navigator.clipboard.writeText(gid).then(() => showToast('📋 Gist ID 已复制，可粘贴到另一台电脑'));
+    if (!gid) { showToast('请先点击「立即上传」自动生成 Gist ID'); return; }
+    navigator.clipboard.writeText(gid).then(() => showToast('Gist ID 已复制'));
   });
 
   // 2) 搜索舱右上角图标与弹窗
@@ -310,7 +312,7 @@ function bindAllEvents() {
     state.recentVisits = [];
     writeStoreInternal({ [KEYS.recentVisits]: state.recentVisits });
     renderRecentVisitsList();
-    showToast('🧹 已清空访问足迹');
+    showToast('已清空访问足迹');
   });
   document.getElementById('recentVisitsList')?.addEventListener('click', e => {
     const delBtn = e.target.closest('[data-recent-del-id]');
@@ -351,7 +353,7 @@ function bindAllEvents() {
       searchHandlers.setSearchEngine('local');
       if (searchInput) searchInput.value = tag;
       searchHandlers.applySearchQueryNow(tag);
-      showToast(`🔥 已快速筛选「${tag}」相关站点`);
+      showToast(`已筛选「${tag}」相关站点`);
       return;
     }
     const spBtn = e.target.closest('[data-quick-space]');
@@ -435,7 +437,7 @@ function bindAllEvents() {
         searchHandlers.setSearchEngine('local');
         if (searchInput) searchInput.value = `#${tag}`;
         searchHandlers.applySearchQueryNow(`#${tag}`);
-        showToast(`🏷️ 已按标签筛选 #${tag}`);
+        showToast(`已按标签筛选 #${tag}`);
         return;
       }
       const cardAct = e.target.closest('[data-card-action]');
@@ -553,7 +555,7 @@ function bindAllEvents() {
         if (card.closest('[data-non-sortable="1"]') || srcCard?.closest('[data-non-sortable="1"]')) {
           state.draggedBookmarkId = null;
           clearAllDragClasses();
-          showToast('💡 快捷收藏/高频访问/搜索结果按动态规则排序，可拖至左侧分组或顶部空间移动');
+          showToast('此区域按规则自动排序，可拖至左侧分组或顶部空间');
           return;
         }
         const fromIdx = state.bookmarks.findIndex(b => b.id === state.draggedBookmarkId);
@@ -569,7 +571,7 @@ function bindAllEvents() {
         movedItem.updatedAt = Date.now();
         const newToIdx = state.bookmarks.findIndex(b => b.id === targetBmId);
         state.bookmarks.splice(fromIdx < toIdx ? newToIdx + 1 : newToIdx, 0, movedItem);
-        finishDragUpdate(`✨ 已调整「${movedItem.title}」的排列顺序`);
+        finishDragUpdate(`已调整「${movedItem.title}」的顺序`);
         return;
       }
       const sec = e.target.closest('[data-drop-section-group]');
@@ -616,14 +618,14 @@ function bindAllEvents() {
   });
   document.getElementById('copyMemoBtn')?.addEventListener('click', () => {
     const area = document.getElementById('quickMemoArea');
-    if (!area || !area.value.trim()) { showToast('💡 便签内容为空'); return; }
-    navigator.clipboard.writeText(area.value).then(() => showToast('📋 便签内容已复制'));
+    if (!area || !area.value.trim()) { showToast('便签内容为空'); return; }
+    navigator.clipboard.writeText(area.value).then(() => showToast('便签内容已复制'));
   });
   document.getElementById('clearMemoBtn')?.addEventListener('click', async () => {
     const area = document.getElementById('quickMemoArea');
     if (!area || !area.value) return;
     const confirmed = await openConfirmDialog({
-      title: '清空灵感便签',
+      title: '清空便签',
       message: '确定清空当前便签内容吗？',
       confirmText: '确认清空',
       danger: true
@@ -632,7 +634,7 @@ function bindAllEvents() {
       area.value = '';
       flushMemoWriteNow('', false);
       updateMemoCount('');
-      showToast('🧹 便签已清空');
+      showToast('便签已清空');
     }
   });
   document.getElementById('todoForm')?.addEventListener('submit', e => {
@@ -661,10 +663,10 @@ function bindAllEvents() {
     state.todos.forEach(t => {
       if (!t.deleted && t.done) { t.deleted = true; t.updatedAt = nowTs; removed++; }
     });
-    if (removed === 0) { showToast('💡 没有已完成的待办项'); return; }
+    if (removed === 0) { showToast('没有已完成的待办项'); return; }
     saveTodos();
     renderTodoList();
-    showToast(`🧹 已清理 ${removed} 条已完成待办`);
+    showToast(`已清理 ${removed} 条已完成待办`);
   });
 
   // 8) 右键菜单
@@ -679,7 +681,7 @@ function bindAllEvents() {
     if (!bm) return;
     if (action === 'open-bg') openBookmarkUrl(id, bm.url, true);
     else if (action === 'pin') togglePinBookmark(id);
-    else if (action === 'copy') navigator.clipboard.writeText(bm.url).then(() => showToast('📋 网址已复制到剪贴板'));
+    else if (action === 'copy') navigator.clipboard.writeText(bm.url).then(() => showToast('网址已复制'));
     else if (action === 'refresh-icon') refreshBookmarkIcon(id, () => renderMainContent(false));
     else if (action === 'dismiss-quick') dismissQuickSave(id);
     else if (action === 'move') openMoveGroupModal(id);
@@ -743,7 +745,7 @@ function bindAllEvents() {
   document.getElementById('duplicateReportBox')?.addEventListener('click', e => {
     if (e.target.closest('[data-dead-stop]')) {
       abortRunningLinkCheck();
-      showToast('⏹️ 已停止体检');
+      showToast('已停止体检');
       return;
     }
     const openDead = e.target.closest('[data-dead-open-url]');
@@ -779,7 +781,7 @@ function bindAllEvents() {
         saveCoreState();
         document.getElementById('dcTotalCount').textContent = `${state.bookmarks.length} 个书签`;
         renderWorkspaceViews({ preserveScroll: true }); scanDuplicateBookmarks();
-        showToast(`🧹 已一键清理 ${removedIds.size} 条重复书签`);
+        showToast(`已清理 ${removedIds.size} 条重复书签`);
       }
       return;
     }
@@ -796,7 +798,7 @@ function bindAllEvents() {
       saveCoreState();
       document.getElementById('dcTotalCount').textContent = `${state.bookmarks.length} 个书签`;
       renderWorkspaceViews({ preserveScroll: true }); scanDuplicateBookmarks();
-      showToast('🗑️ 已移除重复书签');
+      showToast('已移除重复书签');
     }
   });
 
@@ -917,6 +919,7 @@ function bindAllEvents() {
 }
 
 async function initApp() {
+  hydrateIcons(document);
   const badgeEl = document.getElementById('storageStatusBadge');
   if (badgeEl) {
     badgeEl.textContent = IS_EXTENSION ? 'Chrome 扩展本地存储 (chrome.storage.local)' : '浏览器本地存储 (localStorage)';
@@ -1018,7 +1021,7 @@ async function initApp() {
   autoSyncOnStartup();
 
   if (state.bookmarks.length === 0 && INITIAL_BOOKMARKS.length === 0) {
-    showToast('⚠️ 未检测到 js/default-bookmarks.js，请确认文件位于 js/ 目录并在 index.html 中引入', { duration: 6000 });
+    showToast('未检测到 js/default-bookmarks.js，请确认文件位于 js/ 目录并在 index.html 中引入', { duration: 6000 });
   }
 }
 

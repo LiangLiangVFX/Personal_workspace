@@ -22,13 +22,14 @@ import { applyThemeUI, applyRightPanelUI, setAccentColor, showToast } from './ui
 import { getIconDataMap, migrateLegacyIconsToDb, stripRedundantDictionaryIcons } from './icons.js';
 import { renderWorkspaceViews } from './render.js';
 import { changeWeatherCity, flushMemoWriteNow, handleMemoInput, renderTodoList, saveTodos, updateMemoCount } from './telemetry.js';
+import { icon } from '../shared/svg-icons.js';
 
 export function showSyncConflictBanner(info) {
   const banner = document.getElementById('syncConflictBanner');
   const text = document.getElementById('syncConflictText');
   if (!banner) return;
   const rTime = info?.remoteUpdatedAt ? new Date(info.remoteUpdatedAt).toLocaleString() : '较新时间';
-  if (text) text.textContent = `检测到云端存在另一台设备更新的数据（${rTime}），已暂停覆盖保护数据安全，推荐点击「智能合并两边」无损保留双方修改：`;
+  if (text) text.textContent = `检测到云端存在另一台设备更新的数据（${rTime}），已暂停上传。可选择合并两边以保留双方修改：`;
   banner.classList.remove('hidden');
   updateSyncBadgeUI('conflict');
 }
@@ -46,19 +47,19 @@ export function updateSyncBadgeUI(status = 'idle') {
 
   if (pill) {
     if (status === 'syncing') {
-      pill.textContent = '☁️ 同步中...';
+      pill.innerHTML = `${icon('cloud')} 同步中…`;
       pill.className = 'py-2 px-2 rounded-xl bg-amber-500/10 text-amber-500 border border-amber-500/25 text-[10px] font-mono font-bold shrink-0 cursor-pointer';
     } else if (status === 'conflict') {
-      pill.textContent = '⚠️ 发现冲突';
+      pill.innerHTML = `${icon('warning')} 发现冲突`;
       pill.className = 'py-2 px-2 rounded-xl bg-rose-500/10 text-rose-500 border border-rose-500/20 text-[10px] font-mono font-bold shrink-0 cursor-pointer';
     } else if (status === 'error') {
-      pill.textContent = '⚠️ 同步异常';
+      pill.innerHTML = `${icon('warning')} 同步异常`;
       pill.className = 'py-2 px-2 rounded-xl bg-rose-500/10 text-rose-500 border border-rose-500/20 text-[10px] font-mono font-bold shrink-0 cursor-pointer';
     } else if (state.ghSyncConfig.token && state.ghSyncConfig.gistId) {
-      pill.textContent = timeStr ? `☁️ ${timeStr}` : '☁️ 云同步';
+      pill.innerHTML = timeStr ? `${icon('cloud')} ${timeStr}` : `${icon('cloud')} 云同步`;
       pill.className = 'py-2 px-2 rounded-xl bg-emerald-500/10 text-emerald-500 border border-emerald-500/20 text-[10px] font-mono font-bold shrink-0 cursor-pointer';
     } else {
-      pill.textContent = '● 本地存';
+      pill.innerHTML = `${icon('check-circle')} 本地`;
       pill.className = 'py-2 px-2 rounded-xl bg-emerald-500/10 text-emerald-500 border border-emerald-500/20 text-[10px] font-mono font-bold shrink-0 cursor-pointer';
     }
   }
@@ -217,7 +218,7 @@ async function executePushViaExtension(silent, force) {
     const res = await chrome.runtime.sendMessage({ type: 'SYNC_PUSH', force });
     if (res?.conflict) {
       showSyncConflictBanner({ remoteUpdatedAt: res.remoteUpdatedAt });
-      showToast('⚠️ 检测到云端有另一台设备的新改动，推荐点击顶部「智能合并两边」');
+      showToast('检测到云端有另一台设备的新改动，可选择顶部「合并两边」');
       return false;
     }
     if (res?.queued) {
@@ -455,14 +456,14 @@ export async function mergeConflictWithRemote() {
 
     if (pushed) {
       hideSyncConflictBanner();
-      showToast(`🔀 无损合并完成（${summaryTxt}）并已同步上云`, { duration: 4200 });
+      showToast(`合并完成（${summaryTxt}）并已同步上云`, { duration: 4200 });
     } else {
       showToast(`🔀 已在本机合并完成（${summaryTxt}），但推送上云失败，请稍后重试上传`, { duration: 4500 });
     }
   } catch (err) {
-    console.error('智能合并失败:', err);
+    console.error('合并失败:', err);
     updateSyncBadgeUI('error');
-    showToast(`❌ 智能合并失败：${err.message || '请检查网络'}`);
+    showToast(`合并失败：${err.message || '请检查网络'}`);
   } finally {
     state.isSyncing = false;
     state.pendingPushAfterSync = false;

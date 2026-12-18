@@ -1,5 +1,6 @@
 /* 工具：本地图片圆角合成器（支持多图批处理 / Ctrl+V / 拖拽） */
 import { escapeHtml } from '../../shared/url-utils.js';
+import { icon } from '../../shared/svg-icons.js';
 import { state } from '../state.js';
 import { canvasToBlob, triggerBlobDownload } from '../zip-store.js';
 import {
@@ -9,7 +10,7 @@ import {
   renderRadiusBatchBar
 } from './shared.js';
 
-export const title = '🖼️ 本地图片圆角合成器 (支持多图批处理 / Ctrl+V / 拖拽)';
+export const title = '本地图片圆角合成器 (支持多图批处理 / Ctrl+V / 拖拽)';
 
 export function mount(container, ctx) {
   container.innerHTML = `
@@ -23,12 +24,12 @@ export function mount(container, ctx) {
       </div>
       <div data-img-dropzone="radius" class="flex flex-col items-center justify-center bg-slate-100 dark:bg-slate-900/90 rounded-2xl p-4 border-2 border-dashed border-slate-300 dark:border-slate-700 transition">
         <canvas id="radiusCanvas" class="max-h-56 max-w-full rounded shadow-sm"></canvas>
-        <div class="text-[11px] text-slate-400 mt-2">💡 支持一次性拖入多张图片，或按 Ctrl+V 追加剪贴板截图</div>
+        <div class="text-[11px] text-slate-400 mt-2">${icon('lightbulb')} 支持一次性拖入多张图片，或按 Ctrl+V 追加剪贴板截图</div>
       </div>
       <div class="flex flex-wrap justify-end gap-2">
         <button type="button" id="radiusClearBtn" data-tool-btn="radius-clear" class="hidden px-3 py-2 rounded-xl bg-slate-200 dark:bg-slate-800 text-xs font-semibold">清空队列</button>
-        <button type="button" data-tool-btn="radius-download" class="px-4 py-2 rounded-xl theme-solid-bg text-white text-xs font-semibold">💾 导出当前 PNG</button>
-        <button type="button" id="radiusBatchExportBtn" data-tool-btn="radius-download-all" class="hidden px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold">📦 打包导出 ZIP</button>
+        <button type="button" data-tool-btn="radius-download" class="px-4 py-2 rounded-xl theme-solid-bg text-white text-xs font-semibold">${icon('save')} 导出当前 PNG</button>
+        <button type="button" id="radiusBatchExportBtn" data-tool-btn="radius-download-all" class="hidden px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold">${icon('package')} 打包导出 ZIP</button>
       </div>
     </div>`;
 

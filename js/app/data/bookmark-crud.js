@@ -26,11 +26,12 @@ import { showToast } from '../ui-utils.js';
 import { clearBookmarkCustomIconData, setBookmarkCustomIconData } from '../icons.js';
 import { renderWorkspaceViews, switchSpace } from '../render.js';
 import { finishDragUpdate } from '../dnd.js';
+import { splitEmojiPrefix } from '../../shared/svg-icons.js';
 
 export function populateSelectGroups(selectEl, spaceId, selectedGroup = '') {
   if (!selectEl) return;
   const groups = getGroupsForSpace(spaceId);
-  selectEl.innerHTML = groups.map(g => `<option value="${escapeHtml(g)}">${escapeHtml(g)}</option>`).join('');
+  selectEl.innerHTML = groups.map(g => `<option value="${escapeHtml(g)}">${escapeHtml(splitEmojiPrefix(g).text || g)}</option>`).join('');
   if (selectedGroup && groups.includes(selectedGroup)) selectEl.value = selectedGroup;
 }
 
@@ -185,7 +186,7 @@ export function deleteBookmark(id) {
   saveCoreState();
   renderWorkspaceViews({ preserveScroll: true });
 
-  showToast(`🗑️ 已删除「${target.title}」`, { label: '↩️ 撤销', duration: 5500 });
+  showToast(`已删除「${target.title}」`, { label: '撤销', duration: 5500 });
 }
 
 export function undoLastAction() {
@@ -237,7 +238,7 @@ export function undoLastAction() {
     saveCoreState(true);
     markLocalChangeAndSync();
     renderWorkspaceViews({ preserveScroll: true });
-    showToast(`↩️ 已恢复分组「${groupName}」及其书签`);
+    showToast(`已恢复分组「${splitEmojiPrefix(groupName).text || groupName}」及其书签`);
     return true;
   }
   return false;
@@ -253,7 +254,7 @@ export function togglePinBookmark(id) {
   bm.updatedAt = Date.now();
   saveCoreState();
   renderWorkspaceViews({ preserveScroll: true });
-  showToast(bm.pinned ? `⭐ 已将「${bm.title}」置顶到首页` : `☆ 已取消「${bm.title}」的首页置顶`);
+  showToast(bm.pinned ? `已将「${bm.title}」置顶到首页` : `已取消「${bm.title}」的首页置顶`);
 }
 
 export function dismissQuickSave(bmId) {
@@ -263,7 +264,7 @@ export function dismissQuickSave(bmId) {
   bm.updatedAt = Date.now();
   saveCoreState();
   renderWorkspaceViews({ dock: false, sidebar: true, main: true, preserveScroll: true });
-  showToast(`📤 已将「${bm.title}」移出快捷收藏（书签仍保留在「${bm.group}」）`);
+  showToast(`已将「${bm.title}」移出快捷收藏（书签保留在「${splitEmojiPrefix(bm.group).text || bm.group}」）`);
 }
 
 export function clearAllQuickSaves() {
@@ -310,7 +311,7 @@ export function confirmMoveBookmarkGroup() {
     bm.updatedAt = Date.now();
     if (!state.spaceGroups[targetSpace]) state.spaceGroups[targetSpace] = [];
     if (!state.spaceGroups[targetSpace].includes(targetGroup)) state.spaceGroups[targetSpace].push(targetGroup);
-    finishDragUpdate(`📂 已将「${bm.title}」移至「${targetGroup}」`);
+    finishDragUpdate(`已将「${bm.title}」移至「${splitEmojiPrefix(targetGroup).text || targetGroup}」`);
   }
   closeMoveGroupModal();
 }

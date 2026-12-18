@@ -607,8 +607,8 @@ export function mountSlideToConfirm(container, { label = '滑动确认', onConfi
     knob.classList.remove('is-springing');
     root.classList.add('is-complete');
     knob.classList.add('is-complete');
-    labelEl.textContent = '已确认 ✓';
-    knobIcon.textContent = '✓';
+    labelEl.textContent = '已确认';
+    knobIcon.textContent = '';
     setX(maxX());
     drawLens();
     if (typeof onConfirm === 'function') onConfirm();

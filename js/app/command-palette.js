@@ -7,6 +7,7 @@ import { SEARCH_ENGINES } from '../shared/constants.js';
 import { escapeHtml } from '../shared/url-utils.js';
 import { state } from './state.js';
 import { searchBookmarksWeighted, searchBuiltinTools } from './search.js';
+import { icon } from '../shared/svg-icons.js';
 
 export const COMMANDS = [
   { id: 'theme', title: '切换深色 / 浅色主题', keywords: 'dark light 暗色 深色 浅色 主题 theme' },
@@ -33,21 +34,21 @@ export function buildPaletteResults(raw, { currentEngine } = {}) {
     const kw = q.slice(1).trim().toLowerCase();
     COMMANDS.forEach(cmd => {
       if (!kw || cmd.title.toLowerCase().includes(kw) || cmd.keywords.includes(kw)) {
-        out.push({ type: 'command', id: cmd.id, title: cmd.title, subtitle: '快捷指令', icon: '⚡' });
+        out.push({ type: 'command', id: cmd.id, title: cmd.title, subtitle: '快捷指令', icon: 'bolt' });
       }
     });
     return { items: out.slice(0, 10), fallback: null };
   }
 
   if (!q) {
-    COMMANDS.forEach(cmd => out.push({ type: 'command', id: cmd.id, title: cmd.title, subtitle: '快捷指令', icon: '⚡' }));
+    COMMANDS.forEach(cmd => out.push({ type: 'command', id: cmd.id, title: cmd.title, subtitle: '快捷指令', icon: 'bolt' }));
     return { items: out.slice(0, 8), fallback: null };
   }
 
   const tokens = lower.split(/\s+/).filter(Boolean);
   const matchedBms = searchBookmarksWeighted(lower).slice(0, 6);
   matchedBms.forEach(bm => {
-    out.push({ type: 'bookmark', id: bm.id, title: bm.title || bm.url, subtitle: bm.url, icon: '🔖', url: bm.url });
+    out.push({ type: 'bookmark', id: bm.id, title: bm.title || bm.url, subtitle: bm.url, icon: 'bookmark', url: bm.url });
   });
   const matchedTools = searchBuiltinTools(tokens).slice(0, 4);
   matchedTools.forEach(tool => {
@@ -95,7 +96,7 @@ export function createCommandPalette({ onCommand, onOpenBookmark, onOpenTool } =
       currentEngine: state.currentEngine
     });
     items = fallback
-      ? [{ type: 'fallback', title: `按 Enter 使用 ${fallback.name} 搜索 "${fallback.query}"`, subtitle: '站内无匹配结果', icon: '🌍', fallback }]
+      ? [{ type: 'fallback', title: `按 Enter 使用 ${fallback.name} 搜索 "${fallback.query}"`, subtitle: '站内无匹配结果', icon: 'globe', fallback }]
       : list;
     activeIdx = Math.min(Math.max(0, activeIdx), Math.max(0, items.length - 1));
 
@@ -105,7 +106,7 @@ export function createCommandPalette({ onCommand, onOpenBookmark, onOpenTool } =
       const typeLabel = { bookmark: '书签', tool: '工具', command: '指令', fallback: '搜索' };
       resultsEl.innerHTML = items.map((it, idx) => `
         <button type="button" data-cp-index="${idx}" class="w-full text-left px-3 py-2 rounded-xl flex items-center gap-2.5 transition border ${idx === activeIdx ? 'theme-badge border-indigo-500/40' : 'border-transparent hover:bg-slate-200/60 dark:hover:bg-slate-800/70'}">
-          <span class="w-7 h-7 rounded-lg bg-slate-100 dark:bg-slate-800 flex items-center justify-center shrink-0">${escapeHtml(it.icon || '•')}</span>
+          <span class="w-7 h-7 rounded-lg bg-slate-100 dark:bg-slate-800 flex items-center justify-center shrink-0 text-slate-500 dark:text-slate-400">${icon(it.icon || 'circle')}</span>
           <span class="min-w-0 flex-1">
             <span class="block truncate font-semibold">${escapeHtml(it.title)}</span>
             <span class="block truncate text-[10px] text-slate-400">${escapeHtml(it.subtitle || '')}</span>

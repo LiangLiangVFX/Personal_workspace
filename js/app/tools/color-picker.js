@@ -2,8 +2,9 @@
 import { escapeHtml } from '../../shared/url-utils.js';
 import { state } from '../state.js';
 import { loadImageFilesToActiveTool } from './shared.js';
+import { icon } from '../../shared/svg-icons.js';
 
-export const title = '🎨 图片吸管取色 & 主色聚类调色板 (支持 Ctrl+V 贴图 / 拖拽)';
+export const title = '图片吸管取色 & 主色聚类调色板 (支持 Ctrl+V 贴图 / 拖拽)';
 
 function extractDominantPalette(ctx, width, height, count = 6) {
   const { data } = ctx.getImageData(0, 0, width, height);
@@ -71,7 +72,7 @@ export function mount(container, ctx) {
       <input type="file" id="paletteFileInput" accept="image/*" class="tool-file-input">
       <div data-img-dropzone="palette" class="flex flex-col items-center justify-center bg-slate-100 dark:bg-slate-900/90 rounded-2xl p-3 border-2 border-dashed border-slate-300 dark:border-slate-700 overflow-hidden transition">
         <canvas id="paletteCanvas" class="max-h-56 max-w-full rounded cursor-crosshair shadow-sm"></canvas>
-        <div class="text-[11px] text-slate-400 mt-2">💡 截完参考图后直接 Ctrl+V 粘贴或拖入图片，点击画布任意像素取色</div>
+        <div class="text-[11px] text-slate-400 mt-2">${icon('lightbulb')} 截完参考图后直接 Ctrl+V 粘贴或拖入图片，点击画布任意像素取色</div>
       </div>
       <div class="p-3 rounded-xl bg-slate-100 dark:bg-slate-800/80 flex flex-wrap items-center justify-between gap-2">
         <div class="flex items-center gap-2.5">

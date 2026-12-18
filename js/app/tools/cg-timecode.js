@@ -1,7 +1,7 @@
 /* 工具：CG 帧率时间码 & 画幅分辨率计算器 */
 import { escapeHtml } from '../../shared/url-utils.js';
 
-export const title = '🎬 CG 帧率时间码 & 画幅分辨率计算器';
+export const title = 'CG 帧率时间码 & 画幅分辨率计算器';
 
 function calcCgFramesToTc(ctx) {
   const fpsVal = document.getElementById('cgFps')?.value || '30';

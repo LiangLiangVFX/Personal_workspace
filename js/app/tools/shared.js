@@ -3,6 +3,7 @@
    ========================================================================== */
 
 import { escapeHtml } from '../../shared/url-utils.js';
+import { icon } from '../../shared/svg-icons.js';
 import { state, toolSessionCache } from '../state.js';
 import { showToast } from '../ui-utils.js';
 import {
@@ -15,7 +16,7 @@ import {
 export function renderBatchChipsHtml(toolKey, items, activeIdx) {
   return `
     <div class="flex items-center justify-between text-[11px]">
-      <span class="font-bold text-slate-600 dark:text-slate-300">📂 批处理队列 (${items.length} 张，点击切换预览)</span>
+      <span class="font-bold text-slate-600 dark:text-slate-300">${icon('folder-open')} 批处理队列 (${items.length} 张，点击切换预览)</span>
       <span class="text-[10px] text-slate-400">最多同时 20 张</span>
     </div>
     <div class="flex flex-wrap gap-1.5 max-h-28 overflow-y-auto">
@@ -26,7 +27,7 @@ export function renderBatchChipsHtml(toolKey, items, activeIdx) {
             : 'bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300'
         }">
           <button type="button" data-batch-select="${toolKey}" data-batch-idx="${idx}" class="truncate" style="max-width:120px">${escapeHtml(item.name)}</button>
-          <button type="button" data-batch-remove="${toolKey}" data-batch-idx="${idx}" class="opacity-75 hover:opacity-100 text-[10px] px-0.5">✕</button>
+          <button type="button" data-batch-remove="${toolKey}" data-batch-idx="${idx}" class="opacity-75 hover:opacity-100 text-[10px] px-0.5">${icon('x')}</button>
         </div>
       `).join('')}
     </div>
@@ -43,7 +44,7 @@ export function renderRadiusBatchBar() {
   }
   if (batchBtn) {
     batchBtn.classList.toggle('hidden', state.radiusBatchItems.length <= 1);
-    batchBtn.textContent = `📦 打包导出 ZIP (${state.radiusBatchItems.length}张)`;
+    batchBtn.innerHTML = `${icon('package')} 打包导出 ZIP (${state.radiusBatchItems.length} 张)`;
   }
   if (clearBtn) clearBtn.classList.toggle('hidden', state.radiusBatchItems.length === 0);
 }
@@ -58,7 +59,7 @@ export function renderConvBatchBar() {
   }
   if (batchBtn) {
     batchBtn.classList.toggle('hidden', state.convBatchItems.length <= 1);
-    batchBtn.textContent = `📦 打包导出 ZIP (${state.convBatchItems.length}张)`;
+    batchBtn.innerHTML = `${icon('package')} 打包导出 ZIP (${state.convBatchItems.length} 张)`;
   }
   if (clearBtn) clearBtn.classList.toggle('hidden', state.convBatchItems.length === 0);
 }
@@ -111,7 +112,7 @@ export async function batchExportRadiusImages() {
     const usedNames = new Set();
     for (let i = 0; i < state.radiusBatchItems.length; i++) {
       const item = state.radiusBatchItems[i];
-      if (btn) btn.textContent = `⏳ 打包中 (${i + 1}/${state.radiusBatchItems.length})...`;
+      if (btn) btn.innerHTML = `${icon('hourglass')} 打包中 (${i + 1}/${state.radiusBatchItems.length})…`;
       drawRoundedToCanvas(offscreen, item.img, r);
       const blob = await canvasToBlob(offscreen, 'image/png');
       const bytes = new Uint8Array(await blob.arrayBuffer());
@@ -125,7 +126,7 @@ export async function batchExportRadiusImages() {
   } finally {
     if (btn) {
       btn.disabled = false;
-      btn.textContent = `📦 打包导出 ZIP (${state.radiusBatchItems.length}张)`;
+      btn.innerHTML = `${icon('package')} 打包导出 ZIP (${state.radiusBatchItems.length} 张)`;
     }
   }
 }
@@ -200,7 +201,7 @@ export async function batchExportConvertedImages() {
 
     for (let i = 0; i < state.convBatchItems.length; i++) {
       const item = state.convBatchItems[i];
-      if (btn) btn.textContent = `⏳ 打包中 (${i + 1}/${state.convBatchItems.length})...`;
+      if (btn) btn.innerHTML = `${icon('hourglass')} 打包中 (${i + 1}/${state.convBatchItems.length})…`;
       const w = Math.max(1, Math.round(item.img.width * scale));
       const h = Math.max(1, Math.round(item.img.height * scale));
       drawConvertedImageToCanvas(offscreen, item.img, w, h, fmt);
@@ -216,7 +217,7 @@ export async function batchExportConvertedImages() {
   } finally {
     if (btn) {
       btn.disabled = false;
-      btn.textContent = `📦 打包导出 ZIP (${state.convBatchItems.length}张)`;
+      btn.innerHTML = `${icon('package')} 打包导出 ZIP (${state.convBatchItems.length} 张)`;
     }
   }
 }
