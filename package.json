@@ -5,12 +5,13 @@
   "description": "个人效率工作台 & 全景书签导航 OS — Chrome MV3 扩展（零依赖、零构建）",
   "type": "module",
   "scripts": {
-    "test": "node --test \"tests/*.test.js\"",
-    "check": "node --test \"tests/*.test.js\"",
-    "test:e2e": "node scripts/e2e-smoke.mjs",
+    "test": "node --test \"tests/*.test.js\" \"tests/*.test.mjs\"",
+    "check": "node --test \"tests/*.test.js\" \"tests/*.test.mjs\"",
+    "test:e2e": "node --test tests/e2e/extension.smoke.spec.mjs",
     "release:check": "node scripts/check-release.mjs",
     "lint": "eslint .",
-    "format": "prettier --write ."
+    "format": "prettier --write .",
+    "test:e2e:smoke": "node scripts/e2e-smoke.mjs"
   },
   "devDependencies": {
     "eslint": "^9.13.0",

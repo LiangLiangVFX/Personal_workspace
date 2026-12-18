@@ -41,5 +41,7 @@ jobs:
         run: npm install --no-audit --no-fund
       - name: Install Playwright Chromium (Chrome for Testing)
         run: npx playwright-core install --with-deps chromium
-      - name: Run extension smoke E2E
+      - name: Run extension smoke E2E (node:test)
         run: npm run test:e2e
+      - name: Run extension smoke E2E (full checks)
+        run: npm run test:e2e:smoke

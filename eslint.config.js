@@ -33,9 +33,19 @@ export default [
     }
   },
   {
-    files: ['tests/**/*.js'],
+    files: ['tests/**/*.{js,mjs}'],
     languageOptions: {
-      globals: { ...browserGlobals, process: 'readonly' }
+      ecmaVersion: 2023,
+      sourceType: 'module',
+      globals: { ...browserGlobals, process: 'readonly', HTMLElement: 'readonly' }
+    },
+    rules: {
+      'no-undef': 'error',
+      'no-unused-vars': ['warn', { argsIgnorePattern: '^_', caughtErrors: 'none' }],
+      'no-dupe-keys': 'error',
+      'no-unreachable': 'error',
+      'no-const-assign': 'error',
+      'no-redeclare': 'error'
     }
   },
   {

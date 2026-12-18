@@ -50,16 +50,17 @@
 ## 开发与测试
 
 ```bash
-npm test               # node:test 单元测试 + CSS 类名静态校验（63 例，零依赖）
+npm test               # node:test 单元测试 + CSS 类名静态校验（64 例，零依赖）
 npm install            # 安装 devDependencies（eslint / prettier / playwright-core）
 npm run lint           # ESLint 9（0 error / 0 warning）
 npx playwright-core install chromium   # 首次运行 E2E 前安装 Chrome for Testing
-npm run test:e2e       # Playwright 扩展冒烟测试（23 项，加载真实 MV3 扩展）
+npm run test:e2e       # Playwright + node:test 扩展冒烟套件（5 项，tests/e2e/extension.smoke.spec.mjs）
+npm run test:e2e:smoke # Playwright 扩展全量冒烟（23 项，scripts/e2e-smoke.mjs）
 npm run release:check  # 发版前校验：版本一致性 / Release 白名单 / manifest 引用
 ```
 
 - 扩展本体无构建步骤：修改后在 `chrome://extensions` 重新加载即可
-- 单元测试覆盖 `net.js`（合并/墓碑/待办/Prompt/Gist 拆装/图标哈希）、`url-utils.js`、`pinyin.js`、`zip-store.js`、`search.js`（含 `#tag` 检索）、`icon-db.js` 与图标迁移/懒加载、`bookmarks-html.js`、`tags.js`、`prompt-library.js`（模板变量）、`command-palette.js`、`liquid-glass.js`（弹簧物理）与 `css-classes.test.js`（HTML/JS 类名 ↔ CSS 定义、设计令牌、无障碍媒体查询）
+- 单元测试覆盖 `net.js`（合并/墓碑/待办/Prompt/Gist 拆装/图标哈希）、`url-utils.js`、`pinyin.js`、`zip-store.js`、`search.js`（含 `#tag` 检索）、`icon-db.js` 与图标迁移/懒加载、`bookmarks-html.js`、`tags.js`、`prompt-library.js`（模板变量）、`command-palette.js`、`liquid-glass.js`（弹簧物理）与 `css-classes.test.mjs`（HTML 与 `js/app/**/*.js` 静态类名 ↔ CSS 定义、幽灵类名扫描、Liquid Glass 类名、设计令牌、无障碍媒体查询）
 - E2E 冒烟覆盖：Service Worker 启动、首屏渲染、主题切换、站内搜索/空状态、命令面板（书签/工具/`>` 指令）、工具箱懒加载、玻璃滑块/开关、Prompt 变量模板、破坏性弹窗滑动确认条（WebGL2 透镜启用或降级）、`prefers-reduced-motion` 命中、零页面错误
 - GitHub Actions：`CI` 在 Push / PR 时运行单测 + Release 校验 + Lint + E2E 三个 job；推送 `v*` 标签自动校验白名单、打包扩展 zip 并发布 Release
 
@@ -82,8 +83,9 @@ js/
     ├── tools/              9 个工具子模块 + shared.js
     ├── data-center.js      数据中心门面（统一导出）
     └── data/               bookmark-crud.js · link-checker.js · backup-io.js · bookmarks-html.js
-scripts/                e2e-smoke.mjs（Playwright 扩展冒烟）· check-release.mjs（发版白名单校验）
-tests/                  node:test 单元测试 + CSS 类名静态校验
+scripts/                e2e-smoke.mjs（Playwright 扩展全量冒烟）· check-release.mjs（发版白名单校验）
+tests/                  node:test 单元测试 + css-classes.test.mjs 类名静态校验
+tests/e2e/              extension.smoke.spec.mjs（Playwright + node:test 扩展冒烟套件）
 ```
 
 ## 数据与存储
