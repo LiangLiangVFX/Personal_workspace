@@ -1,8 +1,8 @@
 {
   "name": "personal-workspace-os",
   "private": true,
-  "version": "13.0.0",
-  "description": "个人效率工作台 & 全景书签导航 OS — Chrome MV3 扩展（零依赖、零构建）",
+  "version": "13.1.0",
+  "description": "个人效率工作台 — Chrome MV3 扩展（零依赖、零构建）",
   "type": "module",
   "scripts": {
     "test": "node --test \"tests/*.test.js\" \"tests/*.test.mjs\"",

@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "个人效率工作台",
-  "version": "13.0.0",
+  "version": "13.1.0",
   "description": "本地书签导航、私有 Gist 同步与 9 个本地效率工具",
   "icons": {
     "16": "logo.png",

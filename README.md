@@ -5,17 +5,17 @@
 ## 功能一览
 
 - **书签导航**：6 个空间（首页聚焦 / AI 创作 / CG & 3D / 媒体设计 / 软件运维 / 本地工具），分组折叠、拖拽排序、置顶、右键菜单、管理模式
-- **搜索**：站内加权检索（多词 AND、拼音首字母、访问频次加权、`#标签` 跨空间聚合）+ Google / Bing / GitHub / B 站 / 淘宝 / 京东 外部引擎
+- **搜索**：站内加权检索（多词 AND、拼音首字母、访问频次加权、`#标签` 跨空间聚合）+ Google / Bing / GitHub / B 站 / 淘宝 / 京东 外部引擎；搜索框右侧提供可点击 `⌘K` 键帽入口，筛选按钮在空输入时降级为中性样式
 - **全局命令面板**：`Ctrl/Cmd + K` 聚合搜索书签、本地工具与 `>` 快捷指令（主题/同步/导出/死链体检等），无结果时回退外部引擎搜索
 - **快捷收藏**：任意网页右键菜单或 `Alt+S` 收藏，自动归类并补抓标题、描述与图标
-- **云同步**：GitHub 私有 Gist 双文件（主数据 + 图标）同步，墓碑感知合并、冲突横幅、后台 `alarms` 退避补推；图标存于 IndexedDB，未变化时跳过图标文件上传
+- **云同步**：GitHub 私有 Gist 双文件（主数据 + 图标）同步，墓碑感知合并、冲突横幅、后台 `alarms` 退避补推；图标存于 IndexedDB，未变化时跳过图标文件上传；超过 1MB 的 `truncated` 文件自动经 `raw_url` 补拉（白名单校验、不携带 Authorization、异常写诊断日志）
 - **9 个纯本地工具**（按需懒加载）：JSON 格式化、字数统计/去重、图片圆角合成、时间戳/UE5 线性色、取色与主色聚类、图片格式互转压缩、CG 帧率时间码/分辨率、Base64/URL 编解码与强密码、Prompt / 参数片段库（`{{变量}}` 模板）
-- **右侧仪表盘**：实时时钟、三路容灾天气、春节倒计时、便签、今日待办、最近访问足迹
-- **数据中心**：JSON 备份导出/导入、浏览器 `bookmarks.html` 导入、Chrome 原生书签直读导入（可选权限）、重复网址扫描、四级死链体检、补全默认书签、重置前快照、恢复出厂 / 清空本机、脱敏诊断报告导出（合并 Service Worker 后台日志）、会话态 Token 开关
+- **右侧仪表盘**：紧凑概览（实时时钟 + 三路容灾天气 + 春节内联倒计时胶囊），下方首屏直接可见可操作的「今日待办」与「便签」两张独立卡片，最近访问足迹保留在顶栏浮层
+- **数据中心（4 页签）**：云同步 / 导入与备份 / 书签体检 / 维护与诊断四个水平分段页签（支持键盘左右切换）；涵盖 GitHub 同步配置、JSON 备份导出/导入、浏览器 `bookmarks.html` 导入、Chrome 原生书签直读导入（可选权限）、重复网址扫描、四级死链体检、补全默认书签、重置前快照、恢复默认 / 清空本机、脱敏诊断报告导出（合并 Service Worker 后台日志）、会话态 Token 开关
 - **多维标签**：书签支持最多 8 个 `#Tag`，点击卡片标签或搜索 `#UE5` 即可跨空间聚合筛选
 - **Liquid Glass 交互层（v12.3）**：Chromium 原生 SVG 位移图实时折射（`backdrop-filter: url(#filter)`，按尺寸缓存位移图与滤镜，非 Chromium / 减少动效 / 降低透明度自动降级）；空间 Dock 与搜索引擎分段胶囊的玻璃透镜指示器（弹簧过冲）；玻璃开关/滑块按压膨胀与欠阻尼回弹；弹窗/命令面板/浮层弹簧进出场；破坏性滑动确认条（WebGL2 透镜低色散、静止零 rAF，降级安全，零依赖）
 - **图标与视觉（v12.2）**：`js/shared/svg-icons.js` 内联 SVG 图标库（Phosphor 风格 1.5px 描边 + Simple Icons 品牌兜底，<15KB），界面清零系统 Emoji；表面明度分层（侧栏/仪表盘去描边与阴影）、强调色收敛为单色、等宽数字与实体键帽徽标、书签 Favicon 统一底衬
-- **工程纵深（v13.0）**：统一 `ws_schema_version` 顺序迁移管线（失败自动回滚）；图标按当前视图按需从 IndexedDB 读取 + LRU 上限 200；`main.js` / `background.js` 按职责域拆分为子模块；最近 50 条本地诊断环形日志与脱敏报告导出（页面 + 后台合并排序、保留最新 100 条）；可选「仅当前会话保存 Token」（`chrome.storage.session`，后台严格隔离、不回退本地残留 Token）；跨端同步多上下文 Mock E2E
+- **工程纵深（v13.0 / v13.1）**：统一 `ws_schema_version` 顺序迁移管线（失败自动回滚）；图标按当前视图按需从 IndexedDB 读取 + LRU 上限 200，首屏渲染前预热当前空间前 18 个自定义图标（60ms 短超时）；`main.js` / `background.js` 按职责域拆分为子模块；`liquid-glass.js` 拆分为 `glass/refraction.js` / `controls.js` / `lens-webgl.js`（WebGL2 透镜按需动态 import，常规首页不加载），隐藏浮层 `inert` 回归 `ui-utils.js` 基础层；访问频次与最近足迹使用独立遥测键 `ws_v13_visit_stats`，点击书签不修改 `bookmarks`、不触发云同步；最近 50 条本地诊断环形日志与脱敏报告导出（页面 + 后台合并排序、保留最新 100 条）；可选「仅当前会话保存 Token」（`chrome.storage.session`，后台严格隔离、不回退本地残留 Token）；跨端同步多上下文 Mock E2E
 - **可访问性**：HIG 对比度达标主题色、浅/深色弱化文本对比度修正、统一 `:focus-visible` 焦点环、触屏 44×44 命中区、`prefers-reduced-motion/transparency/contrast` 降级
 
 ## 安装
@@ -52,21 +52,21 @@
 ## 开发与测试
 
 ```bash
-npm test               # node:test 单元测试 + CSS 类名静态校验（89 例，零依赖）
+npm test               # node:test 单元测试 + CSS 类名静态校验（99 例，零依赖）
 npm install            # 安装 devDependencies（eslint / prettier / playwright-core）
 npm run lint           # ESLint 9（0 error / 0 warning）
 npx playwright-core install chromium   # 首次运行 E2E 前安装 Chrome for Testing
 npm run test:e2e       # Playwright + node:test 扩展冒烟套件（5 项，tests/e2e/extension.smoke.spec.mjs）
-npm run test:e2e:smoke # Playwright 扩展全量冒烟（31 项，scripts/e2e-smoke.mjs）
+npm run test:e2e:smoke # Playwright 扩展全量冒烟（40 项，scripts/e2e-smoke.mjs）
 npm run test:e2e:sync  # 跨端同步多上下文 Mock E2E（A/B 双 Profile + 拦截 Gist API）
 npm run capture:ui     # 生成 6 张 2x 视觉复审截图到 .workbuddy-ai/screenshots/
 npm run release:check  # 发版前校验：版本一致性 / Release 白名单 / manifest 引用
 ```
 
 - 扩展本体无构建步骤：修改后在 `chrome://extensions` 重新加载即可
-- 单元测试覆盖 `net.js`（合并/墓碑/待办/Prompt/Gist 拆装/图标哈希）、`url-utils.js`、`pinyin.js`、`zip-store.js`、`search.js`（含 `#tag` 检索）、`icon-db.js` 与图标迁移/懒加载、`bookmarks-html.js`、`tags.js`、`prompt-library.js`（模板变量）、`command-palette.js`、`liquid-glass.js`（弹簧物理）、`svg-icons.test.js`（图标规范/体积/ZWJ Emoji 前缀/默认空间与工具图标）、`liquid-glass.test.js`（弹簧物理 + 位移图像素/缓存键）、`migrations.test.js`（顺序迁移/失败回滚/旧标志基线）、`diagnostics.test.js`（50 条环形缓冲 + Token/Gist/URL 脱敏 + 页面/后台日志合并与 100 条上限）、`session-token.test.js`（chrome.storage.session / sessionStorage 降级 + `resolveBackgroundToken` 会话态严格隔离）与 `css-classes.test.mjs`（HTML 与 `js/app/**/*.js` 静态类名 ↔ CSS 定义、幽灵类名扫描、Liquid Glass 类名、设计令牌、无障碍媒体查询）
-- E2E 冒烟覆盖：Service Worker 启动、Schema 迁移版本与旧标志清理、首屏渲染与零 Emoji/图标水合、主题切换、站内搜索/空状态、命令面板（书签/工具/`>` 指令）、工具箱懒加载、玻璃滑块/开关、SVG 折射滤镜与 Dock 透镜指示器、Prompt 变量模板、破坏性弹窗滑动确认条（确认按钮隐藏、WebGL2 透镜启用或降级、静止停帧）、隐藏浮层 `inert`、数据中心滚动渐隐与会话态 Token / 诊断导出入口、`prefers-reduced-motion` 命中、零页面错误
-- 跨端同步 Mock E2E 覆盖：A/B 双持久化 Profile 首次创建 Gist → 拉取基线 → 冲突横幅 → 合并两边 → 墓碑防复活 → 图标哈希跳过 → 500 重试退避与恢复清零；并验证会话态 Token 与脱敏诊断报告导出（含 `context: 'page' | 'background'` 合并日志、后台同步记录、≤100 条上限且全文无明文 Token）
+- 单元测试覆盖 `net.js`（合并/墓碑/待办/Prompt/Gist 拆装/图标哈希）、`url-utils.js`、`pinyin.js`、`zip-store.js`、`search.js`（含 `#tag` 检索）、`icon-db.js` 与图标迁移/懒加载、`bookmarks-html.js`、`tags.js`、`prompt-library.js`（模板变量）、`command-palette.js`、`liquid-glass.js`（弹簧物理）、`svg-icons.test.js`（图标规范/体积/ZWJ Emoji 前缀/默认空间与工具图标）、`liquid-glass.test.js`（弹簧物理 + 位移图像素/缓存键）、`glass-modules.test.js`（门面导出兼容、子模块行数红线、WebGL2 动态加载守卫）、`visit-stats.test.js`（访问遥测隔离与同步零触发）、`migrations.test.js`（顺序迁移/失败回滚/旧标志基线）、`diagnostics.test.js`（50 条环形缓冲 + Token/Gist/URL 脱敏 + 页面/后台日志合并与 100 条上限）、`session-token.test.js`（chrome.storage.session / sessionStorage 降级 + `resolveBackgroundToken` 会话态严格隔离）与 `css-classes.test.mjs`（HTML 与 `js/app/**/*.js` 静态类名 ↔ CSS 定义、幽灵类名扫描、Liquid Glass 类名、设计令牌、无障碍媒体查询）
+- E2E 冒烟覆盖：Service Worker 启动、Schema 迁移版本与旧标志清理、首屏渲染与零 Emoji/图标水合、左栏去重与计数口径、右栏待办/便签首屏可见、⌘K 入口与筛选按钮空闲态、主题切换、站内搜索/空状态、命令面板（书签/工具/`>` 指令）、工具箱懒加载、玻璃滑块/开关、SVG 折射滤镜与 Dock 透镜指示器、常规首页不加载 WebGL2 透镜模块且滑动确认按需加载、Prompt 变量模板、破坏性弹窗滑动确认条（确认按钮隐藏、WebGL2 透镜启用或降级、静止停帧）、隐藏浮层 `inert`、数据中心 4 页签与键盘切换、滚动渐隐与会话态 Token / 诊断导出入口、`prefers-reduced-motion` 命中、零页面错误
+- 跨端同步 Mock E2E 覆盖：A/B 双持久化 Profile 首次创建 Gist → 拉取基线 → 冲突横幅 → 合并两边（含 `truncated` + `raw_url` 补拉）→ 墓碑防复活 → 图标哈希跳过 → 点击书签不触发云推送 → 500 重试退避与恢复清零；并验证会话态 Token 与脱敏诊断报告导出（含 `context: 'page' | 'background'` 合并日志、后台同步记录、≤100 条上限且全文无明文 Token）
 - GitHub Actions：`CI` 在 Push / PR 时运行单测 + Release 校验 + Lint + E2E 三个 job；推送 `v*` 标签自动校验白名单、打包扩展 zip 并发布 Release
 
 ## 目录结构
@@ -85,7 +85,8 @@ js/
     ├── migrations.js      应用级 Schema 迁移步骤（v1 图标 / v2 集合规范化 / v3 同步元数据）
     ├── session-token.js   会话态 Token 存储（chrome.storage.session）
     ├── state / storage / sync / render / search / icons / icon-db / telemetry / dnd / ui-utils / zip-store
-    ├── liquid-glass.js   液态玻璃交互引擎（弹簧按钮/开关/滑块/分段标签/滑动确认+WebGL2 透镜）
+    ├── liquid-glass.js   液态玻璃统一门面（<150 行）
+    ├── glass/            refraction.js（SVG 折射引擎）· controls.js（弹簧/按钮/标签/Dock/开关滑块）· lens-webgl.js（滑动确认 + WebGL2 透镜，按需懒加载）
     ├── command-palette.js 全局命令面板
     ├── tools.js            工具箱路由（动态 import 懒加载）
     ├── tools/              9 个工具子模块 + shared.js
@@ -99,6 +100,6 @@ tests/e2e/              extension.smoke.spec.mjs（扩展冒烟套件）· sync-
 
 ## 数据与存储
 
-- 所有数据保存在 `chrome.storage.local`（键前缀 `ws_v10_*` / `ws_v11_*`，以及 `ws_schema_version` 迁移版本与 `ws_v13_token_session_only` / `ws_v13_session_token` 会话态键）；网页降级模式使用 `localStorage`，会话态 Token 使用 `chrome.storage.session`（无此 API 时降级 `sessionStorage`）
+- 所有数据保存在 `chrome.storage.local`（键前缀 `ws_v10_*` / `ws_v11_*`，以及 `ws_schema_version` 迁移版本、`ws_v13_token_session_only` / `ws_v13_session_token` 会话态键、`ws_v13_visit_stats` 独立访问遥测键）；网页降级模式使用 `localStorage`，会话态 Token 使用 `chrome.storage.session`（无此 API 时降级 `sessionStorage`）
 - 版本号单一真源：`manifest.json`，代码内通过 `getAppVersion()` 读取
 - 书签去重/同步主键为规范化 URL（自动忽略 `www.`、末尾斜杠大小写及 `utm_*` / `fbclid` / `gclid` 等追踪参数）

@@ -58,5 +58,5 @@ test('searchBookmarksWeighted 支持 #tag 跨空间聚合与多标签 AND', () =
 
 test('getAppVersion 网页环境回退到常量', () => {
   assert.equal(getAppVersion(), FALLBACK_VERSION);
-  assert.equal(FALLBACK_VERSION, '13.0.0');
+  assert.equal(FALLBACK_VERSION, '13.1.0');
 });

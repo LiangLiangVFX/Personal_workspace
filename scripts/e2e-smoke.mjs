@@ -1,5 +1,5 @@
 /* ==========================================================================
-   v13.0.0 扩展冒烟测试（Playwright + Chrome for Testing，零构建）
+   v13.1.0 扩展冒烟测试（Playwright + Chrome for Testing，零构建）
    运行：npm run test:e2e
    环境变量：
      E2E_HEADED=1        以有头模式运行（默认无头新 headless，支持扩展）
@@ -64,7 +64,7 @@ async function main() {
 
     check('页面标题正确', (await page.title()).includes('个人效率工作台'), await page.title());
     const versionText = await page.locator('#appVersionBadge').textContent();
-    check('版本徽标为 v13.0', /v13\.0/.test(versionText || ''), versionText || '');
+    check('版本徽标为 v13.1', /v13\.1/.test(versionText || ''), versionText || '');
 
     const schemaInfo = await page.evaluate(() => new Promise(resolve => chrome.storage.local.get(['ws_schema_version', 'ws_v11_icon_migrated'], res => resolve(res))));
     check('Schema 迁移版本为 3 且旧标志位已清理', schemaInfo.ws_schema_version === 3 && !('ws_v11_icon_migrated' in schemaInfo), `schema=${schemaInfo.ws_schema_version}`);

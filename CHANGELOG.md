@@ -1,5 +1,27 @@
 # Changelog
 
+## v13.1.0 — 2026-12-18
+
+### Added
+- **Gist `truncated` + `raw_url` 补拉**：`js/shared/net.js` 新增 `resolveGistFileContent(file, { fetcher, signal })` 与 `isAllowedGistRawUrl()`；超过 1MB 被截断的主数据 / 图标文件自动拉取 `raw_url` 完整正文，默认不携带 `Authorization` 头避免 CORS 预检失败；仅允许 `https://gist.githubusercontent.com/` 与本地 Mock 域名，401/403/404 受控报错并写入诊断日志；页面同步与后台冲突比对统一接入
+- **独立访问遥测 `ws_v13_visit_stats`**：点击书签仅更新最近足迹与访问频次映射表，不再改写 `bookmarks`、不写入同步时间戳、不触发 `SYNC_PUSH` / 防抖云推送；`search.js` 与地址栏 omnibox 加权检索读取新键并兼容旧 `bm.visits` 字段；导出 / 导入 / 快照恢复 / 清空本机 / 恢复默认 / 清理历史同步维护该键
+- **首屏图标预热**：`preloadFirstScreenIcons()` 在首次渲染前预热当前空间前 18 个 `iconKey` 图标（60ms 短超时，不阻塞首屏），保持 LRU 上限 200，非首屏空间继续按需异步加载
+- **数据中心 4 页签**：弹窗顶部新增「云同步 / 导入与备份 / 书签体检 / 维护与诊断」水平分段页签（复用 Liquid Glass 指示器，支持 `← → / Home / End` 键盘切换与 `role="tablist/tab/tabpanel"` 语义），打开默认停留在云同步且首屏一屏完整展示
+
+### Changed
+- **`liquid-glass.js` 模块拆分与 WebGL2 懒加载**：拆分为 `js/app/glass/refraction.js`（208 行）/ `controls.js`（391 行）/ `lens-webgl.js`（374 行）+ 统一门面 `liquid-glass.js`（124 行），对外导出签名保持兼容；滑动确认条初始化时动态 `import('./glass/lens-webgl.js')`，常规打开首页零 WebGL 代码解析开销，加载失败无缝降级 CSS 玻璃球
+- **无障碍 `inert` 回归基础层**：`bindOverlayInert()` / `syncOverlayInert()` 从液态玻璃模块迁移至 `js/app/ui-utils.js` 并由 `bootstrap.js` 独立初始化，停用液态玻璃层仍保持隐藏弹窗焦点隔离
+- **空间导航去重与计数口径统一**：移除左栏底部重复的「空间分组直达」列表；首页左栏标题改为「全部书签」并展示书签总数，与顶部 Dock 的当前空间/置顶计数口径区分
+- **搜索区收口**：搜索框右侧新增可点击 `⌘K` 实体键帽按钮（打开命令面板），空输入时「筛选」按钮降级为中性样式、输入关键词或切外部引擎时恢复强调色；压缩搜索舱上下留白约 24–40px
+- **右侧仪表盘重排**：时钟/日期/天气/春节倒计时合并为紧凑概览（春节倒计时收敛为内联胶囊并保留倒计时天数与进度条）；「今日待办」与「便签」拆为两张独立卡片排在概览下方，1440×900 首屏无需滚动即可查看并操作
+- CI / Release 工作流升级 `actions/checkout@v5` / `actions/setup-node@v5`；`scripts/check-release.mjs` 增加 `js/app/glass/` 打包包含校验
+- 版本升至 `13.1.0`
+
+### Tests
+- 单测扩至 **99 例**：新增 `visit-stats.test.js`（访问遥测独立存储、不修改书签/不触发同步、旧 `visits` 字段兼容）、`glass-modules.test.js`（门面导出兼容、子模块行数红线、WebGL2 动态加载守卫）；补充 Gist truncated 补拉 / raw_url 白名单 / 401/403/404 报错、首屏图标限量预热、`css-classes.test.mjs` 页签与搜索按钮类名校验
+- 全量冒烟扩至 **40 项**：新增左栏去重与计数口径、右栏待办/便签首屏可见、⌘K 入口与筛选按钮空闲态、常规首页不加载 WebGL2 透镜模块且滑动确认按需加载、数据中心 4 页签与键盘切换
+- 跨端同步 Mock E2E 新增 `truncated + raw_url` 补拉断言（含 raw 请求无 Authorization 校验）与「点击书签不触发云推送」断言；会话态 Token / 诊断导出适配维护页签
+
 ## v13.0.0 — 2026-12-18
 
 ### Added
