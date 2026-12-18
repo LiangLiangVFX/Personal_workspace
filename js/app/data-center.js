@@ -15,6 +15,7 @@ import { showToast } from './ui-utils.js';
 import { populateSyncModalFields } from './sync.js';
 import { LINK_CHECK_ORIGINS, abortRunningLinkCheck } from './data/link-checker.js';
 import { icon } from '../shared/svg-icons.js';
+import { enhanceGlassTabs } from './liquid-glass.js';
 
 export {
   populateSelectGroups,
@@ -169,6 +170,53 @@ export async function refreshMaintenanceUI() {
   if (typeof requestAnimationFrame === 'function') requestAnimationFrame(updateDataCenterScrollFade);
 }
 
+const DC_TAB_IDS = ['sync', 'import', 'health', 'maintain'];
+let dcActiveTab = 'sync';
+let dcTabsApi = null;
+let dcTabsBound = false;
+
+export function activateDataCenterTab(tabId) {
+  const next = DC_TAB_IDS.includes(tabId) ? tabId : 'sync';
+  dcActiveTab = next;
+  const tabs = document.querySelectorAll('#dcTabs .dc-tab');
+  tabs.forEach(tab => {
+    const active = tab.getAttribute('data-dc-tab') === next;
+    tab.classList.toggle('dc-tab-active', active);
+    tab.setAttribute('aria-selected', String(active));
+    tab.setAttribute('tabindex', active ? '0' : '-1');
+  });
+  DC_TAB_IDS.forEach(id => {
+    document.getElementById(`dcPanel${id[0].toUpperCase()}${id.slice(1)}`)?.classList.toggle('hidden', id !== next);
+  });
+  if (dcTabsApi?.position) dcTabsApi.position();
+  if (typeof requestAnimationFrame === 'function') requestAnimationFrame(updateDataCenterScrollFade);
+  updateDataCenterScrollFade();
+}
+
+function bindDataCenterTabs() {
+  const container = document.getElementById('dcTabs');
+  if (!container || dcTabsBound) return;
+  dcTabsBound = true;
+  dcTabsApi = enhanceGlassTabs(container, { itemSelector: '.dc-tab', activeClass: 'dc-tab-active' });
+  container.addEventListener('click', e => {
+    const tab = e.target.closest('.dc-tab');
+    if (tab) activateDataCenterTab(tab.getAttribute('data-dc-tab'));
+  });
+  container.addEventListener('keydown', e => {
+    if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(e.key)) return;
+    e.preventDefault();
+    const idx = DC_TAB_IDS.indexOf(dcActiveTab);
+    let nextIdx = idx;
+    if (e.key === 'ArrowLeft') nextIdx = (idx - 1 + DC_TAB_IDS.length) % DC_TAB_IDS.length;
+    else if (e.key === 'ArrowRight') nextIdx = (idx + 1) % DC_TAB_IDS.length;
+    else if (e.key === 'Home') nextIdx = 0;
+    else if (e.key === 'End') nextIdx = DC_TAB_IDS.length - 1;
+    const nextTab = DC_TAB_IDS[nextIdx];
+    activateDataCenterTab(nextTab);
+    container.querySelector(`[data-dc-tab="${nextTab}"]`)?.focus();
+  });
+}
+
 let dcScrollFadeBound = false;
 
 export function updateDataCenterScrollFade() {
@@ -199,7 +247,9 @@ export function openDataCenterModal() {
   populateSyncModalFields();
   refreshMaintenanceUI();
   bindDataCenterScrollFade();
+  bindDataCenterTabs();
   document.getElementById('dataCenterModal')?.classList.remove('hidden');
+  activateDataCenterTab('sync');
   if (typeof requestAnimationFrame === 'function') requestAnimationFrame(updateDataCenterScrollFade);
   setTimeout(updateDataCenterScrollFade, 80);
 }

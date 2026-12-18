@@ -117,21 +117,14 @@ export function toggleRecentPopover(e) {
 export function switchNoteTab(tab, save = true) {
   state.currentNoteTab = tab === 'todo' ? 'todo' : 'memo';
   if (save) writeStoreInternal({ [KEYS.noteTab]: state.currentNoteTab });
+  // 便签与待办已拆分为两张独立卡片，首屏同时可见可操作
+  document.getElementById('memoPane')?.classList.remove('hidden');
+  document.getElementById('todoPane')?.classList.remove('hidden');
   const isMemo = state.currentNoteTab === 'memo';
-  document.getElementById('memoPane')?.classList.toggle('hidden', !isMemo);
-  document.getElementById('todoPane')?.classList.toggle('hidden', isMemo);
   const btnMemo = document.getElementById('tabBtnMemo');
   const btnTodo = document.getElementById('tabBtnTodo');
-  if (btnMemo) {
-    btnMemo.className = isMemo
-      ? 'px-2.5 py-1 rounded-lg text-[11px] font-bold theme-solid-bg text-white transition'
-      : 'px-2.5 py-1 rounded-lg text-[11px] font-semibold text-slate-500 dark:text-slate-300 hover:text-slate-800 dark:hover:text-white transition';
-  }
-  if (btnTodo) {
-    btnTodo.className = !isMemo
-      ? 'px-2.5 py-1 rounded-lg text-[11px] font-bold theme-solid-bg text-white transition flex items-center gap-1'
-      : 'px-2.5 py-1 rounded-lg text-[11px] font-semibold text-slate-500 dark:text-slate-300 hover:text-slate-800 dark:hover:text-white transition flex items-center gap-1';
-  }
+  if (btnMemo) btnMemo.classList.toggle('theme-solid-bg', isMemo);
+  if (btnTodo) btnTodo.classList.toggle('theme-solid-bg', !isMemo);
 }
 
 export function updateSaveStatusTimestamp(customText = '') {
@@ -161,7 +154,7 @@ export function renderTodoList() {
   if (!listEl) return;
 
   if (visible.length === 0) {
-    listEl.innerHTML = `<div class="py-6 text-center text-[11px] text-slate-400">暂无今日待办，输入内容按回车添加</div>`;
+    listEl.innerHTML = `<div class="py-2 text-center text-[11px] text-slate-400">暂无今日待办，输入内容按回车添加</div>`;
     return;
   }
   listEl.innerHTML = visible.map(t => `

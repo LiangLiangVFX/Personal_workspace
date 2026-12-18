@@ -3,7 +3,7 @@
    ========================================================================== */
 
 import { KEYS } from '../shared/constants.js';
-import { searchHandlers } from './app-runtime.js';
+import { commandPalette, searchHandlers } from './app-runtime.js';
 import { exportDiagnosticReport, openBookmarkModal, openDataCenterModal } from './data-center.js';
 import { toggleEditMode } from './dnd.js';
 import { promptAddGroup, switchSpace, toggleRightPanel } from './render.js';
@@ -66,6 +66,7 @@ export function bindShellEvents() {
   });
 
   // 2) 搜索舱右上角图标与弹窗
+  document.getElementById('searchCmdKBtn')?.addEventListener('click', () => commandPalette.open());
   document.getElementById('accentPopoverBtn')?.addEventListener('click', toggleAccentPopover);
   document.getElementById('accentColorPopover')?.addEventListener('click', e => {
     e.stopPropagation();

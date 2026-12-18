@@ -94,7 +94,7 @@ export function renderSidebarGroups() {
   if (!nav) return;
 
   const spObj = SPACES_CONFIG.find(s => s.id === state.currentSpace) || SPACES_CONFIG[0] || { id: 'home', name: '首页聚焦', virtual: true };
-  if (header) header.textContent = spObj.name;
+  if (header) header.textContent = state.currentSpace === 'home' ? '全部书签' : spObj.name;
   if (addBtn) addBtn.classList.toggle('hidden', !!spObj.virtual || !!spObj.isTools);
   if (dragTip) dragTip.classList.toggle('hidden', !state.isEditMode || !!spObj.isTools);
 
@@ -127,18 +127,8 @@ export function renderSidebarGroups() {
       `;
     }).join('');
 
-    html += `<div class="hidden lg:block pt-3 mt-2 border-t border-slate-200/60 dark:border-slate-800/80 px-1.5 text-[10px] font-bold text-slate-400 uppercase tracking-wider">空间分组直达</div>`;
-    SPACES_CONFIG.filter(s => !s.virtual && !s.isTools).forEach(sp => {
-      const spCount = state.bookmarks.filter(b => b.space === sp.id).length;
-      const dropAttr = state.isEditMode ? `data-drop-type="space" data-drop-space="${escapeHtml(sp.id)}"` : '';
-      html += `
-        <button type="button" data-nav-space="${escapeHtml(sp.id)}" data-nav-group="all" ${dropAttr} class="nav-btn hidden lg:flex w-full items-center justify-between gap-2 px-3 py-2 rounded-xl text-xs font-semibold text-slate-600 dark:text-slate-300 hover:bg-slate-200/60 dark:hover:bg-slate-800/70 border border-transparent transition-all">
-          <span class="flex items-center gap-2 truncate"><span class="nav-icon ico">${icon(sp.icon)}</span><span class="truncate">${escapeHtml(sp.name)}</span></span>
-          <span class="px-1.5 py-0.5 rounded-md text-[10px] font-mono bg-slate-200/70 dark:bg-slate-800 text-slate-500 dark:text-slate-400">${spCount}</span>
-        </button>
-      `;
-    });
   } else if (state.currentSpace === 'tools') {
+    if (header) header.textContent = '本地工具';
     if (badge) badge.textContent = BUILTIN_TOOLS.length;
     html = `
       <button type="button" data-nav-space="tools" data-nav-group="all" class="nav-btn shrink-0 w-auto lg:w-full flex items-center justify-between gap-2 px-3 py-2 rounded-xl text-xs font-bold theme-badge border transition-all">

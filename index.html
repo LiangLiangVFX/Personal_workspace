@@ -89,9 +89,9 @@
     <div class="flex-1 min-w-0 w-full flex flex-col gap-5">
 
       <!-- 1. 顶部全宽贯穿式搜索舱 -->
-      <section class="specular-card rounded-3xl p-5 sm:px-7 sm:py-5 relative w-full z-30">
+      <section class="specular-card rounded-3xl p-4 sm:px-6 sm:py-3.5 relative w-full z-30">
         <!-- 顶行：右上 4 枚纯图标按钮 -->
-        <div class="flex items-center justify-end gap-2 mb-2 relative z-30">
+        <div class="flex items-center justify-end gap-2 mb-1 relative z-30">
           <div class="flex items-center gap-2 shrink-0">
             <div class="relative">
               <button type="button" id="accentPopoverBtn" title="切换强调色" aria-label="切换强调色" class="icon-tool-btn">
@@ -134,7 +134,7 @@
 
         <div class="max-w-4xl mx-auto relative z-10">
           <!-- 搜索引擎切换胶囊 -->
-          <div class="flex items-center justify-center gap-1.5 sm:gap-2 mb-3.5 text-xs sm:text-[13px] flex-wrap" id="searchEngineTabs">
+          <div class="flex items-center justify-center gap-1.5 sm:gap-2 mb-2.5 text-xs sm:text-[13px] flex-wrap" id="searchEngineTabs">
             <button type="button" data-engine="local" class="engine-tab engine-tab-active"><span data-icon="search"></span><span>站内书签</span></button>
             <button type="button" data-engine="google" class="engine-tab"><span data-icon="google"></span><span>Google</span></button>
             <button type="button" data-engine="bing" class="engine-tab"><span data-icon="diamond"></span><span>Bing</span></button>
@@ -157,8 +157,9 @@
               >
               <div class="flex items-center gap-1.5 shrink-0 ml-2">
                 <button type="button" id="clearSearchBtn" aria-label="清空搜索" class="hidden w-7 h-7 rounded-lg hover:bg-slate-200/60 dark:hover:bg-slate-800 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 text-xs flex items-center justify-center transition"><span data-icon="x"></span></button>
-                <kbd class="hidden sm:inline-block text-[11px] font-mono text-slate-400 dark:text-slate-500 bg-slate-200/70 dark:bg-slate-800 border border-slate-300/60 dark:border-slate-700 px-2 py-1 rounded-lg">/</kbd>
-                <button type="submit" id="searchSubmitBtn" data-lg-pull="true" class="px-5 py-2 rounded-xl theme-solid-bg hover:opacity-90 active:scale-95 text-white text-xs sm:text-sm font-semibold transition-all shadow-sm">
+                <kbd class="hidden sm:inline-block keycap text-slate-400">/</kbd>
+                <button type="button" id="searchCmdKBtn" class="keycap search-cmdk-btn hidden sm:inline-flex" title="Ctrl/Cmd+K 命令面板 · / 站内聚焦" aria-label="打开全局命令面板">⌘K</button>
+                <button type="submit" id="searchSubmitBtn" data-lg-pull="true" class="search-submit-btn is-idle px-5 py-2 rounded-xl hover:opacity-90 active:scale-95 text-xs sm:text-sm font-semibold transition-all shadow-sm">
                   筛选
                 </button>
               </div>
@@ -166,7 +167,7 @@
           </form>
 
           <!-- 热门标签快筛栏 -->
-          <div id="hotFilterBar" class="flex items-center justify-center flex-wrap gap-1.5 mt-3 text-xs text-slate-400">
+          <div id="hotFilterBar" class="flex items-center justify-center flex-wrap gap-1.5 mt-2.5 text-xs text-slate-400">
             <span class="text-[11px] font-semibold text-slate-400 mr-1 inline-flex items-center gap-1"><span data-icon="flame"></span>常用筛选</span>
             <button type="button" data-quick-tag="UE5" class="quick-tag-btn"><span data-icon="game"></span> UE5</button>
             <button type="button" data-quick-tag="ComfyUI" class="quick-tag-btn"><span data-icon="bolt"></span> ComfyUI</button>
@@ -179,7 +180,7 @@
         </div>
 
         <!-- 方案二：搜索舱底部居中磨砂玻璃空间切换 Dock -->
-        <div class="mt-4 pt-3.5 border-t border-slate-200/70 dark:border-slate-800/80 flex justify-center relative z-10">
+        <div class="mt-3 pt-2.5 border-t border-slate-200/70 dark:border-slate-800/80 flex justify-center relative z-10">
           <div id="spaceDockBar" class="space-dock-shell inline-flex items-center gap-1 p-1.5 rounded-2xl max-w-full overflow-x-auto"></div>
         </div>
       </section>
@@ -214,152 +215,90 @@
           <div id="mainContent" class="space-y-8"></div>
         </main>
 
-        <!-- 右栏：实时状态仪表盘 -->
-        <aside id="rightTelemetryPanel" class="w-full lg:w-[292px] shrink-0 lg:sticky lg:top-5 flex flex-col gap-4 lg:mt-[46px] transition-all">
-          
-          <!-- 组件 1：本地实时时钟面板 -->
-          <div class="specular-card spotlight-card rounded-2xl p-4 relative overflow-hidden">
-            <div class="flex items-center justify-between mb-1">
+        <!-- 右栏：实时状态仪表盘（紧凑概览 + 待办 + 便签） -->
+        <aside id="rightTelemetryPanel" class="w-full lg:w-[292px] shrink-0 lg:sticky lg:top-5 flex flex-col gap-2 transition-all">
+
+          <!-- 组件 1：紧凑概览（时钟 + 天气 + 春节内联胶囊） -->
+          <div class="specular-card spotlight-card rounded-2xl p-3 relative overflow-hidden">
+            <div class="flex items-center justify-between gap-2 mb-1.5">
               <span class="text-[11px] font-bold uppercase tracking-wider theme-text flex items-center gap-1.5">
                 <span class="w-2 h-2 rounded-full bg-emerald-500 animate-ping"></span>
                 今日概览
               </span>
-              <span id="timeGreeting" class="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400">工作中</span>
-            </div>
-            <div class="my-2 flex items-baseline gap-1 font-mono tracking-tight">
-              <span id="clockHM" class="text-3xl sm:text-4xl font-extrabold text-slate-800 dark:text-white tabular-nums">00:00</span>
-              <span class="text-lg font-bold theme-text colon-blink">:</span>
-              <span id="clockSec" class="text-xl font-bold theme-text tabular-nums">00</span>
-            </div>
-            <div class="flex items-center justify-between text-xs text-slate-500 dark:text-slate-400 pt-2 border-t border-slate-200/60 dark:border-slate-800/80">
-              <span id="clockDate" class="font-medium">--年--月--日</span>
-              <span id="clockWeekday" class="font-semibold text-slate-700 dark:text-slate-300">星期-</span>
-            </div>
-          </div>
-
-          <!-- 组件 2：三路容灾实时天气与温度 -->
-          <div class="specular-card spotlight-card rounded-2xl p-4 relative overflow-hidden">
-            <div class="flex items-center justify-between mb-2">
               <div class="flex items-center gap-1.5">
-                <span class="text-xs font-bold text-slate-400 dark:text-slate-500 uppercase tracking-wider">实时天气</span>
-                <span id="weatherCityBadge" class="text-xs font-bold text-slate-700 dark:text-slate-200 bg-slate-100 dark:bg-slate-800 px-2 py-0.5 rounded-md cursor-pointer" title="点击刷新实时天气">北京</span>
+                <span id="timeGreeting" class="text-[10px] font-semibold px-1.5 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400">工作中</span>
+                <select id="citySelector" aria-label="选择天气城市" class="text-[10px] bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 rounded-lg px-1 py-0.5 border border-slate-200 dark:border-slate-700 cursor-pointer">
+                  <option value="auto">自动定位</option>
+                  <option value="39.9042,116.4074,北京" selected>北京</option>
+                  <option value="31.2304,121.4737,上海">上海</option>
+                  <option value="23.1291,113.2644,广州">广州</option>
+                  <option value="22.5431,114.0579,深圳">深圳</option>
+                  <option value="30.2741,120.1551,杭州">杭州</option>
+                  <option value="30.5728,104.0668,成都">成都</option>
+                  <option value="35.6762,139.6503,东京">东京</option>
+                </select>
               </div>
-              <select id="citySelector" class="text-[11px] bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 rounded-lg px-1.5 py-1 border border-slate-200 dark:border-slate-700 cursor-pointer">
-                <option value="auto">自动定位</option>
-                <option value="39.9042,116.4074,北京" selected>北京</option>
-                <option value="31.2304,121.4737,上海">上海</option>
-                <option value="23.1291,113.2644,广州">广州</option>
-                <option value="22.5431,114.0579,深圳">深圳</option>
-                <option value="30.2741,120.1551,杭州">杭州</option>
-                <option value="30.5728,104.0668,成都">成都</option>
-                <option value="35.6762,139.6503,东京">东京</option>
-              </select>
             </div>
 
-            <div class="flex items-center justify-between my-2">
-              <div class="flex items-center gap-3">
-                <div id="weatherIcon" class="text-4xl cursor-pointer text-slate-500 dark:text-slate-300" title="点击刷新实时天气" data-icon="cloud-sun"></div>
-                <div>
-                  <div class="flex items-start">
-                    <span id="weatherTemp" class="text-3xl font-extrabold font-mono tabular-nums text-slate-800 dark:text-white">--</span>
-                    <span class="text-sm font-bold theme-text mt-1">°C</span>
+            <div class="flex items-center justify-between gap-2">
+              <div class="min-w-0">
+                <div class="flex items-baseline gap-0.5 font-mono tracking-tight">
+                  <span id="clockHM" class="text-2xl font-extrabold text-slate-800 dark:text-white tabular-nums">00:00</span>
+                  <span class="text-base font-bold theme-text colon-blink">:</span>
+                  <span id="clockSec" class="text-base font-bold theme-text tabular-nums">00</span>
+                </div>
+                <div class="flex items-center gap-1.5 text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
+                  <span id="clockDate" class="font-medium">--年--月--日</span>
+                  <span class="text-slate-300 dark:text-slate-600">·</span>
+                  <span id="clockWeekday" class="font-semibold text-slate-700 dark:text-slate-300">星期-</span>
+                </div>
+              </div>
+              <div class="flex items-center gap-2 shrink-0">
+                <div id="weatherIcon" class="text-3xl cursor-pointer text-slate-500 dark:text-slate-300" title="点击刷新实时天气" data-icon="cloud-sun"></div>
+                <div class="text-right">
+                  <div class="flex items-start justify-end">
+                    <span id="weatherTemp" class="text-xl font-extrabold font-mono tabular-nums text-slate-800 dark:text-white">--</span>
+                    <span class="text-xs font-bold theme-text mt-0.5">°C</span>
                   </div>
-                  <div id="weatherDesc" class="text-xs font-semibold text-slate-500 dark:text-slate-400">正在同步气象数据...</div>
+                  <div id="weatherDesc" class="text-[10px] font-semibold text-slate-500 dark:text-slate-400 truncate max-w-[88px]">正在同步气象数据...</div>
+                  <span id="weatherCityBadge" class="text-[10px] font-bold text-slate-700 dark:text-slate-200 bg-slate-100 dark:bg-slate-800 px-1.5 py-0.5 rounded-md cursor-pointer" title="点击刷新实时天气">北京</span>
                 </div>
               </div>
             </div>
 
-            <div class="grid grid-cols-3 gap-1.5 pt-2.5 mt-1 border-t border-slate-200/60 dark:border-slate-800/80 text-[11px] text-center">
-              <div class="bg-slate-100/70 dark:bg-slate-800/50 rounded-lg py-1 px-1.5">
-                <div class="text-slate-400">体感</div>
-                <div id="weatherFeels" class="font-mono font-bold text-slate-700 dark:text-slate-200">--°</div>
+            <div class="flex items-center justify-between gap-2 mt-2 pt-2 border-t border-slate-200/60 dark:border-slate-800/80 text-[10px] text-slate-500 dark:text-slate-400">
+              <span>体感 <b id="weatherFeels" class="font-mono font-bold text-slate-700 dark:text-slate-200">--°</b></span>
+              <span>湿度 <b id="weatherHumid" class="font-mono font-bold text-cyan-500">--%</b></span>
+              <span>风速 <b id="weatherWind" class="font-mono font-bold text-emerald-500">--km/h</b></span>
+            </div>
+
+            <!-- 春节倒计时：紧凑内联胶囊 -->
+            <div class="mt-2 pt-2 border-t border-slate-200/60 dark:border-slate-800/80">
+              <div class="flex items-center justify-between gap-1.5 text-[10px]">
+                <span class="inline-flex items-center gap-1 min-w-0"><span data-icon="sparkle"></span><span id="cnyTitle" class="font-extrabold cny-title-grad truncate">春节倒计时</span></span>
+                <span class="font-mono font-semibold text-slate-600 dark:text-slate-300 whitespace-nowrap"><span id="cnyDays" class="text-rose-500 dark:text-rose-400 font-bold">000</span>天 <span id="cnyHours">00</span>:<span id="cnyMinutes">00</span>:<span id="cnySeconds" class="text-amber-500">00</span></span>
+                <span id="cnyTargetDate" class="text-[9px] font-mono px-1.5 py-0.5 rounded-full bg-rose-500/10 text-rose-500 dark:text-rose-400 border border-rose-500/20 whitespace-nowrap">农历正月初一</span>
               </div>
-              <div class="bg-slate-100/70 dark:bg-slate-800/50 rounded-lg py-1 px-1.5">
-                <div class="text-slate-400">湿度</div>
-                <div id="weatherHumid" class="font-mono font-bold text-cyan-500">--%</div>
-              </div>
-              <div class="bg-slate-100/70 dark:bg-slate-800/50 rounded-lg py-1 px-1.5">
-                <div class="text-slate-400">风速</div>
-                <div id="weatherWind" class="font-mono font-bold text-emerald-500">--km/h</div>
+              <div class="flex items-center gap-2 mt-1">
+                <span id="cnyProgressText" class="text-[10px] text-slate-400 font-mono whitespace-nowrap">年度周期已推进 --%</span>
+                <div class="flex-1 h-1 bg-slate-200 dark:bg-slate-800 rounded-full overflow-hidden">
+                  <div id="cnyProgressBar" class="h-full cny-progress-fill rounded-full transition-all duration-500"></div>
+                </div>
               </div>
             </div>
           </div>
 
-          <!-- 组件 3：春节秒级倒计时卡片 -->
-          <div class="specular-card spotlight-card rounded-2xl p-4 relative overflow-hidden border-rose-500/20 dark:border-rose-500/25">
-            <div class="cny-glow pointer-events-none"></div>
-
-            <div class="flex items-center justify-between mb-2.5">
+          <!-- 组件 2：今日待办（首屏直接可见可操作） -->
+          <div class="specular-card spotlight-card rounded-2xl p-3 relative overflow-hidden">
+            <div class="flex items-center justify-between gap-2 mb-1.5">
               <div class="flex items-center gap-1.5">
-                <span class="text-base" data-icon="sparkle"></span>
-                <span id="cnyTitle" class="text-xs font-extrabold cny-title-grad">春节倒计时</span>
+                <span class="w-7 h-7 rounded-lg bg-amber-500/12 text-amber-500 flex items-center justify-center"><span data-icon="check-circle"></span></span>
+                <span class="text-xs font-extrabold">今日待办</span>
+                <span id="todoPendingBadge" class="hidden px-1.5 py-0.2 rounded-full text-[9px] font-mono bg-amber-500/20 text-amber-500">0</span>
               </div>
-              <span id="cnyTargetDate" class="text-[10px] font-mono px-2 py-0.5 rounded-full bg-rose-500/10 text-rose-500 dark:text-rose-400 border border-rose-500/20">农历正月初一</span>
+              <span id="todoStatsText" class="text-[10px] font-mono text-slate-400">0 / 0 完成</span>
             </div>
-
-            <div class="grid grid-cols-4 gap-1.5 my-2 text-center">
-              <div class="cny-day-box rounded-xl py-2 px-1">
-                <div id="cnyDays" class="text-xl font-extrabold font-mono tabular-nums text-rose-500 dark:text-rose-400">000</div>
-                <div class="text-[10px] text-slate-400 font-medium mt-0.5">天</div>
-              </div>
-              <div class="cny-unit-box rounded-xl py-2 px-1">
-                <div id="cnyHours" class="text-xl font-extrabold font-mono tabular-nums text-slate-800 dark:text-slate-100">00</div>
-                <div class="text-[10px] text-slate-400 font-medium mt-0.5">时</div>
-              </div>
-              <div class="cny-unit-box rounded-xl py-2 px-1">
-                <div id="cnyMinutes" class="text-xl font-extrabold font-mono tabular-nums text-slate-800 dark:text-slate-100">00</div>
-                <div class="text-[10px] text-slate-400 font-medium mt-0.5">分</div>
-              </div>
-              <div class="cny-unit-box rounded-xl py-2 px-1">
-                <div id="cnySeconds" class="text-xl font-extrabold font-mono tabular-nums text-amber-500">00</div>
-                <div class="text-[10px] text-slate-400 font-medium mt-0.5">秒</div>
-              </div>
-            </div>
-
-            <div class="mt-3 space-y-1">
-              <div class="flex justify-between text-[11px] text-slate-400">
-                <span>距离新春团圆</span>
-                <span id="cnyProgressText" class="font-mono text-rose-400 font-semibold">实时同步中</span>
-              </div>
-              <div class="w-full h-1.5 bg-slate-200 dark:bg-slate-800 rounded-full overflow-hidden">
-                <div id="cnyProgressBar" class="h-full cny-progress-fill rounded-full transition-all duration-500"></div>
-              </div>
-            </div>
-          </div>
-
-          <!-- 组件 4：便签 + 今日待办 双标签卡片 -->
-          <div class="specular-card spotlight-card rounded-2xl p-4 relative overflow-hidden border-amber-500/20">
-            <div class="flex items-center justify-between gap-2 mb-2.5 relative z-10">
-              <div class="inline-flex items-center gap-1 p-0.5 rounded-xl bg-slate-100 dark:bg-slate-800/90 border border-slate-200/70 dark:border-slate-700/70">
-                <button type="button" id="tabBtnMemo" class="px-2.5 py-1 rounded-lg text-[11px] font-bold theme-solid-bg text-white transition inline-flex items-center gap-1"><span data-icon="note"></span> 便签</button>
-                <button type="button" id="tabBtnTodo" class="px-2.5 py-1 rounded-lg text-[11px] font-semibold text-slate-500 dark:text-slate-300 hover:text-slate-800 dark:hover:text-white transition flex items-center gap-1">
-                  <span class="inline-flex items-center gap-1"><span data-icon="check-circle"></span> 待办</span>
-                  <span id="todoPendingBadge" class="hidden px-1.5 py-0.2 rounded-full text-[9px] font-mono bg-amber-500/20 text-amber-500">0</span>
-                </button>
-              </div>
-              <span id="memoSaveStatus" class="text-[10px] font-mono text-emerald-500 bg-emerald-500/10 px-2 py-0.5 rounded-full">自动保存</span>
-            </div>
-
-            <!-- 标签 A：便签 -->
-            <div id="memoPane" class="relative z-10">
-              <textarea
-                id="quickMemoArea"
-                rows="5"
-                placeholder="记录 UE5 参数、Prompt 或临时想法（自动保存）..."
-                class="w-full p-2.5 rounded-xl bg-amber-50/50 dark:bg-slate-900/80 border border-amber-200/70 dark:border-slate-700/80 text-xs text-slate-700 dark:text-slate-200 placeholder-slate-400 dark:placeholder-slate-500 leading-relaxed focus:outline-none focus:border-amber-400 transition resize-y"
-              ></textarea>
-              <div class="flex items-center justify-between mt-2.5 pt-2 border-t border-slate-200/60 dark:border-slate-800/80 text-[11px]">
-                <span id="memoCharCount" class="font-mono text-slate-400">0 字</span>
-                <div class="flex items-center gap-1.5">
-                  <button type="button" id="insertMemoTimeBtn" class="px-2 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300 font-medium transition">+时间</button>
-                  <button type="button" id="copyMemoBtn" class="px-2 py-1 rounded-lg bg-slate-100 hover:bg-indigo-500 hover:text-white dark:bg-slate-800 dark:hover:bg-indigo-600 text-slate-600 dark:text-slate-300 font-medium transition">复制</button>
-                  <button type="button" id="clearMemoBtn" class="px-2 py-1 rounded-lg bg-slate-100 hover:bg-rose-500 hover:text-white dark:bg-slate-800 dark:hover:bg-rose-600 text-slate-500 dark:text-slate-400 font-medium transition">清空</button>
-                </div>
-              </div>
-            </div>
-
-            <!-- 标签 B：今日待办清单 -->
-            <div id="todoPane" class="hidden relative z-10 space-y-2.5">
+            <div id="todoPane" class="relative z-10 space-y-2">
               <form id="todoForm" class="flex gap-1.5">
                 <input
                   type="text"
@@ -369,10 +308,36 @@
                 >
                 <button type="submit" class="px-2.5 py-1.5 rounded-xl theme-solid-bg text-white text-xs font-bold shrink-0 hover:opacity-90 transition">＋</button>
               </form>
-              <div id="todoList" class="max-h-[144px] min-h-[96px] overflow-y-auto space-y-1 pr-0.5"></div>
-              <div class="flex items-center justify-between pt-2 border-t border-slate-200/60 dark:border-slate-800/80 text-[11px]">
-                <span id="todoStatsText" class="font-mono text-slate-400">0 / 0 完成</span>
+              <div id="todoList" class="max-h-[88px] min-h-[36px] overflow-y-auto space-y-1 pr-0.5"></div>
+              <div class="flex items-center justify-end pt-1.5 border-t border-slate-200/60 dark:border-slate-800/80 text-[11px]">
                 <button type="button" id="clearDoneTodosBtn" class="px-2 py-0.5 rounded-lg bg-slate-100 hover:bg-rose-500 hover:text-white dark:bg-slate-800 dark:hover:bg-rose-600 text-slate-500 dark:text-slate-400 font-medium transition">清理已完成</button>
+              </div>
+            </div>
+          </div>
+
+          <!-- 组件 3：便签（首屏直接可见可操作） -->
+          <div class="specular-card spotlight-card rounded-2xl p-3 relative overflow-hidden">
+            <div class="flex items-center justify-between gap-2 mb-1.5">
+              <div class="flex items-center gap-1.5">
+                <span class="w-7 h-7 rounded-lg bg-amber-500/12 text-amber-500 flex items-center justify-center"><span data-icon="note"></span></span>
+                <span class="text-xs font-extrabold">便签</span>
+              </div>
+              <span id="memoSaveStatus" class="text-[10px] font-mono text-emerald-500 bg-emerald-500/10 px-2 py-0.5 rounded-full">自动保存</span>
+            </div>
+            <div id="memoPane" class="relative z-10">
+              <textarea
+                id="quickMemoArea"
+                rows="2"
+                placeholder="记录 UE5 参数、Prompt 或临时想法（自动保存）..."
+                class="w-full p-2.5 rounded-xl bg-amber-50/50 dark:bg-slate-900/80 border border-amber-200/70 dark:border-slate-700/80 text-xs text-slate-700 dark:text-slate-200 placeholder-slate-400 dark:placeholder-slate-500 leading-relaxed focus:outline-none focus:border-amber-400 transition resize-y"
+              ></textarea>
+              <div class="flex items-center justify-between mt-1.5 pt-1 border-t border-slate-200/60 dark:border-slate-800/80 text-[11px]">
+                <span id="memoCharCount" class="font-mono text-slate-400">0 字</span>
+                <div class="flex items-center gap-1.5">
+                  <button type="button" id="insertMemoTimeBtn" class="px-2 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300 font-medium transition">+时间</button>
+                  <button type="button" id="copyMemoBtn" class="px-2 py-1 rounded-lg bg-slate-100 hover:bg-indigo-500 hover:text-white dark:bg-slate-800 dark:hover:bg-indigo-600 text-slate-600 dark:text-slate-300 font-medium transition">复制</button>
+                  <button type="button" id="clearMemoBtn" class="px-2 py-1 rounded-lg bg-slate-100 hover:bg-rose-500 hover:text-white dark:bg-slate-800 dark:hover:bg-rose-600 text-slate-500 dark:text-slate-400 font-medium transition">清空</button>
+                </div>
               </div>
             </div>
           </div>
@@ -539,142 +504,165 @@
     </div>
   </div>
 
-  <!-- ==================== 弹窗 3：数据与云端同步中心 ==================== -->
+  <!-- ==================== 弹窗 3：数据与云端同步中心（4 页签） ==================== -->
   <div id="dataCenterModal" class="modal-backdrop hidden">
-    <div class="specular-card rounded-2xl max-w-md w-full p-6 shadow-2xl border border-slate-200 dark:border-slate-700 space-y-3 max-h-[90vh] flex flex-col">
+    <div class="specular-card rounded-2xl max-w-md w-full p-5 shadow-2xl border border-slate-200 dark:border-slate-700 space-y-2.5 max-h-[90vh] flex flex-col">
       <div class="flex justify-between items-center shrink-0">
         <h3 class="text-base font-bold flex items-center gap-2"><span data-icon="folder-open"></span><span>数据与云端同步中心</span></h3>
         <button type="button" id="closeDataCenterModalBtn" class="modal-close-btn" aria-label="关闭"><span data-icon="x"></span></button>
       </div>
 
+      <div class="p-2.5 rounded-xl bg-slate-100/80 dark:bg-slate-800/70 text-[11px] space-y-1 shrink-0">
+        <div class="flex justify-between"><span class="text-slate-400">当前书签总数</span><span id="dcTotalCount" class="font-mono font-bold theme-text">168</span></div>
+        <div class="flex justify-between"><span class="text-slate-400">数据持久化引擎</span><span id="storageStatusBadge" class="font-mono font-semibold text-emerald-500">Chrome 扩展本地存储</span></div>
+        <div class="flex justify-between"><span class="text-slate-400">快捷收藏 / 地址栏直搜</span><span class="font-mono text-slate-500 dark:text-slate-400">右键 或 Alt+S · 地址栏 ws</span></div>
+      </div>
+
+      <!-- 4 个水平分段页签（Liquid Glass 指示器 + 键盘左右切换） -->
+      <div id="dcTabs" class="dc-tabs" role="tablist" aria-label="数据中心分区">
+        <button type="button" class="dc-tab dc-tab-active" role="tab" id="dcTabSync" data-dc-tab="sync" aria-controls="dcPanelSync" aria-selected="true">云同步</button>
+        <button type="button" class="dc-tab" role="tab" id="dcTabImport" data-dc-tab="import" aria-controls="dcPanelImport" aria-selected="false" tabindex="-1">导入与备份</button>
+        <button type="button" class="dc-tab" role="tab" id="dcTabHealth" data-dc-tab="health" aria-controls="dcPanelHealth" aria-selected="false" tabindex="-1">书签体检</button>
+        <button type="button" class="dc-tab" role="tab" id="dcTabMaintain" data-dc-tab="maintain" aria-controls="dcPanelMaintain" aria-selected="false" tabindex="-1">维护与诊断</button>
+      </div>
+
       <div class="dc-scroll-wrap">
-        <div id="dcScrollBody" class="dc-scroll-body pr-1 space-y-3">
-        <div class="p-3 rounded-xl bg-slate-100/80 dark:bg-slate-800/70 text-xs space-y-1">
-          <div class="flex justify-between"><span class="text-slate-400">当前书签总数</span><span id="dcTotalCount" class="font-mono font-bold theme-text">168</span></div>
-          <div class="flex justify-between"><span class="text-slate-400">数据持久化引擎</span><span id="storageStatusBadge" class="font-mono font-semibold text-emerald-500">Chrome 扩展本地存储</span></div>
-          <div class="flex justify-between"><span class="text-slate-400">快捷收藏 / 地址栏直搜</span><span class="font-mono text-slate-500 dark:text-slate-400">右键 或 Alt+S · 地址栏 ws</span></div>
-        </div>
+        <div id="dcScrollBody" class="dc-scroll-body pr-1 space-y-2.5">
 
-        <!-- GitHub 私有 Gist 跨设备自动同步区 -->
-        <div class="p-3.5 rounded-xl bg-slate-100/80 dark:bg-slate-800/60 border border-indigo-500/30 space-y-2.5 text-xs">
-          <div class="flex items-center justify-between gap-2">
-            <span class="font-bold flex items-center gap-1.5"><span data-icon="cloud"></span><span>GitHub 私有 Gist 云同步</span></span>
-            <span id="ghSyncStatusText" class="text-[10px] font-mono text-slate-400">未配置</span>
-          </div>
-
-          <div>
-            <label class="field-label">GitHub Token（推荐 Fine-grained PAT，仅授予 Gist 读写权限 · 输入自动保存）</label>
-            <input type="password" id="ghTokenInput" autocomplete="off" placeholder="粘贴 github_pat_... 或 ghp_..." class="field-input text-xs font-mono">
-          </div>
-
-          <div>
-            <div class="flex items-center justify-between mb-1">
-              <label class="field-label mb-0">Gist ID（首次上传留空自动创建）</label>
-              <button type="button" id="ghCopyGistIdBtn" class="text-[11px] font-semibold theme-text hover:underline">复制 ID</button>
-            </div>
-            <input type="text" id="ghGistIdInput" autocomplete="off" placeholder="A电脑上传后自动生成，填到B电脑即可互通" class="field-input text-xs font-mono">
-          </div>
-
-          <label class="flex items-center gap-2 text-[11px] font-semibold text-slate-600 dark:text-slate-300 cursor-pointer select-none">
-            <input type="checkbox" id="ghAutoSyncToggle" data-lg-switch checked class="rounded accent-indigo-600 w-3.5 h-3.5">
-            <span>后台补传 · 唤醒自动拉取 · 冲突合并</span>
-          </label>
-
-          <label class="flex items-center gap-2 text-[11px] font-semibold text-slate-600 dark:text-slate-300 cursor-pointer select-none">
-            <input type="checkbox" id="ghTokenSessionOnlyToggle" data-lg-switch class="rounded accent-indigo-600 w-3.5 h-3.5">
-            <span>仅当前会话保存 Token（关闭浏览器后清除）</span>
-          </label>
-
-          <div class="grid grid-cols-3 gap-1.5 pt-1">
-            <button type="button" id="ghSaveConfigBtn" class="py-1.5 px-2 rounded-xl bg-slate-200 dark:bg-slate-700 hover:opacity-90 font-semibold transition"><span data-icon="save"></span> 保存配置</button>
-            <button type="button" id="ghPushBtn" data-lg-pull="true" class="py-1.5 px-2 rounded-xl theme-solid-bg text-white hover:opacity-90 font-semibold transition"><span data-icon="arrow-up"></span> 立即上传</button>
-            <button type="button" id="ghPullBtn" class="py-1.5 px-2 rounded-xl bg-indigo-500/15 hover:bg-indigo-500 hover:text-white text-indigo-600 dark:text-indigo-300 border border-indigo-500/30 font-semibold transition"><span data-icon="arrow-down"></span> 立即拉取</button>
-          </div>
-        </div>
-
-        <!-- 本地 JSON 备份 / 恢复 / 重复网址与死链体检 -->
-        <div class="grid grid-cols-2 gap-2.5 text-xs">
-          <button type="button" id="dcExportBtn" class="p-3 rounded-xl bg-indigo-500/15 hover:bg-indigo-500 hover:text-white text-indigo-600 dark:text-indigo-300 font-bold border border-indigo-500/30 transition text-left space-y-1">
-            <div class="flex items-center gap-2"><span data-icon="upload"></span><span>导出 JSON 备份</span></div>
-            <div class="text-[10px] opacity-75 font-normal">含书签、便签、待办与偏好</div>
-          </button>
-          <label class="p-3 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 font-semibold transition text-left space-y-1 cursor-pointer">
-            <div class="flex items-center gap-2"><span data-icon="download"></span><span>导入恢复 JSON</span></div>
-            <div class="text-[10px] text-slate-400 font-normal">跨设备迁移或恢复历史备份</div>
-            <input type="file" id="importFile" accept=".json" class="hidden">
-          </label>
-          <label class="col-span-2 p-3 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 font-semibold transition text-left space-y-1 cursor-pointer">
-            <div class="flex items-center gap-2"><span data-icon="globe"></span><span>导入书签 HTML（bookmarks.html）</span></div>
-            <div class="text-[10px] text-slate-400 font-normal">支持 Chrome / Edge 导出的书签文件，自动按文件夹建组并跳过重复项</div>
-            <input type="file" id="bookmarksHtmlFile" accept=".html,.htm" class="hidden">
-          </label>
-          <button type="button" id="dcScanDupBtn" class="p-2.5 rounded-xl bg-amber-500/12 hover:bg-amber-500 hover:text-white text-amber-600 dark:text-amber-300 border border-amber-500/25 font-bold transition flex items-center justify-center gap-1">
-            <span data-icon="search"></span><span>重复网址检测</span>
-          </button>
-          <button type="button" id="dcCheckLinksBtn" class="p-2.5 rounded-xl bg-rose-500/10 hover:bg-rose-500 hover:text-white text-rose-600 dark:text-rose-300 border border-rose-500/20 font-bold transition flex items-center justify-center gap-1">
-            <span data-icon="stethoscope"></span><span>书签死链体检</span>
-          </button>
-        </div>
-
-        <div id="duplicateReportBox" class="hidden overflow-y-auto max-h-48 p-3 rounded-xl bg-slate-100/80 dark:bg-slate-900/70 border border-slate-200/70 dark:border-slate-700/70 text-xs space-y-2"></div>
-
-        <!-- 分层维护与重置管理（安全补全 + 轻度复位 + 折叠危险区） -->
-        <div class="p-3 rounded-xl bg-slate-100/80 dark:bg-slate-800/60 border border-slate-200/70 dark:border-slate-700/70 space-y-2.5 text-xs">
-          <div class="flex items-center justify-between">
-            <span class="font-bold flex items-center gap-1.5"><span data-icon="wrench"></span><span>书签补全与维护</span></span>
-            <span class="text-[10px] font-mono text-emerald-500">防误覆盖保护</span>
-          </div>
-
-          <div class="grid grid-cols-2 gap-2">
-            <button type="button" id="dcMergeDefaultBtn" class="p-2.5 rounded-xl bg-emerald-500/10 hover:opacity-90 text-emerald-500 border border-emerald-500/20 font-bold transition text-left space-y-1">
-              <div class="flex items-center gap-2"><span data-icon="sparkle"></span><span>补全默认书签</span></div>
-              <div class="text-[10px] text-slate-400 font-normal">仅增不删，保留自建内容</div>
-            </button>
-            <button type="button" id="dcResetUiBtn" class="p-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 border border-slate-200/60 dark:border-slate-700/60 font-semibold transition text-left space-y-1">
-              <div class="flex items-center gap-2"><span data-icon="palette"></span><span>重置界面与缓存</span></div>
-              <div class="text-[10px] text-slate-400 font-normal">恢复默认外观，不动书签</div>
-            </button>
-          </div>
-
-          <button type="button" id="dcImportChromeBmBtn" class="hidden w-full p-2.5 rounded-xl bg-indigo-500/10 hover:bg-indigo-500 hover:text-white text-indigo-600 dark:text-indigo-300 border border-indigo-500/25 font-bold transition text-left space-y-1">
-            <div class="flex items-center gap-2"><span data-icon="compass"></span><span>从当前 Chrome 导入书签</span></div>
-            <div class="text-[10px] opacity-75 font-normal">按需申请 bookmarks 权限，按文件夹建组，导入前可预览去重</div>
-          </button>
-
-          <button type="button" id="dcExportDiagBtn" class="w-full p-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 border border-slate-200/60 dark:border-slate-700/60 font-semibold transition text-left space-y-1">
-            <div class="flex items-center gap-2"><span data-icon="stethoscope"></span><span>导出诊断报告</span></div>
-            <div class="text-[10px] text-slate-400 font-normal">最近 50 条同步 / 存储 / 降级事件，自动脱敏 Token、Gist ID 与 URL 参数</div>
-          </button>
-
-          <button type="button" id="dcReleasePermBtn" class="hidden w-full py-2 px-3 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 border border-slate-200/60 dark:border-slate-700/60 font-semibold transition text-[11px]">
-            <span class="inline-flex items-center gap-1.5"><span data-icon="unlock"></span><span>释放敏感权限（全网探测 / 书签读取）</span></span>
-          </button>
-
-          <button type="button" id="dcRestoreSnapshotBtn" class="hidden w-full py-2 px-3 rounded-xl theme-solid-bg hover:opacity-90 text-white font-bold transition flex items-center justify-center gap-1.5">
-            <span data-icon="undo"></span><span id="dcRestoreSnapshotText">恢复重置前快照</span>
-          </button>
-
-          <div class="pt-1 border-t border-slate-200/60 dark:border-slate-700/60">
-            <button type="button" id="dcDangerToggleBtn" class="w-full py-1.5 px-2 rounded-lg text-[11px] font-semibold text-rose-500 hover:bg-rose-500/10 flex items-center justify-between transition">
-              <span class="inline-flex items-center gap-1"><span data-icon="warning"></span> 危险操作：恢复默认 / 清空本机</span>
-              <span id="dcDangerArrow" class="ico"><span data-icon="arrow-down"></span></span>
-            </button>
-
-            <div id="dcDangerBox" class="hidden mt-2 p-2.5 rounded-xl bg-rose-500/10 border border-rose-500/20 space-y-2">
-              <div class="text-[10px] text-rose-500 dark:text-rose-400 leading-relaxed">
-                <span data-icon="shield"></span> 执行前会自动备份本机快照，且<b>仅作用于本机，不会覆盖 GitHub 云端</b>。
+          <!-- 页签 1：云同步 -->
+          <div id="dcPanelSync" class="dc-tab-panel space-y-2.5" role="tabpanel" aria-labelledby="dcTabSync">
+            <div class="p-3.5 rounded-xl bg-slate-100/80 dark:bg-slate-800/60 border border-indigo-500/30 space-y-2.5 text-xs">
+              <div class="flex items-center justify-between gap-2">
+                <span class="font-bold flex items-center gap-1.5"><span data-icon="cloud"></span><span>GitHub 私有 Gist 云同步</span></span>
+                <span id="ghSyncStatusText" class="text-[10px] font-mono text-slate-400">未配置</span>
               </div>
+
+              <div>
+                <label class="field-label">GitHub Token（推荐 Fine-grained PAT，仅授予 Gist 读写权限 · 输入自动保存）</label>
+                <input type="password" id="ghTokenInput" autocomplete="off" placeholder="粘贴 github_pat_... 或 ghp_..." class="field-input text-xs font-mono">
+              </div>
+
+              <div>
+                <div class="flex items-center justify-between mb-1">
+                  <label class="field-label mb-0">Gist ID（首次上传留空自动创建）</label>
+                  <button type="button" id="ghCopyGistIdBtn" class="text-[11px] font-semibold theme-text hover:underline">复制 ID</button>
+                </div>
+                <input type="text" id="ghGistIdInput" autocomplete="off" placeholder="A电脑上传后自动生成，填到B电脑即可互通" class="field-input text-xs font-mono">
+              </div>
+
+              <label class="flex items-center gap-2 text-[11px] font-semibold text-slate-600 dark:text-slate-300 cursor-pointer select-none">
+                <input type="checkbox" id="ghAutoSyncToggle" data-lg-switch checked class="rounded accent-indigo-600 w-3.5 h-3.5">
+                <span>后台补传 · 唤醒自动拉取 · 冲突合并</span>
+              </label>
+
+              <label class="flex items-center gap-2 text-[11px] font-semibold text-slate-600 dark:text-slate-300 cursor-pointer select-none">
+                <input type="checkbox" id="ghTokenSessionOnlyToggle" data-lg-switch class="rounded accent-indigo-600 w-3.5 h-3.5">
+                <span>仅当前会话保存 Token（关闭浏览器后清除）</span>
+              </label>
+
+              <div class="grid grid-cols-3 gap-1.5 pt-1">
+                <button type="button" id="ghSaveConfigBtn" class="py-1.5 px-2 rounded-xl bg-slate-200 dark:bg-slate-700 hover:opacity-90 font-semibold transition"><span data-icon="save"></span> 保存配置</button>
+                <button type="button" id="ghPushBtn" data-lg-pull="true" class="py-1.5 px-2 rounded-xl theme-solid-bg text-white hover:opacity-90 font-semibold transition"><span data-icon="arrow-up"></span> 立即上传</button>
+                <button type="button" id="ghPullBtn" class="py-1.5 px-2 rounded-xl bg-indigo-500/15 hover:bg-indigo-500 hover:text-white text-indigo-600 dark:text-indigo-300 border border-indigo-500/30 font-semibold transition"><span data-icon="arrow-down"></span> 立即拉取</button>
+              </div>
+            </div>
+          </div>
+
+          <!-- 页签 2：导入与备份 -->
+          <div id="dcPanelImport" class="dc-tab-panel hidden space-y-2.5" role="tabpanel" aria-labelledby="dcTabImport">
+            <div class="grid grid-cols-2 gap-2.5 text-xs">
+              <button type="button" id="dcExportBtn" class="p-3 rounded-xl bg-indigo-500/15 hover:bg-indigo-500 hover:text-white text-indigo-600 dark:text-indigo-300 font-bold border border-indigo-500/30 transition text-left space-y-1">
+                <div class="flex items-center gap-2"><span data-icon="upload"></span><span>导出 JSON 备份</span></div>
+                <div class="text-[10px] opacity-75 font-normal">含书签、便签、待办与偏好</div>
+              </button>
+              <label class="p-3 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 font-semibold transition text-left space-y-1 cursor-pointer">
+                <div class="flex items-center gap-2"><span data-icon="download"></span><span>导入恢复 JSON</span></div>
+                <div class="text-[10px] text-slate-400 font-normal">跨设备迁移或恢复历史备份</div>
+                <input type="file" id="importFile" accept=".json" class="hidden">
+              </label>
+              <label class="col-span-2 p-3 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 font-semibold transition text-left space-y-1 cursor-pointer">
+                <div class="flex items-center gap-2"><span data-icon="globe"></span><span>导入书签 HTML（bookmarks.html）</span></div>
+                <div class="text-[10px] text-slate-400 font-normal">支持 Chrome / Edge 导出的书签文件，自动按文件夹建组并跳过重复项</div>
+                <input type="file" id="bookmarksHtmlFile" accept=".html,.htm" class="hidden">
+              </label>
+            </div>
+            <button type="button" id="dcImportChromeBmBtn" class="hidden w-full p-2.5 rounded-xl bg-indigo-500/10 hover:bg-indigo-500 hover:text-white text-indigo-600 dark:text-indigo-300 border border-indigo-500/25 font-bold transition text-left space-y-1">
+              <div class="flex items-center gap-2"><span data-icon="compass"></span><span>从当前 Chrome 导入书签</span></div>
+              <div class="text-[10px] opacity-75 font-normal">按需申请 bookmarks 权限，按文件夹建组，导入前可预览去重</div>
+            </button>
+          </div>
+
+          <!-- 页签 3：书签体检 -->
+          <div id="dcPanelHealth" class="dc-tab-panel hidden space-y-2.5" role="tabpanel" aria-labelledby="dcTabHealth">
+            <div class="grid grid-cols-2 gap-2.5 text-xs">
+              <button type="button" id="dcScanDupBtn" class="p-2.5 rounded-xl bg-amber-500/12 hover:bg-amber-500 hover:text-white text-amber-600 dark:text-amber-300 border border-amber-500/25 font-bold transition flex items-center justify-center gap-1">
+                <span data-icon="search"></span><span>重复网址检测</span>
+              </button>
+              <button type="button" id="dcCheckLinksBtn" class="p-2.5 rounded-xl bg-rose-500/10 hover:bg-rose-500 hover:text-white text-rose-600 dark:text-rose-300 border border-rose-500/20 font-bold transition flex items-center justify-center gap-1">
+                <span data-icon="stethoscope"></span><span>书签死链体检</span>
+              </button>
+            </div>
+            <div id="duplicateReportBox" class="hidden overflow-y-auto max-h-48 p-3 rounded-xl bg-slate-100/80 dark:bg-slate-900/70 border border-slate-200/70 dark:border-slate-700/70 text-xs space-y-2"></div>
+            <div class="p-2.5 rounded-xl bg-slate-100/70 dark:bg-slate-800/50 text-[10px] text-slate-500 dark:text-slate-400 leading-relaxed">
+              重复检测按规范化网址（忽略追踪参数）分组；死链体检会按需申请全网探测权限并分级标记结果。
+            </div>
+          </div>
+
+          <!-- 页签 4：维护与诊断 -->
+          <div id="dcPanelMaintain" class="dc-tab-panel hidden space-y-2.5" role="tabpanel" aria-labelledby="dcTabMaintain">
+            <div class="p-3 rounded-xl bg-slate-100/80 dark:bg-slate-800/60 border border-slate-200/70 dark:border-slate-700/70 space-y-2.5 text-xs">
+              <div class="flex items-center justify-between">
+                <span class="font-bold flex items-center gap-1.5"><span data-icon="wrench"></span><span>书签补全与维护</span></span>
+                <span class="text-[10px] font-mono text-emerald-500">防误覆盖保护</span>
+              </div>
+
               <div class="grid grid-cols-2 gap-2">
-                <button type="button" id="dcResetBtn" class="py-2 px-2.5 rounded-xl bg-rose-500/10 hover:bg-rose-500 hover:text-white text-rose-600 dark:text-rose-400 border border-rose-500/20 font-bold transition">
-                  <span data-icon="refresh"></span> 恢复默认
+                <button type="button" id="dcMergeDefaultBtn" class="p-2.5 rounded-xl bg-emerald-500/10 hover:opacity-90 text-emerald-500 border border-emerald-500/20 font-bold transition text-left space-y-1">
+                  <div class="flex items-center gap-2"><span data-icon="sparkle"></span><span>补全默认书签</span></div>
+                  <div class="text-[10px] text-slate-400 font-normal">仅增不删，保留自建内容</div>
                 </button>
-                <button type="button" id="dcClearAllBtn" class="py-2 px-2.5 rounded-xl bg-rose-500/10 hover:bg-rose-500 hover:text-white text-rose-600 dark:text-rose-400 border border-rose-500/20 font-bold transition">
-                  <span data-icon="broom"></span> 清空全部书签
+                <button type="button" id="dcResetUiBtn" class="p-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 border border-slate-200/60 dark:border-slate-700/60 font-semibold transition text-left space-y-1">
+                  <div class="flex items-center gap-2"><span data-icon="palette"></span><span>重置界面与缓存</span></div>
+                  <div class="text-[10px] text-slate-400 font-normal">恢复默认外观，不动书签</div>
                 </button>
+              </div>
+
+              <button type="button" id="dcExportDiagBtn" class="w-full p-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 border border-slate-200/60 dark:border-slate-700/60 font-semibold transition text-left space-y-1">
+                <div class="flex items-center gap-2"><span data-icon="stethoscope"></span><span>导出诊断报告</span></div>
+                <div class="text-[10px] text-slate-400 font-normal">最近 50 条同步 / 存储 / 降级事件，自动脱敏 Token、Gist ID 与 URL 参数</div>
+              </button>
+
+              <button type="button" id="dcReleasePermBtn" class="hidden w-full py-2 px-3 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 border border-slate-200/60 dark:border-slate-700/60 font-semibold transition text-[11px]">
+                <span class="inline-flex items-center gap-1.5"><span data-icon="unlock"></span><span>释放敏感权限（全网探测 / 书签读取）</span></span>
+              </button>
+
+              <button type="button" id="dcRestoreSnapshotBtn" class="hidden w-full py-2 px-3 rounded-xl theme-solid-bg hover:opacity-90 text-white font-bold transition flex items-center justify-center gap-1.5">
+                <span data-icon="undo"></span><span id="dcRestoreSnapshotText">恢复重置前快照</span>
+              </button>
+
+              <div class="pt-1 border-t border-slate-200/60 dark:border-slate-700/60">
+                <button type="button" id="dcDangerToggleBtn" class="w-full py-1.5 px-2 rounded-lg text-[11px] font-semibold text-rose-500 hover:bg-rose-500/10 flex items-center justify-between transition">
+                  <span class="inline-flex items-center gap-1"><span data-icon="warning"></span> 危险操作：恢复默认 / 清空本机</span>
+                  <span id="dcDangerArrow" class="ico"><span data-icon="arrow-down"></span></span>
+                </button>
+
+                <div id="dcDangerBox" class="hidden mt-2 p-2.5 rounded-xl bg-rose-500/10 border border-rose-500/20 space-y-2">
+                  <div class="text-[10px] text-rose-500 dark:text-rose-400 leading-relaxed">
+                    <span data-icon="shield"></span> 执行前会自动备份本机快照，且<b>仅作用于本机，不会覆盖 GitHub 云端</b>。
+                  </div>
+                  <div class="grid grid-cols-2 gap-2">
+                    <button type="button" id="dcResetBtn" class="py-2 px-2.5 rounded-xl bg-rose-500/10 hover:bg-rose-500 hover:text-white text-rose-600 dark:text-rose-400 border border-rose-500/20 font-bold transition">
+                      <span data-icon="refresh"></span> 恢复默认
+                    </button>
+                    <button type="button" id="dcClearAllBtn" class="py-2 px-2.5 rounded-xl bg-rose-500/10 hover:bg-rose-500 hover:text-white text-rose-600 dark:text-rose-400 border border-rose-500/20 font-bold transition">
+                      <span data-icon="broom"></span> 清空全部书签
+                    </button>
+                  </div>
+                </div>
               </div>
             </div>
           </div>
-        </div>
+
         </div>
         <div id="dcScrollFade" class="dc-scroll-fade" aria-hidden="true"></div>
       </div>

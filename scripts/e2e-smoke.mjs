@@ -172,6 +172,9 @@ async function main() {
     // 7) 数据中心：玻璃开关 + 滑动确认条（WebGL2 透镜降级安全）
     await page.locator('#openDataCenterBtn').click();
     await page.waitForSelector('#dataCenterModal:not(.hidden)', { timeout: 5000 });
+    const dcTabCount = await page.locator('#dcTabs .dc-tab').count();
+    const dcDefaultPanel = await page.evaluate(() => !document.getElementById('dcPanelSync')?.classList.contains('hidden'));
+    check('数据中心 4 页签且默认停留在云同步', dcTabCount === 4 && dcDefaultPanel, `${dcTabCount} 个页签`);
     const switchWrapped = await page.locator('.lg-switch #ghAutoSyncToggle.lg-switch-input').count();
     check('玻璃开关增强（自动同步）', switchWrapped === 1);
     const sessionSwitchWrapped = await page.locator('.lg-switch #ghTokenSessionOnlyToggle.lg-switch-input').count();
@@ -188,6 +191,8 @@ async function main() {
     });
     check('数据中心滚动渐隐提示（pointer-events none，滚到底自动隐藏）', !!fadeInfo && fadeInfo.pe === 'none' && fadeInfo.hiddenAtBottom, `scrollable=${fadeInfo?.scrollable}`);
 
+    await page.locator('#dcTabMaintain').click();
+    await page.waitForSelector('#dcPanelMaintain:not(.hidden)', { timeout: 3000 });
     await page.locator('#dcDangerToggleBtn').click();
     await page.waitForSelector('#dcDangerBox:not(.hidden)', { timeout: 3000 });
     await page.locator('#dcResetBtn').click();

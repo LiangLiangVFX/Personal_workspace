@@ -411,7 +411,9 @@ describe('跨端云同步多上下文 Mock E2E（v13.0.0）', () => {
     assert.equal(localCfg.token, '', '会话态模式下本地 ghSync 不应保存 Token');
     assert.equal(sessionTok, token, 'Token 应写入 chrome.storage.session');
 
-    // 导出脱敏诊断报告
+    // 导出脱敏诊断报告（位于「维护与诊断」页签）
+    await page.click('#dcTabMaintain');
+    await page.waitForSelector('#dcPanelMaintain:not(.hidden)');
     const [download] = await Promise.all([page.waitForEvent('download'), page.click('#dcExportDiagBtn')]);
     const filePath = await download.path();
     assert.ok(filePath, '应触发诊断报告下载');

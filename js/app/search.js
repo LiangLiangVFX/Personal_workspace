@@ -133,6 +133,16 @@ export function syncKeyboardHighlight(shouldScroll = false) {
   }
 }
 
+function syncSearchSubmitState() {
+  const input = document.getElementById('searchInput');
+  const btn = document.getElementById('searchSubmitBtn');
+  if (!btn) return;
+  const hasQuery = !!((input && input.value.trim()) || state.searchQuery.trim());
+  const idle = state.currentEngine === 'local' && !hasQuery;
+  btn.classList.toggle('is-idle', idle);
+  btn.classList.toggle('theme-solid-bg', !idle);
+}
+
 export function clearSearchQuiet() {
   clearTimeout(state.searchDebounceTimer);
   state.searchDebounceTimer = null;
@@ -142,6 +152,7 @@ export function clearSearchQuiet() {
   const input = document.getElementById('searchInput');
   if (input) input.value = '';
   document.getElementById('clearSearchBtn')?.classList.add('hidden');
+  syncSearchSubmitState();
 }
 
 export function createSearchHandlers({ renderSpaceDock, renderMainContent, openToolModal, openBookmarkUrl }) {
@@ -156,6 +167,7 @@ export function createSearchHandlers({ renderSpaceDock, renderMainContent, openT
     const btn = document.getElementById('searchSubmitBtn');
     if (input) input.placeholder = cfg.placeholder;
     if (btn) btn.textContent = cfg.btnText;
+    syncSearchSubmitState();
     if (engine === 'local') {
       clearTimeout(state.searchDebounceTimer);
       state.searchQuery = input ? input.value : '';
@@ -175,6 +187,7 @@ export function createSearchHandlers({ renderSpaceDock, renderMainContent, openT
     state.searchDebounceTimer = null;
     state.searchQuery = val;
     document.getElementById('clearSearchBtn')?.classList.toggle('hidden', !val);
+    syncSearchSubmitState();
     if (state.currentEngine === 'local') {
       state.kbdSelectedIndex = val.trim() ? 0 : -1;
       renderSpaceDock();
@@ -186,8 +199,10 @@ export function createSearchHandlers({ renderSpaceDock, renderMainContent, openT
     document.getElementById('clearSearchBtn')?.classList.toggle('hidden', !val);
     if (state.currentEngine !== 'local') {
       state.searchQuery = val;
+      syncSearchSubmitState();
       return;
     }
+    syncSearchSubmitState();
     if (state.isSearchComposing) return;
     clearTimeout(state.searchDebounceTimer);
     state.searchDebounceTimer = setTimeout(() => applySearchQueryNow(val), 100);

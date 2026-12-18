@@ -100,6 +100,8 @@ async function main() {
     await page.waitForTimeout(200);
     await page.click('#openDataCenterBtn');
     await page.waitForSelector('#dataCenterModal:not(.hidden)');
+    await page.click('#dcTabMaintain');
+    await page.waitForSelector('#dcPanelMaintain:not(.hidden)');
     await page.click('#dcDangerToggleBtn');
     await page.waitForSelector('#dcDangerBox:not(.hidden)');
     await page.click('#dcResetBtn');
