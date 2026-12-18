@@ -10,6 +10,7 @@
    ========================================================================== */
 
 import { icon } from '../shared/svg-icons.js';
+import { logEvent } from '../shared/diagnostics.js';
 
 export function clamp(v, min, max) {
   return Math.min(max, Math.max(min, v));
@@ -871,6 +872,7 @@ export function mountSlideToConfirm(container, { label = '滑动确认', onConfi
   };
 
   const lens = initLensRenderer(canvas);
+  if (!lens) logEvent('degrade', 'WebGL2 透镜不可用，滑动确认降级为 CSS 玻璃球', { level: 'warn' });
   let lensRaf = 0;
   let lensLast = 0;
   let lensTime = 0;
@@ -1080,6 +1082,9 @@ let glassInitialized = false;
 export function initLiquidGlass() {
   if (glassInitialized || typeof document === 'undefined') return;
   glassInitialized = true;
+  if (!supportsSvgBackdropRefraction()) {
+    logEvent('degrade', '当前环境不支持 SVG backdrop 折射，已降级常规毛玻璃', { level: 'info' });
+  }
   bindLiquidButtons();
   enhanceLiquidControls(document);
   enhanceGlassTabs(document.getElementById('searchEngineTabs'));

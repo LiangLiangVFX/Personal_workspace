@@ -19,10 +19,12 @@ import {
 import { INITIAL_SPACE_GROUPS, IS_EXTENSION, state } from './state.js';
 import { getGroupsForSpace, flushStorageWrites, saveCoreState, storeGetAll, writeStoreInternal } from './storage.js';
 import { applyThemeUI, applyRightPanelUI, setAccentColor, showToast } from './ui-utils.js';
-import { getIconDataMap, migrateLegacyIconsToDb, stripRedundantDictionaryIcons } from './icons.js';
+import { getAllIconDataMap, migrateLegacyIconsToDb, stripRedundantDictionaryIcons } from './icons.js';
 import { renderWorkspaceViews } from './render.js';
 import { changeWeatherCity, flushMemoWriteNow, handleMemoInput, renderTodoList, saveTodos, updateMemoCount } from './telemetry.js';
 import { icon } from '../shared/svg-icons.js';
+import { logEvent } from '../shared/diagnostics.js';
+import { clearSessionToken, writeSessionToken } from './session-token.js';
 
 export function showSyncConflictBanner(info) {
   const banner = document.getElementById('syncConflictBanner');
@@ -74,23 +76,45 @@ export function updateSyncBadgeUI(status = 'idle') {
   }
 }
 
+export function buildPersistedSyncConfig(cfg = state.ghSyncConfig) {
+  const out = { ...cfg };
+  // 会话态 Token 绝不写入 chrome.storage.local
+  if (out.tokenSessionOnly) out.token = '';
+  return out;
+}
+
+function persistSyncConfig(extra = {}) {
+  return writeStoreInternal({ [KEYS.ghSync]: buildPersistedSyncConfig(), ...extra });
+}
+
 export function populateSyncModalFields() {
   const tEl = document.getElementById('ghTokenInput');
   const gEl = document.getElementById('ghGistIdInput');
   const aEl = document.getElementById('ghAutoSyncToggle');
+  const sEl = document.getElementById('ghTokenSessionOnlyToggle');
   if (tEl) tEl.value = state.ghSyncConfig.token || '';
   if (gEl) gEl.value = state.ghSyncConfig.gistId || '';
   if (aEl) aEl.checked = state.ghSyncConfig.autoSync !== false;
+  if (sEl) sEl.checked = state.ghSyncConfig.tokenSessionOnly === true;
   updateSyncBadgeUI();
 }
 
-export function saveGhSyncConfigFromModal(notify = true) {
-  state.ghSyncConfig.token = (document.getElementById('ghTokenInput')?.value || '').trim();
+export async function saveGhSyncConfigFromModal(notify = true) {
+  const token = (document.getElementById('ghTokenInput')?.value || '').trim();
+  const sessionOnly = !!document.getElementById('ghTokenSessionOnlyToggle')?.checked;
+  state.ghSyncConfig.token = token;
   state.ghSyncConfig.gistId = (document.getElementById('ghGistIdInput')?.value || '').trim();
   state.ghSyncConfig.autoSync = !!document.getElementById('ghAutoSyncToggle')?.checked;
-  const p = writeStoreInternal({ [KEYS.ghSync]: state.ghSyncConfig });
+  state.ghSyncConfig.tokenSessionOnly = sessionOnly;
+  if (sessionOnly) {
+    await writeSessionToken(token);
+    logEvent('sync', 'Token 切换为仅当前会话保存', { level: 'info', meta: { sessionOnly: true } });
+  } else {
+    await clearSessionToken();
+  }
+  const p = persistSyncConfig({ [KEYS.tokenSessionOnly]: sessionOnly });
   updateSyncBadgeUI();
-  if (notify) showToast('✅ GitHub 同步配置已保存');
+  if (notify) showToast('GitHub 同步配置已保存');
   return p;
 }
 
@@ -217,6 +241,7 @@ async function executePushViaExtension(silent, force) {
   try {
     const res = await chrome.runtime.sendMessage({ type: 'SYNC_PUSH', force });
     if (res?.conflict) {
+      logEvent('sync', '检测到云端冲突，已暂停上传', { level: 'warn', meta: { remoteUpdatedAt: res.remoteUpdatedAt } });
       showSyncConflictBanner({ remoteUpdatedAt: res.remoteUpdatedAt });
       showToast('检测到云端有另一台设备的新改动，可选择顶部「合并两边」');
       return false;
@@ -239,6 +264,7 @@ async function executePushViaExtension(silent, force) {
       }
       state.ghSyncConfig.lastSyncAt = Date.now();
       updateSyncBadgeUI('idle');
+      logEvent('sync', res.isCreate ? '已创建私有 Gist 并上传' : '已上传数据到私有 Gist', { level: 'info', meta: { gistId: state.ghSyncConfig.gistId, updatedAt: state.localUpdatedAt } });
       if (!silent) {
         showToast(res.isCreate ? '🎉 已自动创建私有 Gist 并上传！请复制 Gist ID 给另一台电脑' : '☁️ 已成功上传书签与界面配置到私有 Gist');
       }
@@ -251,6 +277,7 @@ async function executePushViaExtension(silent, force) {
     throw new Error(res?.error || '请检查网络');
   } catch (err) {
     console.error('后台 Gist 上传失败:', err);
+    logEvent('sync', '后台上传失败', { level: 'error', meta: { error: String(err?.message || err) } });
     updateSyncBadgeUI('error');
     if (!silent) showToast(`❌ 上传失败：${err.message || '请检查网络'}`);
     return false;
@@ -270,7 +297,7 @@ async function executePushStandalone(silent, force, { keepalive = false } = {}) 
       tombstones: state.tombstones,
       nowTs,
       settings,
-      iconDataByKey: getIconDataMap()
+      iconDataByKey: await getAllIconDataMap()
     });
     const isCreate = !state.ghSyncConfig.gistId;
     const iconsHash = files[GIST_ICONS_FILENAME] ? hashString(files[GIST_ICONS_FILENAME].content) : '';
@@ -307,11 +334,13 @@ async function executePushStandalone(silent, force, { keepalive = false } = {}) 
     state.localUpdatedAt = nowTs;
     state.ghSyncConfig.lastSyncAt = Date.now();
     state.ghSyncConfig.lastRemoteUpdatedAt = nowTs;
-    writeStoreInternal({ [KEYS.ghSync]: state.ghSyncConfig, [KEYS.updatedAt]: state.localUpdatedAt, [KEYS.iconSyncHash]: iconsHash });
+    persistSyncConfig({ [KEYS.updatedAt]: state.localUpdatedAt, [KEYS.iconSyncHash]: iconsHash });
     updateSyncBadgeUI('idle');
+    logEvent('sync', '已上传最新数据到私有 Gist', { level: 'info', meta: { gistId: state.ghSyncConfig.gistId, updatedAt: state.localUpdatedAt } });
     if (!silent) showToast('☁️ 已成功上传最新数据到 GitHub 私有 Gist');
     return true;
   } catch (err) {
+    logEvent('sync', '上传失败', { level: 'error', meta: { error: String(err?.message || err) } });
     updateSyncBadgeUI('error');
     if (!silent) showToast(`❌ 上传失败：${err.message || '请检查网络'}`);
     return false;
@@ -454,6 +483,7 @@ export async function mergeConflictWithRemote() {
     if (memoBothKept) summaryParts.push('便签保留双方副本');
     const summaryTxt = summaryParts.length > 0 ? summaryParts.join('、') : '数据一致';
 
+    logEvent('sync', '双端冲突合并完成', { level: 'info', meta: { summary: summaryTxt, pushed, addedFromRemote: mergedResult.addedFromRemote, removedByRemote: mergedResult.removedByRemote } });
     if (pushed) {
       hideSyncConflictBanner();
       showToast(`合并完成（${summaryTxt}）并已同步上云`, { duration: 4200 });
@@ -462,6 +492,7 @@ export async function mergeConflictWithRemote() {
     }
   } catch (err) {
     console.error('合并失败:', err);
+    logEvent('sync', '冲突合并失败', { level: 'error', meta: { error: String(err?.message || err) } });
     updateSyncBadgeUI('error');
     showToast(`合并失败：${err.message || '请检查网络'}`);
   } finally {
@@ -493,13 +524,14 @@ export async function pullFromGist(onlyIfNewer = false) {
       if (hasLocalUnsynced && remoteTime > lastKnownRemote) {
         const conflictInfo = { detectedAt: Date.now(), remoteUpdatedAt: remoteTime, localUpdatedAt: state.localUpdatedAt };
         writeStoreInternal({ [KEYS.syncConflict]: conflictInfo });
+        logEvent('sync', '自动拉取检测到双端冲突', { level: 'warn', meta: conflictInfo });
         showSyncConflictBanner(conflictInfo);
         return;
       }
       if (remoteTime <= state.localUpdatedAt && state.localUpdatedAt > 0) {
         state.ghSyncConfig.lastSyncAt = Date.now();
         state.ghSyncConfig.lastRemoteUpdatedAt = Math.max(lastKnownRemote, remoteTime);
-        writeStoreInternal({ [KEYS.ghSync]: state.ghSyncConfig, [KEYS.syncConflict]: null });
+        persistSyncConfig({ [KEYS.syncConflict]: null });
         hideSyncConflictBanner();
         updateSyncBadgeUI('idle');
         return;
@@ -509,15 +541,17 @@ export async function pullFromGist(onlyIfNewer = false) {
     if (await applySyncPayload(remoteData)) {
       state.ghSyncConfig.lastSyncAt = Date.now();
       state.ghSyncConfig.lastRemoteUpdatedAt = remoteTime || state.localUpdatedAt;
-      writeStoreInternal({ [KEYS.ghSync]: state.ghSyncConfig, [KEYS.syncConflict]: null });
+      persistSyncConfig({ [KEYS.syncConflict]: null });
       hideSyncConflictBanner();
       updateSyncBadgeUI('idle');
       const dcEl = document.getElementById('dcTotalCount');
       if (dcEl) dcEl.textContent = `${state.bookmarks.length} 个书签`;
+      logEvent('sync', '已从云端拉取并应用数据', { level: 'info', meta: { onlyIfNewer, bookmarks: state.bookmarks.length } });
       showToast(onlyIfNewer ? '☁️ 已自动同步另一台设备的最新更改与偏好' : `☁️ 已从云端拉取 ${state.bookmarks.length} 个书签与偏好设置`);
     }
   } catch (err) {
     console.error('Gist 拉取失败:', err);
+    logEvent('sync', 'Gist 拉取失败', { level: 'error', meta: { error: String(err?.message || err) } });
     updateSyncBadgeUI('error');
     if (!onlyIfNewer) showToast(`❌ 拉取失败：${err.message || '请检查网络'}`);
   } finally {

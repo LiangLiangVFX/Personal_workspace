@@ -37,7 +37,7 @@
               <p class="text-[11px] text-slate-400 dark:text-slate-500">书签 · 工具 · 同步</p>
             </div>
           </div>
-          <span id="appVersionBadge" class="text-[10px] font-mono px-2 py-1 rounded-lg bg-slate-100 dark:bg-slate-800/90 text-slate-500 dark:text-slate-400 border border-slate-200/60 dark:border-slate-700/60">v12.3</span>
+          <span id="appVersionBadge" class="text-[10px] font-mono px-2 py-1 rounded-lg bg-slate-100 dark:bg-slate-800/90 text-slate-500 dark:text-slate-400 border border-slate-200/60 dark:border-slate-700/60">v13.0</span>
         </div>
       </div>
 
@@ -579,6 +579,11 @@
             <span>后台补传 · 唤醒自动拉取 · 冲突合并</span>
           </label>
 
+          <label class="flex items-center gap-2 text-[11px] font-semibold text-slate-600 dark:text-slate-300 cursor-pointer select-none">
+            <input type="checkbox" id="ghTokenSessionOnlyToggle" data-lg-switch class="rounded accent-indigo-600 w-3.5 h-3.5">
+            <span>仅当前会话保存 Token（关闭浏览器后清除）</span>
+          </label>
+
           <div class="grid grid-cols-3 gap-1.5 pt-1">
             <button type="button" id="ghSaveConfigBtn" class="py-1.5 px-2 rounded-xl bg-slate-200 dark:bg-slate-700 hover:opacity-90 font-semibold transition"><span data-icon="save"></span> 保存配置</button>
             <button type="button" id="ghPushBtn" data-lg-pull="true" class="py-1.5 px-2 rounded-xl theme-solid-bg text-white hover:opacity-90 font-semibold transition"><span data-icon="arrow-up"></span> 立即上传</button>
@@ -633,6 +638,11 @@
           <button type="button" id="dcImportChromeBmBtn" class="hidden w-full p-2.5 rounded-xl bg-indigo-500/10 hover:bg-indigo-500 hover:text-white text-indigo-600 dark:text-indigo-300 border border-indigo-500/25 font-bold transition text-left space-y-1">
             <div class="flex items-center gap-2"><span data-icon="compass"></span><span>从当前 Chrome 导入书签</span></div>
             <div class="text-[10px] opacity-75 font-normal">按需申请 bookmarks 权限，按文件夹建组，导入前可预览去重</div>
+          </button>
+
+          <button type="button" id="dcExportDiagBtn" class="w-full p-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 border border-slate-200/60 dark:border-slate-700/60 font-semibold transition text-left space-y-1">
+            <div class="flex items-center gap-2"><span data-icon="stethoscope"></span><span>导出诊断报告</span></div>
+            <div class="text-[10px] text-slate-400 font-normal">最近 50 条同步 / 存储 / 降级事件，自动脱敏 Token、Gist ID 与 URL 参数</div>
           </button>
 
           <button type="button" id="dcReleasePermBtn" class="hidden w-full py-2 px-3 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 border border-slate-200/60 dark:border-slate-700/60 font-semibold transition text-[11px]">

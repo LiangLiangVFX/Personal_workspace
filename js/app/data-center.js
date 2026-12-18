@@ -6,7 +6,8 @@
      - ./data/backup-io.js      JSON 备份导入导出、快照、重置维护
    ========================================================================== */
 
-import { PRE_RESET_SNAPSHOT_KEY } from '../shared/constants.js';
+import { PRE_RESET_SNAPSHOT_KEY, SCHEMA_VERSION, getAppVersion } from '../shared/constants.js';
+import { formatDiagnosticReport, logEvent } from '../shared/diagnostics.js';
 import { canonicalUrlKey, escapeHtml } from '../shared/url-utils.js';
 import { INITIAL_BOOKMARKS, IS_EXTENSION, state } from './state.js';
 import { storeGetAll } from './storage.js';
@@ -50,6 +51,43 @@ export {
 } from './data/backup-io.js';
 
 const EXTRA_OPTIONAL_PERMISSIONS = ['bookmarks'];
+
+export function exportDiagnosticReport() {
+  const report = formatDiagnosticReport({
+    appVersion: getAppVersion(),
+    schemaVersion: state.schemaVersion || SCHEMA_VERSION,
+    storageMode: IS_EXTENSION ? 'chrome.storage.local' : 'localStorage',
+    counts: {
+      bookmarks: state.bookmarks.length,
+      todos: (state.todos || []).filter(t => !t.deleted).length,
+      prompts: (state.prompts || []).filter(p => !p.deleted).length,
+      tombstones: Object.keys(state.tombstones || {}).length,
+      spaceGroups: Object.keys(state.spaceGroups || {}).length
+    },
+    settings: {
+      theme: document.documentElement.classList.contains('dark') ? 'dark' : 'light',
+      accent: document.body.getAttribute('data-accent') || 'indigo',
+      autoSync: state.ghSyncConfig.autoSync !== false,
+      tokenSessionOnly: state.ghSyncConfig.tokenSessionOnly === true,
+      tokenConfigured: !!state.ghSyncConfig.token,
+      gistConfigured: !!state.ghSyncConfig.gistId
+    }
+  });
+  try {
+    const blob = new Blob([report], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    const stamp = new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19);
+    a.href = url;
+    a.download = `workspace_diagnostics_${stamp}.json`;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    logEvent('diagnostics', '已导出脱敏诊断报告', { level: 'info', meta: { counts: { bookmarks: state.bookmarks.length } } });
+    showToast('诊断报告已导出（已脱敏）');
+  } catch (err) {
+    showToast('诊断报告导出失败');
+  }
+}
 
 export async function releaseLinkCheckPermission() {
   if (!IS_EXTENSION || !chrome.permissions?.remove) {

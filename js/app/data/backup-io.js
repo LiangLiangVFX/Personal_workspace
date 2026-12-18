@@ -29,7 +29,7 @@ import {
 import { applyThemeUI, applyRightPanelUI, openConfirmDialog, setAccentColor, showToast } from '../ui-utils.js';
 import {
   findOfflineBase64,
-  getIconDataMap,
+  getAllIconDataMap,
   initIconCache,
   migrateLegacyIconsToDb,
   stripRedundantDictionaryIcons
@@ -205,7 +205,7 @@ export function confirmBookmarkImport() {
 export async function exportData() {
   const memo = document.getElementById('quickMemoArea')?.value || '';
   const settings = await collectCurrentSettings();
-  const iconsMap = getIconDataMap();
+  const iconsMap = await getAllIconDataMap();
   const cleanBookmarks = state.bookmarks.map(b => {
     const item = { id: b.id, space: b.space, group: b.group, title: b.title, url: b.url, desc: b.desc };
     if (b.pinned) item.pinned = true;
@@ -365,7 +365,7 @@ export async function savePreResetSnapshot() {
   const snapshot = {
     savedAt: Date.now(),
     bookmarks: cleanBms,
-    icons: getIconDataMap(),
+    icons: await getAllIconDataMap(),
     spaceGroups: JSON.parse(JSON.stringify(state.spaceGroups)),
     todos: JSON.parse(JSON.stringify(state.todos)),
     prompts: JSON.parse(JSON.stringify(state.prompts || [])),

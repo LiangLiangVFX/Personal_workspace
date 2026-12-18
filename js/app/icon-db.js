@@ -5,6 +5,8 @@
    受限环境（隐私模式/无 IndexedDB）自动降级为内存 Map，保证页面不崩溃。
    ========================================================================== */
 
+import { logEvent } from '../shared/diagnostics.js';
+
 const DB_NAME = 'ws_icon_store_v1';
 const DB_VERSION = 1;
 const STORE_NAME = 'icons';
@@ -12,8 +14,13 @@ const STORE_NAME = 'icons';
 let dbPromise = null;
 let fallbackMap = null;
 
+let fallbackLogged = false;
 function getFallbackMap() {
   if (!fallbackMap) fallbackMap = new Map();
+  if (!fallbackLogged) {
+    fallbackLogged = true;
+    logEvent('degrade', 'IndexedDB 图标库不可用，已降级为内存 Map', { level: 'warn' });
+  }
   return fallbackMap;
 }
 
@@ -150,4 +157,5 @@ export async function bulkPutIcons(entries) {
 export function __resetIconDbForTests() {
   fallbackMap = new Map();
   dbPromise = null;
+  fallbackLogged = false;
 }

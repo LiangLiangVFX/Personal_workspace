@@ -2,7 +2,10 @@
    前后台共享常量定义（严格保持 ws_v10_* / ws_v11_* 存储键向后兼容）
    ========================================================================== */
 
-export const FALLBACK_VERSION = '12.3.0';
+export const FALLBACK_VERSION = '13.0.0';
+
+/** 当前数据 Schema 版本（统一迁移管线使用，替代零散迁移标志位） */
+export const SCHEMA_VERSION = 3;
 
 /** 版本号单一真源：扩展环境读取 manifest，网页降级环境回退到常量 */
 export function getAppVersion() {
@@ -37,7 +40,11 @@ export const KEYS = {
   lastQuickSave: 'ws_v11_last_quick_save',
   tombstones: 'ws_v11_tombstones',
   syncMeta: 'ws_v11_sync_meta',
+  /** @deprecated 仅用于读取旧版迁移标志以推断 schema 基线，新逻辑统一使用 schemaVersion */
   iconMigrated: 'ws_v11_icon_migrated',
+  schemaVersion: 'ws_schema_version',
+  tokenSessionOnly: 'ws_v13_token_session_only',
+  sessionToken: 'ws_v13_session_token',
   iconSyncHash: 'ws_v11_icon_sync_hash',
   prompts: 'ws_v11_prompts'
 };

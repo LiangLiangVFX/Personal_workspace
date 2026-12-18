@@ -27,25 +27,47 @@ import {
 } from './state.js';
 import { saveCoreState, writeStoreInternal } from './storage.js';
 import { showToast } from './ui-utils.js';
-import { bulkPutIcons, deleteIcon, getAllIcons, putIcon } from './icon-db.js';
+import { bulkPutIcons, deleteIcon, getAllIcons, getIcon, putIcon } from './icon-db.js';
 
 const OFFICIAL_BRAND_ENTRIES = Object.entries(OFFICIAL_BRAND_SVGS);
 const ICON_LOCALIZE_CONCURRENCY = 4;
 let offlineIconScriptPromise = null;
-/** 内存图标镜像：key -> dataUrl，启动时由 initIconCache 从 IndexedDB 一次性载入 */
+/** 有上限的 LRU 内存图标缓存：key -> dataUrl（按当前视图按需从 IndexedDB 载入） */
+export const ICON_CACHE_LIMIT = 200;
 const iconDataCache = new Map();
+const iconLoadInflight = new Map();
 
+function cacheGet(key) {
+  if (!key || !iconDataCache.has(key)) return '';
+  const value = iconDataCache.get(key);
+  iconDataCache.delete(key);
+  iconDataCache.set(key, value);
+  return value;
+}
+
+function cacheSet(key, dataUrl) {
+  if (!key || !dataUrl) return;
+  if (iconDataCache.has(key)) iconDataCache.delete(key);
+  iconDataCache.set(key, dataUrl);
+  while (iconDataCache.size > ICON_CACHE_LIMIT) {
+    const oldestKey = iconDataCache.keys().next().value;
+    iconDataCache.delete(oldestKey);
+  }
+}
+
+/** 仅清空内存缓存；图标改为渲染时按需从 IndexedDB 读取（不再启动全量载入） */
 export async function initIconCache() {
-  const all = await getAllIcons();
   iconDataCache.clear();
-  all.forEach(rec => {
-    if (rec && rec.key && rec.dataUrl) iconDataCache.set(rec.key, rec.dataUrl);
-  });
+  iconLoadInflight.clear();
+  return iconDataCache.size;
+}
+
+export function getIconCacheSize() {
   return iconDataCache.size;
 }
 
 export function getIconDataByKey(key) {
-  return key ? (iconDataCache.get(key) || '') : '';
+  return key ? cacheGet(key) : '';
 }
 
 export function getIconDataMap() {
@@ -55,14 +77,72 @@ export function getIconDataMap() {
 }
 
 export function setIconCacheEntry(key, dataUrl) {
-  if (key && dataUrl) iconDataCache.set(key, dataUrl);
+  cacheSet(key, dataUrl);
+}
+
+/** 仅在导出备份 / 云同步等需要全量资产的场景从 IndexedDB 读取全部图标 */
+export async function getAllIconDataMap() {
+  const all = await getAllIcons();
+  const out = {};
+  all.forEach(rec => {
+    if (rec && rec.key && rec.dataUrl) out[rec.key] = rec.dataUrl;
+  });
+  return out;
+}
+
+/** 按需加载单个图标（IndexedDB → LRU 缓存），同一 key 并发请求合并 */
+export async function ensureIconLoaded(key) {
+  if (!key) return '';
+  const cached = cacheGet(key);
+  if (cached) return cached;
+  if (iconLoadInflight.has(key)) return iconLoadInflight.get(key);
+  const task = getIcon(key)
+    .then(rec => {
+      const url = rec && rec.dataUrl ? sanitizeImageSrc(rec.dataUrl) : '';
+      if (url) cacheSet(key, url);
+      return url;
+    })
+    .catch(() => '')
+    .finally(() => iconLoadInflight.delete(key));
+  iconLoadInflight.set(key, task);
+  return task;
+}
+
+/** 按当前渲染视图中的书签 ID 批量按需加载图标（并发受限），加载完成后刷新对应卡片 */
+export async function preloadIconsForBookmarkIds(ids, { concurrency = 6 } = {}) {
+  if (!Array.isArray(ids) || ids.length === 0) return 0;
+  const bmMap = new Map(state.bookmarks.map(b => [b.id, b]));
+  const queue = [];
+  const seen = new Set();
+  ids.forEach(id => {
+    const bm = bmMap.get(id);
+    if (!bm || !bm.iconKey || seen.has(bm.iconKey)) return;
+    if (cacheGet(bm.iconKey)) return;
+    seen.add(bm.iconKey);
+    queue.push({ id: bm.id, key: bm.iconKey });
+  });
+  if (queue.length === 0) return 0;
+  let loaded = 0;
+  let cursor = 0;
+  const worker = async () => {
+    while (cursor < queue.length) {
+      const item = queue[cursor++];
+      const url = await ensureIconLoaded(item.key);
+      if (url) {
+        loaded++;
+        updateCardIconDom(item.id);
+      }
+    }
+  };
+  await Promise.all(Array.from({ length: Math.min(concurrency, queue.length) }, worker));
+  return loaded;
 }
 
 export function getBookmarkIconData(bm) {
   if (!bm) return '';
   const direct = sanitizeImageSrc(bm.customIcon);
   if (direct) return direct;
-  if (bm.iconKey) return sanitizeImageSrc(iconDataCache.get(bm.iconKey) || '');
+  if (bm.iconKey) return sanitizeImageSrc(cacheGet(bm.iconKey) || '');
   return '';
 }
 
@@ -72,7 +152,7 @@ export async function setBookmarkCustomIconData(bm, dataUrl, source = 'custom') 
   const safe = sanitizeImageSrc(dataUrl);
   if (!safe) return '';
   const key = bm.iconKey || `custom:${bm.id}`;
-  iconDataCache.set(key, safe);
+  cacheSet(key, safe);
   await putIcon(key, safe, source, Date.now());
   bm.iconKey = key;
   bm.iconUpdatedAt = Date.now();
@@ -108,7 +188,7 @@ export async function migrateLegacyIconsToDb(bookmarks) {
     }
     const key = bm.iconKey || `custom:${bm.id}`;
     entries.push({ key, dataUrl: safe, source: 'custom', updatedAt: nowTs });
-    iconDataCache.set(key, safe);
+    cacheSet(key, safe);
     bm.iconKey = key;
     bm.iconUpdatedAt = nowTs;
     delete bm.customIcon;

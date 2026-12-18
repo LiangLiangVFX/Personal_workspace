@@ -14,7 +14,7 @@ import {
   openPromptDialog,
   showToast
 } from './ui-utils.js';
-import { renderCardIconInnerHtml } from './icons.js';
+import { preloadIconsForBookmarkIds, renderCardIconInnerHtml } from './icons.js';
 import { searchBookmarksWeighted, searchBuiltinTools, syncKeyboardHighlight } from './search.js';
 import { icon, splitEmojiPrefix } from '../shared/svg-icons.js';
 import { enhanceDockTabs } from './liquid-glass.js';
@@ -473,6 +473,9 @@ export function renderMainContent(scrollToKbd = false, { preserveScroll = true }
 
   const prevScrollY = (preserveScroll && !scrollToKbd && typeof window !== 'undefined') ? (window.scrollY || 0) : 0;
   container.innerHTML = html;
+  // 仅按当前渲染视图按需从 IndexedDB 读取自定义图标（LRU 缓存）
+  const renderedIds = Array.from(container.querySelectorAll('.bookmark-card[data-bm-id]')).map(el => el.getAttribute('data-bm-id'));
+  if (renderedIds.length > 0) void preloadIconsForBookmarkIds(renderedIds);
   if (prevScrollY > 0 && typeof window !== 'undefined' && typeof window.scrollTo === 'function') {
     window.scrollTo({ top: prevScrollY, behavior: 'instant' });
   }

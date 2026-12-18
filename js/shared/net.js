@@ -182,8 +182,9 @@ export function buildGistFilesPayload({ rawBms, spaceGroups, todos, prompts, mem
   const files = {
     [GIST_FILENAME]: { content: JSON.stringify(mainPayload, null, 2) },
     // 始终写入图标文件：即使为空也覆盖旧文件，避免删除自定义 Logo/图标后在云端"复活"
+    // 内容不包含易变的 updatedAt，确保图标与 Logo 未变化时哈希稳定、可跳过上传
     [GIST_ICONS_FILENAME]: {
-      content: JSON.stringify({ version: getAppVersion(), updatedAt: nowTs, customLogo: rawLogo, icons: iconsMap })
+      content: JSON.stringify({ version: getAppVersion(), customLogo: rawLogo, icons: iconsMap })
     }
   };
 

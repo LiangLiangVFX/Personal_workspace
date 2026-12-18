@@ -48,6 +48,7 @@ export const state = {
 
   ghSyncConfig: { token: '', gistId: '', autoSync: true, lastSyncAt: 0, lastRemoteUpdatedAt: 0 },
   localUpdatedAt: 0,
+  schemaVersion: 0,
   autoSyncTimer: null,
   configSaveTimer: null,
   memoWriteTimer: null,

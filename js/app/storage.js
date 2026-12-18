@@ -5,6 +5,7 @@
 import { KEYS } from '../shared/constants.js';
 import { canonicalUrlKey, sanitizeBookmarksList } from '../shared/url-utils.js';
 import { pruneTombstones } from '../shared/net.js';
+import { logEvent } from '../shared/diagnostics.js';
 import { IS_EXTENSION, state } from './state.js';
 
 let syncSchedulerFn = () => {};
@@ -30,6 +31,7 @@ export function triggerScheduledSync() {
 
 function notifyStorageError(err) {
   console.error('本地存储写入失败:', err);
+  logEvent('storage', '本地存储写入失败', { level: 'error', meta: { error: String(err?.message || err) } });
   const now = Date.now();
   if (now - lastStorageErrorAt < 8000) return;
   lastStorageErrorAt = now;
@@ -60,6 +62,24 @@ export async function storeGetAll(keyList) {
     }
   });
   return out;
+}
+
+export async function storeRemove(keyList) {
+  const keys = (Array.isArray(keyList) ? keyList : [keyList]).filter(Boolean);
+  if (keys.length === 0) return true;
+  if (IS_EXTENSION) {
+    try {
+      await chrome.storage.local.remove(keys);
+      return true;
+    } catch (err) {
+      notifyStorageError(err);
+      return false;
+    }
+  }
+  keys.forEach(k => {
+    try { localStorage.removeItem(k); } catch {}
+  });
+  return true;
 }
 
 export async function storeSet(obj) {
