@@ -202,6 +202,11 @@ async function main() {
     await page.keyboard.press('Escape');
     await page.waitForTimeout(200);
     check('Esc 关闭数据中心', await page.locator('#dataCenterModal').evaluate(el => el.classList.contains('hidden')));
+    const overlayInert = await page.evaluate(() => ({
+      closed: document.getElementById('dataCenterModal')?.inert === true,
+      palette: document.getElementById('commandPalette')?.inert === true
+    }));
+    check('隐藏弹窗与命令面板同步 inert（退出过渡期焦点不泄漏）', overlayInert.closed && overlayInert.palette);
 
     // 8) prefers-reduced-motion 媒体查询可被系统偏好命中
     await page.emulateMedia({ reducedMotion: 'reduce' });
