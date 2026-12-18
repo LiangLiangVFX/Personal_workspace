@@ -279,3 +279,40 @@ export function openConfirmDialog({ title = '确认操作', message = '', confir
 export function openPromptDialog({ title = '输入信息', message = '', placeholder = '', defaultValue = '', confirmText = '确定', cancelText = '取消' } = {}) {
   return showInteractiveDialog({ mode: 'prompt', title, message, placeholder, defaultValue, confirmText, cancelText });
 }
+
+/* --------------------------------------------------------------------------
+   隐藏浮层 inert 同步（退出过渡 160ms 内阻止焦点漏入；独立于液态玻璃动效层）
+   -------------------------------------------------------------------------- */
+const OVERLAY_SELECTOR = '.modal-backdrop, .command-palette-overlay';
+let overlayInertObserver = null;
+
+export function syncOverlayInert(overlay) {
+  if (!overlay) return;
+  const hidden = overlay.classList.contains('hidden');
+  if (hidden) {
+    if (typeof overlay.contains === 'function' && overlay.contains(document.activeElement)) {
+      try { document.activeElement.blur?.(); } catch {}
+    }
+    overlay.setAttribute('inert', '');
+    overlay.inert = true;
+  } else {
+    overlay.removeAttribute('inert');
+    overlay.inert = false;
+  }
+}
+
+export function bindOverlayInert() {
+  if (typeof document === 'undefined') return;
+  const applyAll = root => {
+    root.querySelectorAll?.(OVERLAY_SELECTOR).forEach(syncOverlayInert);
+  };
+  applyAll(document);
+  if (overlayInertObserver || typeof MutationObserver === 'undefined') return;
+  overlayInertObserver = new MutationObserver(mutations => {
+    mutations.forEach(m => {
+      if (m.type === 'attributes' && m.target?.matches?.(OVERLAY_SELECTOR)) syncOverlayInert(m.target);
+      else if (m.type === 'childList') m.addedNodes?.forEach(node => { if (node.nodeType === 1) applyAll(node); });
+    });
+  });
+  overlayInertObserver.observe(document.body, { subtree: true, childList: true, attributes: true, attributeFilter: ['class'] });
+}

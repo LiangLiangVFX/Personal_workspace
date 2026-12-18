@@ -12,7 +12,7 @@ import { bindContentEvents } from './events-content.js';
 import { bindGlobalEvents } from './events-global.js';
 import { bindModalEvents } from './events-modals.js';
 import { bindShellEvents } from './events-shell.js';
-import { initIconCache, loadOfflineIconDictionary, localizeRemoteCustomIcons, stripRedundantDictionaryIcons } from './icons.js';
+import { initIconCache, loadOfflineIconDictionary, localizeRemoteCustomIcons, preloadFirstScreenIcons, stripRedundantDictionaryIcons } from './icons.js';
 import { initLiquidGlass } from './liquid-glass.js';
 import { runAppMigrations } from './migrations.js';
 import { switchSpace } from './render.js';
@@ -21,7 +21,7 @@ import { INITIAL_BOOKMARKS, INITIAL_SPACE_GROUPS, IS_EXTENSION, state } from './
 import { absorbPendingSaves, saveCoreState, storeGetAll, writeStoreInternal } from './storage.js';
 import { autoSyncOnStartup, showSyncConflictBanner, updateSyncBadgeUI } from './sync.js';
 import { initClockAndCNY, initWeather, renderTodoList, switchNoteTab, updateMemoCount } from './telemetry.js';
-import { applyRightPanelUI, applyThemeUI, initBrandLogo, setAccentColor, showToast } from './ui-utils.js';
+import { applyRightPanelUI, applyThemeUI, bindOverlayInert, initBrandLogo, setAccentColor, showToast } from './ui-utils.js';
 
 export async function initApp() {
   hydrateIcons(document);
@@ -137,7 +137,10 @@ export async function initApp() {
     document.getElementById('clearSearchBtn')?.classList.remove('hidden');
   }
 
+  // 首屏渲染前预热当前空间前 18 个自定义图标（60ms 短超时，不阻塞首屏）
+  await preloadFirstScreenIcons({ limit: 18, timeoutMs: 60 });
   switchSpace('home', 'all');
+  bindOverlayInert();
   initLiquidGlass();
   initClockAndCNY();
   initWeather(saved[KEYS.city] || DEFAULT_WEATHER_CITY);

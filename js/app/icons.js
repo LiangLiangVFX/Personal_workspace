@@ -138,6 +138,27 @@ export async function preloadIconsForBookmarkIds(ids, { concurrency = 6 } = {}) 
   return loaded;
 }
 
+/** 首屏预热：仅加载当前空间前 limit 条带 iconKey 的书签图标，短超时绝不阻塞首屏渲染 */
+export async function preloadFirstScreenIcons({ limit = 18, timeoutMs = 60 } = {}) {
+  const max = Math.max(1, Math.min(20, Number(limit) || 18));
+  const pool = state.currentSpace === 'home'
+    ? [...state.bookmarks.filter(b => b.pinned), ...state.bookmarks.filter(b => !b.pinned)]
+    : state.bookmarks.filter(b => b.space === state.currentSpace);
+  const ids = [];
+  for (const bm of pool) {
+    if (!bm || !bm.iconKey) continue;
+    ids.push(bm.id);
+    if (ids.length >= max) break;
+  }
+  if (ids.length === 0) return 0;
+  const task = preloadIconsForBookmarkIds(ids, { concurrency: 6 });
+  if (!(timeoutMs > 0)) return task;
+  return Promise.race([
+    task,
+    new Promise(resolve => setTimeout(() => resolve(0), timeoutMs))
+  ]);
+}
+
 export function getBookmarkIconData(bm) {
   if (!bm) return '';
   const direct = sanitizeImageSrc(bm.customIcon);
@@ -340,6 +361,7 @@ export function renderCardIconInnerHtml(bm) {
 export function updateCardIconDom(bmId) {
   const bm = state.bookmarks.find(b => b.id === bmId);
   if (!bm) return false;
+  if (typeof document === 'undefined' || typeof CSS === 'undefined') return false;
   const containers = document.querySelectorAll(`#mainContent .bookmark-card[data-bm-id="${CSS.escape(bmId)}"] .icon-container`);
   if (!containers.length) return false;
   const inner = renderCardIconInnerHtml(bm);

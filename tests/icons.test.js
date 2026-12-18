@@ -102,3 +102,32 @@ test('图标内存缓存 LRU 上限 200 并淘汰最久未使用条目', async (
   assert.equal(icons.getIconDataByKey('k6'), '');
   assert.equal(icons.getIconCacheSize(), 200);
 });
+
+test('preloadFirstScreenIcons 只预热当前空间前 limit 个图标，不退化为全量载入', async () => {
+  iconDb.__resetIconDbForTests();
+  await icons.initIconCache();
+  const { state } = await import('../js/app/state.js');
+  state.currentSpace = 'ai';
+  state.bookmarks = [];
+  for (let i = 0; i < 25; i++) {
+    const id = `pre${i}`;
+    state.bookmarks.push({ id, space: 'ai', group: 'g', title: `T${i}`, url: `https://pre${i}.example/`, iconKey: `custom:${id}` });
+    await iconDb.putIcon(`custom:${id}`, `data:image/png;base64,${i}`, 'custom', i);
+  }
+  const loaded = await icons.preloadFirstScreenIcons({ limit: 18, timeoutMs: 1000 });
+  assert.equal(loaded, 18);
+  assert.equal(icons.getIconCacheSize(), 18);
+  assert.ok(icons.getIconDataByKey('custom:pre0'));
+  assert.ok(icons.getIconDataByKey('custom:pre17'));
+  assert.equal(icons.getIconDataByKey('custom:pre18'), '');
+  assert.equal(icons.getIconDataByKey('custom:pre24'), '');
+  // 非当前空间图标不被预热
+  state.currentSpace = 'software';
+  state.bookmarks.push({ id: 'sw1', space: 'software', group: 'g', title: 'S', url: 'https://sw.example/', iconKey: 'custom:sw1' });
+  await iconDb.putIcon('custom:sw1', ICON_B, 'custom', 99);
+  await icons.initIconCache();
+  const loadedSw = await icons.preloadFirstScreenIcons({ limit: 18, timeoutMs: 1000 });
+  assert.equal(loadedSw, 1);
+  assert.equal(icons.getIconDataByKey('custom:sw1'), ICON_B);
+  assert.equal(icons.getIconDataByKey('custom:pre0'), '');
+});

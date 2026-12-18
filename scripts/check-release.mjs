@@ -71,6 +71,8 @@ for (const entry of WHITELIST) {
   }
   collect(entry, files);
 }
+const glassFiles = files.filter(f => f.path.startsWith('js/app/glass/'));
+if (glassFiles.length === 0) fail('打包清单缺少 js/app/glass/ 子模块（liquid-glass 拆分产物）');
 for (const f of files) {
   if (/^(tests|\.github|node_modules)\//.test(f.path)) fail(`白名单内混入开发目录文件：${f.path}`);
   if (/^(package(-lock)?\.json|eslint\.config|README\.md|CHANGELOG\.md|\.gitignore)/.test(f.path)) fail(`白名单内混入开发文件：${f.path}`);
