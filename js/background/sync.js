@@ -68,16 +68,32 @@ async function clearRetryAlarm() {
   try { await chrome.alarms.clear(SYNC_RETRY_ALARM); } catch {}
 }
 
-/** 解析有效 Token：本地未保存时回退到 chrome.storage.session（仅当前会话模式） */
+/**
+ * 解析后台有效 Token：
+ * - 先读取 ws_v13_token_session_only 配置；开启会话态时严格只读 chrome.storage.session，
+ *   即使 session 为空也绝不回退读取 local 中可能残留的 ghSync.token
+ * - 仅当未开启会话态时，才使用本地持久化 Token
+ */
 export async function resolveBackgroundToken(cfg) {
-  if (cfg && typeof cfg.token === 'string' && cfg.token) return cfg.token;
+  let sessionOnly = cfg?.tokenSessionOnly === true;
   try {
-    if (chrome.storage?.session) {
-      const res = await chrome.storage.session.get(KEYS.sessionToken);
-      if (typeof res?.[KEYS.sessionToken] === 'string') return res[KEYS.sessionToken];
+    if (chrome.storage?.local) {
+      const pref = await chrome.storage.local.get([KEYS.tokenSessionOnly]);
+      if (pref && typeof pref === 'object' && KEYS.tokenSessionOnly in pref) {
+        sessionOnly = pref[KEYS.tokenSessionOnly] === true;
+      }
     }
   } catch {}
-  return '';
+  if (sessionOnly) {
+    if (!chrome.storage?.session) return '';
+    try {
+      const res = await chrome.storage.session.get(KEYS.sessionToken);
+      return typeof res?.[KEYS.sessionToken] === 'string' ? res[KEYS.sessionToken] : '';
+    } catch {
+      return '';
+    }
+  }
+  return cfg && typeof cfg.token === 'string' ? cfg.token : '';
 }
 
 export async function executeBackgroundPush(force = false) {

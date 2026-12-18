@@ -7,7 +7,9 @@ import {
   getDiagnosticCount,
   getDiagnostics,
   logEvent,
+  mergeDiagnostics,
   sanitizeText,
+  setDiagnosticContext,
   sanitizeValue
 } from '../js/shared/diagnostics.js';
 
@@ -76,5 +78,52 @@ test('formatDiagnosticReport 输出脱敏 JSON 报告', () => {
   assert.equal(parsed.settings.autoSync, true);
   assert.equal(parsed.logs.length, 1);
   assert.equal(parsed.logs[0].meta.token, '[REDACTED]');
+  assert.equal(parsed.logs[0].context, 'page');
+  clearDiagnostics();
+});
+
+test('mergeDiagnostics 合并页面与后台日志：标记来源、按时间排序并保留最新 100 条', () => {
+  const pageLogs = [
+    { seq: 1, ts: 100, level: 'info', category: 'page', message: 'p1', meta: { token: 'ghp_abcdefghijklmnopqrstuvwxyz1234567890' } },
+    { seq: 2, ts: 300, level: 'info', category: 'page', message: 'p2' }
+  ];
+  const bgLogs = [
+    { seq: 1, ts: 200, level: 'warn', category: 'sync', message: 'b1', meta: { url: 'https://api.github.com/gists/abcdefabcdefabcdefabcdefabcdefab?x=1' } },
+    { seq: 2, ts: 400, level: 'error', category: 'sync', message: 'b2' }
+  ];
+  const merged = mergeDiagnostics(pageLogs, bgLogs, { limit: 100 });
+  assert.deepEqual(merged.map(l => l.message), ['p1', 'b1', 'p2', 'b2']);
+  assert.deepEqual(merged.map(l => l.context), ['page', 'background', 'page', 'background']);
+  assert.equal(merged[0].meta.token, '[REDACTED]');
+  assert.ok(!merged[1].meta.url.includes('abcdefabcdefabcdefabcdefabcdefab'));
+  assert.equal(merged[1].meta.url.includes('x=***'), true);
+  // 超出上限时仅保留最新 100 条
+  const manyPage = Array.from({ length: 70 }, (_, i) => ({ seq: i + 1, ts: i + 1, level: 'info', category: 'p', message: `p${i}` }));
+  const manyBg = Array.from({ length: 70 }, (_, i) => ({ seq: i + 1, ts: i + 1000, level: 'info', category: 'b', message: `b${i}` }));
+  const limited = mergeDiagnostics(manyPage, manyBg, { limit: 100 });
+  assert.equal(limited.length, 100);
+  assert.equal(limited[0].message, 'p40');
+  assert.equal(limited[99].message, 'b69');
+  assert.ok(limited.every(l => l.context === 'page' || l.context === 'background'));
+});
+
+test('formatDiagnosticReport 合并后台日志并保留 context 与脱敏兜底', () => {
+  clearDiagnostics();
+  setDiagnosticContext('page');
+  logEvent('sync', '页面上传完成', { level: 'info', meta: { token: 'ghp_abcdefghijklmnopqrstuvwxyz1234567890' } });
+  const raw = formatDiagnosticReport({
+    appVersion: '13.0.0',
+    schemaVersion: 3,
+    backgroundLogs: [
+      { seq: 1, ts: Date.now(), level: 'info', category: 'sync', message: '后台推送完成', meta: { gistId: 'abcdefabcdefabcdefabcdefabcdefab', token: 'ghp_abcdefghijklmnopqrstuvwxyz1234567890' } }
+    ]
+  });
+  assert.ok(!raw.includes('ghp_'));
+  assert.ok(!raw.includes('abcdefabcdefabcdefabcdefabcdefab'));
+  const parsed = JSON.parse(raw);
+  assert.equal(parsed.logs.length, 2);
+  assert.ok(parsed.logs.some(l => l.context === 'background' && l.message === '后台推送完成'));
+  assert.ok(parsed.logs.some(l => l.context === 'page'));
+  assert.equal(parsed.logs.find(l => l.context === 'background').meta.gistId, '[REDACTED]');
   clearDiagnostics();
 });

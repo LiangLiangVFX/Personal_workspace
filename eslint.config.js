@@ -9,7 +9,7 @@ const browserGlobals = {
   AbortController: 'readonly', btoa: 'readonly', atob: 'readonly', structuredClone: 'readonly',
   OffscreenCanvas: 'readonly', createImageBitmap: 'readonly', crypto: 'readonly', performance: 'readonly',
   globalThis: 'readonly', Response: 'readonly', Headers: 'readonly', Request: 'readonly', indexedDB: 'readonly',
-  MutationObserver: 'readonly', ResizeObserver: 'readonly', getComputedStyle: 'readonly', ImageData: 'readonly'
+  MutationObserver: 'readonly', ResizeObserver: 'readonly', getComputedStyle: 'readonly', ImageData: 'readonly', Event: 'readonly'
 };
 
 export default [

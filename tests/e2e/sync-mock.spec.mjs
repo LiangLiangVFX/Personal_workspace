@@ -352,7 +352,10 @@ describe('跨端云同步多上下文 Mock E2E（v13.0.0）', () => {
     assert.equal(report.report, 'personal-workspace-diagnostics');
     assert.equal(report.settings.tokenSessionOnly, true);
     assert.ok(Array.isArray(report.logs) && report.logs.length > 0, '诊断报告应包含关键事件日志');
-    assert.ok(report.logs.some(l => ['migration', 'sync', 'diagnostics'].includes(l.category)), '日志应覆盖迁移/同步等关键事件');
+    assert.ok(report.logs.length <= 100, '合并日志应保留最新 100 条上限');
+    assert.ok(report.logs.every(l => l.context === 'page' || l.context === 'background'), '每条日志都应标记 page/background 来源');
+    assert.ok(report.logs.some(l => l.context === 'background' && l.category === 'sync'), '应合并 Service Worker 后台同步日志');
+    assert.ok(report.logs.some(l => l.context === 'page' && ['migration', 'sync', 'diagnostics'].includes(l.category)), '应包含页面侧关键事件日志');
 
     // 刷新页面后从 chrome.storage.session 恢复 Token
     await closeDataCenter(page);

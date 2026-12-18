@@ -8,6 +8,7 @@ export const DIAG_LOG_LIMIT = 50;
 
 const buffer = [];
 let seq = 0;
+let activeContext = 'page';
 
 const TOKEN_PATTERNS = [
   /github_pat_[A-Za-z0-9_]{20,}/g,
@@ -63,14 +64,20 @@ export function sanitizeValue(value, depth = 0) {
   return String(value);
 }
 
+/** 设置当前运行上下文的日志来源（页面默认 page，Service Worker 入口设为 background） */
+export function setDiagnosticContext(ctx) {
+  activeContext = ctx === 'background' ? 'background' : 'page';
+}
+
 /** 追加一条诊断事件（保留最近 DIAG_LOG_LIMIT 条） */
-export function logEvent(category, message, { level = 'info', meta = null } = {}) {
+export function logEvent(category, message, { level = 'info', meta = null, context = activeContext } = {}) {
   const entry = {
     seq: ++seq,
     ts: Date.now(),
     level: ['debug', 'info', 'warn', 'error'].includes(level) ? level : 'info',
     category: String(category || 'general'),
     message: String(message || ''),
+    context: context === 'background' ? 'background' : 'page',
     meta: meta && typeof meta === 'object' ? meta : null
   };
   buffer.push(entry);
@@ -80,6 +87,32 @@ export function logEvent(category, message, { level = 'info', meta = null } = {}
 
 export function getDiagnostics() {
   return buffer.map(e => ({ ...e, meta: e.meta ? sanitizeValue(e.meta) : null }));
+}
+
+/** 合并页面与后台日志：标记 context、按时间戳排序并保留最新 limit 条，输出前再次脱敏 */
+export function mergeDiagnostics(pageLogs = [], backgroundLogs = [], { limit = 100 } = {}) {
+  const normalize = (entry, fallbackContext) => {
+    if (!entry || typeof entry !== 'object') return null;
+    const clean = sanitizeValue({
+      ...entry,
+      context: entry.context === 'background' || entry.context === 'page' ? entry.context : fallbackContext
+    });
+    return {
+      seq: typeof entry.seq === 'number' ? entry.seq : 0,
+      ts: typeof entry.ts === 'number' ? entry.ts : 0,
+      level: ['debug', 'info', 'warn', 'error'].includes(entry.level) ? entry.level : 'info',
+      category: String(clean.category || 'general'),
+      message: String(clean.message || ''),
+      context: clean.context,
+      meta: clean.meta && typeof clean.meta === 'object' ? clean.meta : null
+    };
+  };
+  const merged = [
+    ...(Array.isArray(pageLogs) ? pageLogs : []).map(e => normalize(e, 'page')),
+    ...(Array.isArray(backgroundLogs) ? backgroundLogs : []).map(e => normalize(e, 'background'))
+  ].filter(Boolean);
+  merged.sort((a, b) => (a.ts - b.ts) || (a.seq - b.seq));
+  return merged.slice(-Math.max(1, limit));
 }
 
 export function clearDiagnostics() {
@@ -92,6 +125,8 @@ export function getDiagnosticCount() {
 
 /** 生成脱敏诊断报告（返回可下载的 JSON 字符串） */
 export function formatDiagnosticReport(context = {}) {
+  const limit = Number.isFinite(context.logLimit) ? context.logLimit : 100;
+  const mergedLogs = mergeDiagnostics(getDiagnostics(), context.backgroundLogs || [], { limit });
   const report = {
     report: 'personal-workspace-diagnostics',
     generatedAt: new Date().toISOString(),
@@ -102,7 +137,13 @@ export function formatDiagnosticReport(context = {}) {
     storageMode: context.storageMode || 'unknown',
     counts: sanitizeValue(context.counts || {}),
     settings: sanitizeValue(context.settings || {}),
-    logs: getDiagnostics()
+    logLimit: limit,
+    logs: mergedLogs.map(entry => sanitizeValue(entry))
   };
-  return JSON.stringify(report, null, 2);
+  // 最终输出前再做一次整体脱敏兜底（防止调用方注入未脱敏字段）
+  const finalReport = sanitizeValue({ ...report, logs: report.logs });
+  finalReport.logs = report.logs;
+  finalReport.settings = report.settings;
+  finalReport.counts = report.counts;
+  return JSON.stringify(finalReport, null, 2);
 }

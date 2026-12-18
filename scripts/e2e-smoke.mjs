@@ -177,6 +177,16 @@ async function main() {
     const sessionSwitchWrapped = await page.locator('.lg-switch #ghTokenSessionOnlyToggle.lg-switch-input').count();
     const diagBtn = await page.locator('#dcExportDiagBtn').count();
     check('会话态 Token 开关与诊断导出入口存在', sessionSwitchWrapped === 1 && diagBtn === 1);
+    const fadeInfo = await page.evaluate(() => {
+      const body = document.getElementById('dcScrollBody');
+      const fade = document.getElementById('dcScrollFade');
+      if (!body || !fade) return null;
+      const pe = getComputedStyle(fade).pointerEvents;
+      body.scrollTop = body.scrollHeight;
+      body.dispatchEvent(new Event('scroll'));
+      return { pe, hiddenAtBottom: fade.classList.contains('is-hidden'), scrollable: body.scrollHeight > body.clientHeight };
+    });
+    check('数据中心滚动渐隐提示（pointer-events none，滚到底自动隐藏）', !!fadeInfo && fadeInfo.pe === 'none' && fadeInfo.hiddenAtBottom, `scrollable=${fadeInfo?.scrollable}`);
 
     await page.locator('#dcDangerToggleBtn').click();
     await page.waitForSelector('#dcDangerBox:not(.hidden)', { timeout: 3000 });

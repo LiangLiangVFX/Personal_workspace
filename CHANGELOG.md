@@ -14,6 +14,9 @@
 - **大文件领域拆分**：`js/app/main.js` 1029 行拆为薄入口 + `bootstrap.js` / `app-runtime.js` / `events-shell.js` / `events-content.js` / `events-modals.js` / `events-global.js`；`background.js` 858 行拆为入口 + `js/background/workspace.js` / `quick-save.js` / `omnibox.js` / `link-check.js` / `sync.js`（全部 <400 行，对外导出与行为保持兼容）
 - 修复图标文件内容包含易变 `updatedAt` 导致哈希每次变化、无法跳过上传的问题；图标文件现在仅含 `version / customLogo / icons`
 - 隐藏弹窗 / 命令面板增加 `inert` 同步并在 `.hidden` 状态关闭 `backdrop-filter`，杜绝 160ms 退出过渡期焦点泄漏与 GPU 合成层占用；滑动确认箭头 SVG 增加暗色投影
+- **会话态 Token 严格隔离**：`resolveBackgroundToken()` 先读取 `ws_v13_token_session_only` 偏好；开启时严格只读 `chrome.storage.session`（即使 session 为空也绝不回退读取 local 中残留的 `ghSync.token`），仅未开启时才使用本地持久化 Token
+- **诊断报告合并 Service Worker 后台日志**：后台消息路由新增只读 `GET_BG_DIAGNOSTICS` 返回 SW 内存环形缓冲区脱敏日志；页面导出诊断报告以 800ms 短超时拉取后台日志（非扩展/失败静默降级为空数组），每条日志标记 `context: 'page' | 'background'`，按时间戳合并排序保留最新 100 条并做最终脱敏兜底
+- 数据中心弹窗滚动主体新增底部渐隐提示（`pointer-events: none`，兼容浅/深色主题与 `prefers-reduced-transparency`，滚动到底自动隐藏），并收紧卡片间距 2–4px
 - 版本升至 `13.0.0`；CI 的 E2E job 增加跨端同步 Mock E2E
 
 ## v12.3.0 — 2026-12-18

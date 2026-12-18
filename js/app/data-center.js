@@ -52,11 +52,27 @@ export {
 
 const EXTRA_OPTIONAL_PERMISSIONS = ['bookmarks'];
 
-export function exportDiagnosticReport() {
+async function fetchBackgroundDiagnostics(timeoutMs = 800) {
+  if (!IS_EXTENSION || !chrome.runtime?.sendMessage) return [];
+  try {
+    const response = await Promise.race([
+      chrome.runtime.sendMessage({ type: 'GET_BG_DIAGNOSTICS' }),
+      new Promise(resolve => setTimeout(() => resolve(null), timeoutMs))
+    ]);
+    const logs = Array.isArray(response) ? response : (Array.isArray(response?.logs) ? response.logs : []);
+    return logs;
+  } catch {
+    return [];
+  }
+}
+
+export async function exportDiagnosticReport() {
+  const backgroundLogs = await fetchBackgroundDiagnostics(800);
   const report = formatDiagnosticReport({
     appVersion: getAppVersion(),
     schemaVersion: state.schemaVersion || SCHEMA_VERSION,
     storageMode: IS_EXTENSION ? 'chrome.storage.local' : 'localStorage',
+    backgroundLogs,
     counts: {
       bookmarks: state.bookmarks.length,
       todos: (state.todos || []).filter(t => !t.deleted).length,
@@ -150,6 +166,29 @@ export async function refreshMaintenanceUI() {
   } else {
     snapBtn.classList.add('hidden');
   }
+  if (typeof requestAnimationFrame === 'function') requestAnimationFrame(updateDataCenterScrollFade);
+}
+
+let dcScrollFadeBound = false;
+
+export function updateDataCenterScrollFade() {
+  const body = document.getElementById('dcScrollBody');
+  const fade = document.getElementById('dcScrollFade');
+  if (!body || !fade) return;
+  const atBottom = body.scrollTop + body.clientHeight >= body.scrollHeight - 4;
+  const noScroll = body.scrollHeight <= body.clientHeight + 1;
+  fade.classList.toggle('is-hidden', atBottom || noScroll);
+}
+
+function bindDataCenterScrollFade() {
+  const body = document.getElementById('dcScrollBody');
+  if (!body || dcScrollFadeBound) return;
+  dcScrollFadeBound = true;
+  body.addEventListener('scroll', updateDataCenterScrollFade, { passive: true });
+  if (typeof ResizeObserver !== 'undefined') {
+    const ro = new ResizeObserver(updateDataCenterScrollFade);
+    ro.observe(body);
+  }
 }
 
 export function openDataCenterModal() {
@@ -159,7 +198,10 @@ export function openDataCenterModal() {
   if (report) { report.innerHTML = ''; report.classList.add('hidden'); }
   populateSyncModalFields();
   refreshMaintenanceUI();
+  bindDataCenterScrollFade();
   document.getElementById('dataCenterModal')?.classList.remove('hidden');
+  if (typeof requestAnimationFrame === 'function') requestAnimationFrame(updateDataCenterScrollFade);
+  setTimeout(updateDataCenterScrollFade, 80);
 }
 
 export function scanDuplicateBookmarks() {

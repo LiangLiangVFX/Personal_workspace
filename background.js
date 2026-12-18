@@ -13,6 +13,10 @@ import { registerContextMenus, bindQuickSaveListeners } from './js/background/qu
 import { bindOmniboxListeners } from './js/background/omnibox.js';
 import { bindLinkCheckPort } from './js/background/link-check.js';
 import { bindSyncListeners } from './js/background/sync.js';
+import { getDiagnostics, setDiagnosticContext } from './js/shared/diagnostics.js';
+
+// 后台 Service Worker 上下文日志来源标记
+setDiagnosticContext('background');
 
 // 对外导出保持与旧版 background.js 100% 兼容
 export { openOrFocusWorkspace } from './js/background/workspace.js';
@@ -25,3 +29,11 @@ bindQuickSaveListeners();
 bindOmniboxListeners();
 bindLinkCheckPort();
 bindSyncListeners({ onInstalled: registerContextMenus });
+
+// 轻量只读消息：页面导出诊断报告时拉取后台环形缓冲区日志（已脱敏）
+chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
+  if (msg?.type === 'GET_BG_DIAGNOSTICS') {
+    sendResponse({ ok: true, logs: getDiagnostics() });
+    return true;
+  }
+});

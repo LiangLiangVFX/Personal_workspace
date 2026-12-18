@@ -222,3 +222,51 @@ body.edit-mode [data-drag-group-name] {
   color: #ffffff !important;
   border-color: transparent !important;
 }
+
+
+/* ---------- 数据中心弹窗滚动渐隐提示（v13.0 收口） ---------- */
+.dc-scroll-wrap {
+  position: relative;
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+.dc-scroll-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  padding-bottom: 2px;
+}
+.dc-scroll-fade {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 46px;
+  pointer-events: none;
+  border-radius: 0 0 12px 12px;
+  background: linear-gradient(to bottom, rgba(255, 255, 255, 0) 0%, rgba(255, 255, 255, 0.94) 88%);
+  opacity: 1;
+  transition: opacity 0.2s ease;
+}
+.dark .dc-scroll-fade {
+  background: linear-gradient(to bottom, rgba(15, 21, 36, 0) 0%, rgba(15, 21, 36, 0.94) 88%);
+}
+.dc-scroll-fade.is-hidden {
+  opacity: 0;
+}
+@media (prefers-reduced-transparency: reduce) {
+  .dc-scroll-fade {
+    background: linear-gradient(to bottom, rgba(255, 255, 255, 0) 0%, #ffffff 88%);
+  }
+  .dark .dc-scroll-fade {
+    background: linear-gradient(to bottom, rgba(17, 23, 38, 0) 0%, #111726 88%);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .dc-scroll-fade {
+    transition: none;
+  }
+}
