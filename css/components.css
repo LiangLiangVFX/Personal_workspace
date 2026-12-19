@@ -341,3 +341,56 @@ body.edit-mode [data-drag-group-name] {
     padding-right: 0.35rem;
   }
 }
+
+
+/* ---------- v13.1 右侧迷你日历 ---------- */
+.cal-day {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  min-height: 42px;
+  padding: 4px 2px;
+  border-radius: 0.65rem;
+  border: 1px solid transparent;
+  transition: background-color 0.18s ease, border-color 0.18s ease, color 0.18s ease;
+}
+.cal-day:hover { background-color: rgba(99, 102, 241, 0.1); }
+.cal-day-num { font-size: 12px; font-weight: 700; line-height: 1.1; font-variant-numeric: tabular-nums; color: #334155; }
+.dark .cal-day-num { color: #e2e8f0; }
+.cal-day-weekend .cal-day-num { color: #e11d48; }
+.dark .cal-day-weekend .cal-day-num { color: #fb7185; }
+.cal-day-out { opacity: 0.38; }
+.cal-event { font-size: 12px; line-height: 1.1; color: var(--accent-text-light, var(--accent)); white-space: nowrap; min-height: 13px; }
+.dark .cal-event { color: var(--accent-text-dark, var(--accent)); }
+.cal-day-today { border-color: rgba(var(--accent-rgb), 0.45); background-color: rgba(var(--accent-rgb), 0.08); }
+.cal-day-selected { background-color: var(--accent-fill, var(--accent)) !important; border-color: transparent !important; }
+.cal-day-selected .cal-day-num,
+.cal-day-selected .cal-event { color: #ffffff !important; }
+.cal-nav-btn,
+.cal-today-btn {
+  height: 26px;
+  border-radius: 0.55rem;
+  background-color: #f1f5f9;
+  border: 1px solid rgba(15, 23, 42, 0.06);
+  color: #475569;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 12px;
+  font-weight: 600;
+  transition: background-color 0.18s ease, color 0.18s ease;
+}
+.dark .cal-nav-btn,
+.dark .cal-today-btn { background-color: rgba(30, 41, 59, 0.9); border-color: rgba(255, 255, 255, 0.08); color: #cbd5e1; }
+.cal-nav-btn { width: 26px; }
+.cal-today-btn { padding: 0 8px; }
+.cal-nav-btn:hover,
+.cal-today-btn:hover { background-color: var(--accent-fill, var(--accent)); color: #ffffff; }
+
+/* 数据中心弹窗固定尺寸：切换页签不改变弹窗宽高 */
+.dc-modal-card { height: 620px; max-height: 90vh; }
+@media (max-width: 480px) {
+  .dc-modal-card { height: 88vh; }
+}

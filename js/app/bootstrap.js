@@ -8,6 +8,7 @@ import { prunePrompts, pruneTodos } from '../shared/net.js';
 import { hydrateIcons } from '../shared/svg-icons.js';
 import { sanitizeBookmarksList } from '../shared/url-utils.js';
 import { bindExtensionStorageWatcher, commandPalette, flushPendingChangesAndSync } from './app-runtime.js';
+import { initCalendar } from './calendar.js';
 import { bindContentEvents } from './events-content.js';
 import { bindGlobalEvents } from './events-global.js';
 import { bindModalEvents } from './events-modals.js';
@@ -143,6 +144,7 @@ export async function initApp() {
   bindOverlayInert();
   initLiquidGlass();
   initClockAndCNY();
+  initCalendar();
   initWeather(saved[KEYS.city] || DEFAULT_WEATHER_CITY);
   updateSyncBadgeUI();
   autoSyncOnStartup();

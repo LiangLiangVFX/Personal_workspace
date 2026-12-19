@@ -6,6 +6,10 @@
 - **Gist `truncated` + `raw_url` 补拉**：`js/shared/net.js` 新增 `resolveGistFileContent(file, { fetcher, signal })` 与 `isAllowedGistRawUrl()`；超过 1MB 被截断的主数据 / 图标文件自动拉取 `raw_url` 完整正文，默认不携带 `Authorization` 头避免 CORS 预检失败；仅允许 `https://gist.githubusercontent.com/` 与本地 Mock 域名，401/403/404 受控报错并写入诊断日志；页面同步与后台冲突比对统一接入
 - **独立访问遥测 `ws_v13_visit_stats`**：点击书签仅更新最近足迹与访问频次映射表，不再改写 `bookmarks`、不写入同步时间戳、不触发 `SYNC_PUSH` / 防抖云推送；`search.js` 与地址栏 omnibox 加权检索读取新键并兼容旧 `bm.visits` 字段；导出 / 导入 / 快照恢复 / 清空本机 / 恢复默认 / 清理历史同步维护该键
 - **首屏图标预热**：`preloadFirstScreenIcons()` 在首次渲染前预热当前空间前 18 个 `iconKey` 图标（60ms 短超时，不阻塞首屏），保持 LRU 上限 200，非首屏空间继续按需异步加载
+- **右侧迷你日历**：时钟天气卡与春节倒计时卡下方新增月历卡片，日期格标注节日 / 活动（平安夜、圣诞节、跨年、元旦、劳动节、国庆节、程序员节、春节 / 除夕 / 元宵等），支持上/下月切换、回到今天与点击日期查看详情；`tests/calendar.test.js` 覆盖网格与事件映射
+- **主题切换动效**：`toggleTheme` 使用 View Transitions API 以按钮/点击位置为圆心做 `clip-path` 圆形扩散揭幕，不支持或 `prefers-reduced-motion` 时降级为全局颜色平滑过渡；主题按钮图标带弹跳动画
+- **右侧栏重排**：标题行与中栏分组标题行对齐（高 32px / 间距 14px），顺序为时钟天气 → 春节倒计时 → 迷你日历 → 今日待办 → 便签；整列支持内部滚动；最近访问浮层改用网站图标
+- **数据中心弹窗固定尺寸**：`.dc-modal-card` 固定高度 620px（小屏 88vh / 最大 90vh），切换 4 个页签不再改变弹窗宽高
 - **数据中心 4 页签**：弹窗顶部新增「云同步 / 导入与备份 / 书签体检 / 维护与诊断」水平分段页签（复用 Liquid Glass 指示器，支持 `← → / Home / End` 键盘切换与 `role="tablist/tab/tabpanel"` 语义），打开默认停留在云同步且首屏一屏完整展示
 
 ### Changed

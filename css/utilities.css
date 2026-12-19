@@ -27,6 +27,7 @@
 .grid-cols-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .grid-cols-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 .grid-cols-4 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.grid-cols-7 { grid-template-columns: repeat(7, minmax(0, 1fr)); }
 .grid-cols-6 { grid-template-columns: repeat(6, minmax(0, 1fr)); }
 .col-span-2 { grid-column: span 2 / span 2; }
 
@@ -141,6 +142,7 @@
 .max-h-\[88px\] { max-height: 88px; }
 .max-h-\[50vh\] { max-height: 50vh; }
 .max-h-80 { max-height: 20rem; }
+.min-h-\[20px\] { min-height: 20px; }
 .min-h-\[36px\] { min-height: 36px; }
 .min-h-\[80px\] { min-height: 80px; }
 .min-h-\[280px\] { min-height: 280px; }

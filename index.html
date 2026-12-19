@@ -311,7 +311,27 @@
             </div>
           </div>
 
-          <!-- 卡片 3：今日待办 -->
+          <!-- 卡片 3：迷你日历（日期标注节日 / 活动） -->
+          <div id="calendarCard" class="specular-card spotlight-card rounded-2xl p-4 relative overflow-hidden">
+            <div class="flex items-center justify-between gap-2 mb-2.5">
+              <div class="flex items-center gap-2">
+                <span class="w-8 h-8 rounded-lg bg-indigo-500/10 text-indigo-500 flex items-center justify-center"><span data-icon="calendar"></span></span>
+                <span id="calendarTitle" class="text-sm font-extrabold whitespace-nowrap">2026年12月</span>
+              </div>
+              <div class="flex items-center gap-1">
+                <button type="button" id="calendarPrevBtn" class="cal-nav-btn" aria-label="上个月" title="上个月"><span data-icon="arrow-left"></span></button>
+                <button type="button" id="calendarTodayBtn" class="cal-today-btn" title="回到今天">今天</button>
+                <button type="button" id="calendarNextBtn" class="cal-nav-btn" aria-label="下个月" title="下个月"><span data-icon="arrow-right"></span></button>
+              </div>
+            </div>
+            <div class="grid grid-cols-7 gap-1 text-center text-xs text-slate-400 mb-1">
+              <span>日</span><span>一</span><span>二</span><span>三</span><span>四</span><span>五</span><span>六</span>
+            </div>
+            <div id="calendarGrid" class="grid grid-cols-7 gap-1"></div>
+            <div id="calendarDetail" class="mt-2.5 pt-2 border-t border-slate-200/60 dark:border-slate-800/80 text-xs text-slate-500 dark:text-slate-400 flex items-center gap-1.5 min-h-[20px]"></div>
+          </div>
+
+          <!-- 卡片 4：今日待办 -->
           <div class="specular-card spotlight-card rounded-2xl p-4 relative overflow-hidden">
             <div class="flex items-center justify-between gap-2 mb-1.5">
               <div class="flex items-center gap-2">
@@ -338,7 +358,7 @@
             </div>
           </div>
 
-          <!-- 卡片 4：便签 -->
+          <!-- 卡片 5：便签 -->
           <div class="specular-card spotlight-card rounded-2xl p-4 relative overflow-hidden">
             <div class="flex items-center justify-between gap-2 mb-1.5">
               <div class="flex items-center gap-2">
@@ -529,7 +549,7 @@
 
   <!-- ==================== 弹窗 3：数据与云端同步中心（4 页签） ==================== -->
   <div id="dataCenterModal" class="modal-backdrop hidden">
-    <div class="specular-card rounded-2xl max-w-md w-full p-5 shadow-2xl border border-slate-200 dark:border-slate-700 space-y-2.5 max-h-[90vh] flex flex-col">
+    <div class="specular-card dc-modal-card rounded-2xl max-w-md w-full p-5 shadow-2xl border border-slate-200 dark:border-slate-700 space-y-2.5 max-h-[90vh] flex flex-col">
       <div class="flex justify-between items-center shrink-0">
         <h3 class="text-base font-bold flex items-center gap-2"><span data-icon="folder-open"></span><span>数据与云端同步中心</span></h3>
         <button type="button" id="closeDataCenterModalBtn" class="modal-close-btn" aria-label="关闭"><span data-icon="x"></span></button>

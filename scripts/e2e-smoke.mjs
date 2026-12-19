@@ -86,24 +86,35 @@ async function main() {
       const order = Array.from(panel.children).map(el => {
         if (el.querySelector('#clockHM')) return 'clock';
         if (el.querySelector('#cnyDays')) return 'cny';
+        if (el.querySelector('#calendarGrid')) return 'calendar';
         if (el.querySelector('#todoForm')) return 'todo';
         if (el.querySelector('#quickMemoArea')) return 'memo';
         return 'header';
       });
       const todo = document.getElementById('todoPane');
       const memo = document.getElementById('memoPane');
-      const todoForm = document.getElementById('todoForm');
-      const t = todoForm ? todoForm.getBoundingClientRect() : null;
+      const calCells = document.querySelectorAll('#calendarGrid .cal-day').length;
+      const calEvents = Array.from(document.querySelectorAll('#calendarGrid .cal-event')).filter(e => e.textContent.trim()).length;
+      const calDetail = document.getElementById('calendarDetail')?.textContent || '';
       return {
         order: order.join(','),
-        todoVisible: !!todo && !todo.classList.contains('hidden') && !!t && t.height > 0,
+        todoVisible: !!todo && !todo.classList.contains('hidden'),
         memoVisible: !!memo && !memo.classList.contains('hidden'),
-        todoInView: !!t && t.bottom <= window.innerHeight,
-        vh: window.innerHeight
+        calCells,
+        calEvents,
+        calDetail,
+        scrollable: panel.scrollHeight > panel.clientHeight + 1
       };
     });
-    check('右栏顺序：标题 → 时钟天气 → 春节倒计时 → 待办 → 便签', panelInfo.order === 'header,clock,cny,todo,memo', panelInfo.order);
-    check('右栏首屏直接可见今日待办', panelInfo.todoVisible && panelInfo.memoVisible && panelInfo.todoInView, `vh=${panelInfo.vh}`);
+    check('右栏顺序：标题 → 时钟天气 → 春节倒计时 → 日历 → 待办 → 便签', panelInfo.order === 'header,clock,cny,calendar,todo,memo', panelInfo.order);
+    check('迷你日历渲染日期与节日活动标记', panelInfo.calCells >= 28 && panelInfo.calCells % 7 === 0 && panelInfo.calEvents >= 1 && panelInfo.calDetail.length > 0, `${panelInfo.calCells} 格 / ${panelInfo.calEvents} 个活动`);
+    const todoAfterScroll = await page.evaluate(async () => {
+      document.getElementById('todoInput')?.scrollIntoView({ block: 'center' });
+      await new Promise(r => setTimeout(r, 80));
+      const b = document.getElementById('todoInput')?.getBoundingClientRect();
+      return !!b && b.height >= 36 && b.top >= 0 && b.bottom <= window.innerHeight;
+    });
+    check('滚动后可查看并操作今日待办', panelInfo.todoVisible && panelInfo.memoVisible && todoAfterScroll);
     const memoAfterScroll = await page.evaluate(async () => {
       document.getElementById('clearMemoBtn')?.scrollIntoView({ block: 'center' });
       await new Promise(r => setTimeout(r, 80));
@@ -245,6 +256,18 @@ async function main() {
       syncHidden: document.getElementById('dcPanelSync')?.classList.contains('hidden')
     }));
     check('数据中心页签支持键盘左右切换', tabKb.active === 'import' && tabKb.importVisible && tabKb.syncHidden, `active=${tabKb.active}`);
+    await page.waitForTimeout(450);
+    const modalHeights = await page.evaluate(async () => {
+      const card = document.querySelector('#dataCenterModal .specular-card');
+      const h1 = Math.round(card.getBoundingClientRect().height);
+      document.getElementById('dcTabMaintain')?.click();
+      await new Promise(r => setTimeout(r, 120));
+      const h2 = Math.round(card.getBoundingClientRect().height);
+      document.getElementById('dcTabSync')?.click();
+      await new Promise(r => setTimeout(r, 80));
+      return { h1, h2 };
+    });
+    check('数据中心切换页签弹窗尺寸保持不变', Math.abs(modalHeights.h1 - modalHeights.h2) <= 1, `${modalHeights.h1}px → ${modalHeights.h2}px`);
     await page.locator('#dcTabSync').click();
     await page.waitForTimeout(150);
     const switchWrapped = await page.locator('.lg-switch #ghAutoSyncToggle.lg-switch-input').count();
