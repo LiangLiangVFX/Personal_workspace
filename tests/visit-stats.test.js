@@ -77,3 +77,77 @@ test('searchBookmarksWeighted 读取独立访问统计并兼容旧 bm.visits 字
   assert.equal(res[1].id, 'b2', '旧 visits 字段应兼容参与加权');
   assert.equal(res[2].id, 'b3');
 });
+
+test('最近访问超过 40 条后再次点击，展示次数与 visitStats 保持一致', async () => {
+  state.bookmarks = [];
+  state.recentVisits = [];
+  state.visitStats = {};
+  for (let i = 0; i < 45; i++) {
+    state.bookmarks.push({ id: `v${i}`, url: `https://site${i}.example/page`, title: `Site ${i}`, desc: '', group: 'g' });
+  }
+  state.bookmarks.forEach(b => telemetry.recordBookmarkVisit(b.id, b.url));
+  await storage.flushStorageWrites();
+  assert.equal(state.recentVisits.length, 40);
+  const oldest = state.bookmarks[0];
+  assert.equal(state.recentVisits.some(r => r.id === oldest.id), false, '最早记录应被挤出最近 40 条');
+
+  telemetry.recordBookmarkVisit(oldest.id, oldest.url);
+  await storage.flushStorageWrites();
+  const statKey = telemetry.getVisitStatKey(oldest.url);
+  assert.equal(state.visitStats[statKey].count, 2, '被挤出后再次访问应继续累计而非归 1');
+  assert.equal(telemetry.getVisitCountForUrl(oldest.url), 2);
+  assert.equal(state.recentVisits[0].id, oldest.id);
+
+  const fakeList = { innerHTML: '' };
+  const origGet = globalThis.document.getElementById;
+  globalThis.document.getElementById = id => (id === 'recentVisitsList' ? fakeList : null);
+  try {
+    telemetry.renderRecentVisitsList();
+  } finally {
+    globalThis.document.getElementById = origGet;
+  }
+  assert.match(fakeList.innerHTML, /2 次/, '浮层展示次数应读取 visitStats 唯一真源');
+});
+
+test('删除单条最近访问与清空最近访问仅移除历史，不删除 visitStats', async () => {
+  state.bookmarks = [
+    { id: 'r1', url: 'https://keep.example/a', title: 'Keep', desc: '', group: 'g' },
+    { id: 'r2', url: 'https://two.example/b', title: 'Two', desc: '', group: 'g' }
+  ];
+  state.recentVisits = [];
+  state.visitStats = {};
+  telemetry.recordBookmarkVisit('r1', state.bookmarks[0].url);
+  telemetry.recordBookmarkVisit('r2', state.bookmarks[1].url);
+  await storage.flushStorageWrites();
+  const key1 = telemetry.getVisitStatKey(state.bookmarks[0].url);
+  const key2 = telemetry.getVisitStatKey(state.bookmarks[1].url);
+
+  assert.equal(telemetry.removeRecentVisit('r1'), true);
+  await storage.flushStorageWrites();
+  assert.equal(state.recentVisits.some(r => r.id === 'r1'), false);
+  assert.equal(state.visitStats[key1].count, 1, '删除最近访问记录不得删除累计统计');
+
+  telemetry.clearVisitTelemetry();
+  await storage.flushStorageWrites();
+  assert.equal(state.recentVisits.length, 0);
+  assert.equal(state.visitStats[key1].count, 1, '清空最近访问不得删除累计统计');
+  assert.equal(state.visitStats[key2].count, 1);
+});
+
+test('清理重复书签仅清理剩余书签中不存在的孤儿 visitStats', async () => {
+  state.bookmarks = [
+    { id: 'd1', url: 'https://dup.example/page?utm_source=keep', title: 'Keep', desc: '', group: 'g' },
+    { id: 'o1', url: 'https://alive.example/', title: 'Alive', desc: '', group: 'g' }
+  ];
+  state.visitStats = {
+    'dup.example/page': { id: 'd1', url: 'https://dup.example/page', count: 5, lastVisited: 10 },
+    'alive.example': { id: 'o1', url: 'https://alive.example/', count: 2, lastVisited: 20 },
+    'orphan.example/gone': { id: 'x', url: 'https://orphan.example/gone', count: 9, lastVisited: 30 }
+  };
+  const removed = telemetry.pruneOrphanVisitStats(state.bookmarks);
+  await storage.flushStorageWrites();
+  assert.deepEqual(removed, ['orphan.example/gone']);
+  assert.equal(state.visitStats['dup.example/page'].count, 5, '保留书签的统计必须完好保留');
+  assert.equal(state.visitStats['alive.example'].count, 2);
+  assert.equal('orphan.example/gone' in state.visitStats, false);
+});

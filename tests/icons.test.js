@@ -131,3 +131,12 @@ test('preloadFirstScreenIcons 只预热当前空间前 limit 个图标，不退�
   assert.equal(icons.getIconDataByKey('custom:sw1'), ICON_B);
   assert.equal(icons.getIconDataByKey('custom:pre0'), '');
 });
+
+test('lookupOfficialBrandSvg 使用 Map 精确/父域名 O(1) 匹配', () => {
+  const exact = icons.lookupOfficialBrandSvg('github.com');
+  assert.ok(exact.startsWith('data:image/svg+xml'), '精确域名应命中品牌 SVG');
+  assert.ok(icons.lookupOfficialBrandSvg('gemini.google.com').startsWith('data:image/svg+xml'));
+  assert.equal(icons.lookupOfficialBrandSvg('sub.gemini.google.com'), icons.lookupOfficialBrandSvg('gemini.google.com'), '子域名应逐级匹配父域名');
+  assert.equal(icons.lookupOfficialBrandSvg('notgithub.com'), '');
+  assert.equal(icons.lookupOfficialBrandSvg(''), '');
+});

@@ -1,5 +1,5 @@
 /* ==========================================================================
-   v13.1.0 扩展冒烟测试（Playwright + Chrome for Testing，零构建）
+   v13.1.1 扩展冒烟测试（Playwright + Chrome for Testing，零构建）
    运行：npm run test:e2e
    环境变量：
      E2E_HEADED=1        以有头模式运行（默认无头新 headless，支持扩展）
@@ -175,6 +175,38 @@ async function main() {
     await page.locator('#searchEngineTabs [data-engine="local"]').click();
     await page.waitForTimeout(200);
 
+    // 2.4) 空间切换复用 Dock 原地更新（不整块重建按钮与玻璃指示器）
+    const dockBefore = await page.evaluate(() => {
+      const dock = document.getElementById('spaceDockBar');
+      const btn = dock?.querySelector('[data-dock-space="ai"]');
+      const ind = dock?.querySelector('.lg-dock-indicator');
+      if (btn) btn.__dockMarker = 'keep';
+      if (ind) ind.__dockMarker = 'keep';
+      return { hasBtn: !!btn, hasInd: !!ind };
+    });
+    await page.locator('#spaceDockBar [data-dock-space="ai"]').click();
+    await page.waitForTimeout(260);
+    const dockAfter = await page.evaluate(() => {
+      const dock = document.getElementById('spaceDockBar');
+      const btn = dock?.querySelector('[data-dock-space="ai"]');
+      const ind = dock?.querySelector('.lg-dock-indicator');
+      return {
+        sameBtn: btn?.__dockMarker === 'keep',
+        active: !!btn?.classList.contains('dock-item-active'),
+        sameInd: ind?.__dockMarker === 'keep',
+        indicatorCount: dock?.querySelectorAll('.lg-dock-indicator').length || 0
+      };
+    });
+    check('空间切换原地更新 Dock（不整块重建按钮与指示器）', dockBefore.hasBtn && dockBefore.hasInd && dockAfter.sameBtn && dockAfter.active && dockAfter.sameInd && dockAfter.indicatorCount === 1);
+    await page.locator('#spaceDockBar [data-dock-space="home"]').click();
+    await page.waitForTimeout(260);
+
+    const cardCv = await page.evaluate(() => {
+      const card = document.querySelector('#mainContent .bookmark-card');
+      return card ? getComputedStyle(card).contentVisibility : '';
+    });
+    check('书签卡片启用 content-visibility: auto', cardCv === 'auto', cardCv);
+
     // 2.5) 搜索区：⌘K 可点击入口与空闲态筛选按钮
     const cmdKBtn = await page.locator('#searchCmdKBtn').count();
     await page.locator('#searchCmdKBtn').click();
@@ -195,11 +227,29 @@ async function main() {
     // 3) 主题切换
     const initialDark = await page.evaluate(() => document.documentElement.classList.contains('dark'));
     await page.locator('#themeBtn').click();
-    await page.waitForTimeout(120);
-    const toggledDark = await page.evaluate(() => document.documentElement.classList.contains('dark'));
-    check('主题切换按钮生效', initialDark !== toggledDark);
+    const themeDuring = await page.evaluate(() => {
+      const card = document.querySelector('.bookmark-card');
+      const durations = card ? getComputedStyle(card).transitionDuration.split(',').map(v => parseFloat(v) || 0) : [];
+      return {
+        noTransition: document.documentElement.classList.contains('theme-no-transition'),
+        suppressed: durations.length > 0 && durations.every(v => v === 0)
+      };
+    });
+    check('主题切换期间子元素过渡被临时抑制', themeDuring.noTransition && themeDuring.suppressed, JSON.stringify(themeDuring));
+    await page.waitForTimeout(700);
+    const themeAfter = await page.evaluate(() => {
+      const card = document.querySelector('.bookmark-card');
+      const durations = card ? getComputedStyle(card).transitionDuration.split(',').map(v => parseFloat(v) || 0) : [];
+      return {
+        noTransition: document.documentElement.classList.contains('theme-no-transition'),
+        restored: durations.some(v => v > 0),
+        dark: document.documentElement.classList.contains('dark')
+      };
+    });
+    check('主题切换完成后恢复过渡且无残留类名', !themeAfter.noTransition && themeAfter.restored);
+    check('主题切换按钮生效', initialDark !== themeAfter.dark);
     await page.locator('#themeBtn').click();
-    await page.waitForTimeout(120);
+    await page.waitForTimeout(700);
 
     // 4) 站内搜索与无结果状态
     await page.fill('#searchInput', 'github');
@@ -249,12 +299,25 @@ async function main() {
     await page.locator('#closeToolModalBtn').click();
     await page.waitForTimeout(150);
 
+    await page.evaluate(() => {
+      window.__wsRoTrack = [];
+      const NativeRO = window.ResizeObserver;
+      window.ResizeObserver = class extends NativeRO {
+        constructor(cb) { super(cb); this.__disconnected = false; window.__wsRoTrack.push(this); }
+        disconnect() { this.__disconnected = true; return super.disconnect(); }
+      };
+    });
     await page.locator('.bookmark-card[data-open-tool="converter"]').click();
     await page.waitForSelector('#toolModal:not(.hidden)', { timeout: 5000 });
     const sliderCount = await page.locator('#toolModalBody .lg-slider').count();
     check('玻璃滑块增强（图片格式转换器）', sliderCount >= 1, `${sliderCount} 个`);
     await page.locator('#closeToolModalBtn').click();
     await page.waitForTimeout(150);
+    const roLeak = await page.evaluate(() => ({
+      total: window.__wsRoTrack.length,
+      leaked: window.__wsRoTrack.filter(ro => !ro.__disconnected).length
+    }));
+    check('工具弹窗关闭后 ResizeObserver 已 disconnect()', roLeak.total >= 1 && roLeak.leaked === 0, `total=${roLeak.total} leaked=${roLeak.leaked}`);
 
     await page.locator('.bookmark-card[data-open-tool="prompt"]').click();
     await page.waitForSelector('#toolModal:not(.hidden)', { timeout: 5000 });
@@ -270,6 +333,26 @@ async function main() {
     // 7) 数据中心：玻璃开关 + 滑动确认条（WebGL2 透镜降级安全）
     await page.locator('#openDataCenterBtn').click();
     await page.waitForSelector('#dataCenterModal:not(.hidden)', { timeout: 5000 });
+    const fontAudit = await page.evaluate(() => {
+      const minFontIn = root => {
+        let min = Infinity;
+        root.querySelectorAll('*').forEach(el => {
+          const hasText = Array.from(el.childNodes).some(n => n.nodeType === 3 && (n.nodeValue || '').trim());
+          if (!hasText) return;
+          const fs = parseFloat(getComputedStyle(el).fontSize);
+          if (fs > 0 && fs < min) min = fs;
+        });
+        return min === Infinity ? 12 : min;
+      };
+      const nav = document.getElementById('categoryNav');
+      const modal = document.getElementById('dataCenterModal');
+      return {
+        navMin: nav ? minFontIn(nav) : 0,
+        modalMin: modal ? minFontIn(modal) : 0,
+        ping: document.querySelectorAll('.animate-ping').length
+      };
+    });
+    check('左栏与数据中心文本字号不低于 12px 且无常驻 ping 动画', fontAudit.navMin >= 12 && fontAudit.modalMin >= 12 && fontAudit.ping === 0, JSON.stringify(fontAudit));
     const dcTabCount = await page.locator('#dcTabs .dc-tab').count();
     const dcDefaultPanel = await page.evaluate(() => !document.getElementById('dcPanelSync')?.classList.contains('hidden'));
     check('数据中心 4 页签且默认停留在云同步', dcTabCount === 4 && dcDefaultPanel, `${dcTabCount} 个页签`);
@@ -304,6 +387,19 @@ async function main() {
     await page.waitForSelector('#dcPanelMaintain:not(.hidden)', { timeout: 3000 });
     await page.locator('#dcDangerToggleBtn').click();
     await page.waitForSelector('#dcDangerBox:not(.hidden)', { timeout: 3000 });
+    const dangerArrowOpen = await page.evaluate(() => {
+      const arrow = document.getElementById('dcDangerArrow');
+      return { svg: arrow?.querySelectorAll('svg').length || 0, rotated: !!arrow?.classList.contains('rotate-180'), text: (arrow?.textContent || '').trim() };
+    });
+    await page.locator('#dcDangerToggleBtn').click();
+    await page.waitForTimeout(80);
+    const dangerArrowClosed = await page.evaluate(() => {
+      const arrow = document.getElementById('dcDangerArrow');
+      return { svg: arrow?.querySelectorAll('svg').length || 0, rotated: !!arrow?.classList.contains('rotate-180') };
+    });
+    await page.locator('#dcDangerToggleBtn').click();
+    await page.waitForSelector('#dcDangerBox:not(.hidden)', { timeout: 3000 });
+    check('危险操作箭头保留内联 SVG 并通过类名旋转', dangerArrowOpen.svg === 1 && dangerArrowOpen.rotated && dangerArrowOpen.text === '' && dangerArrowClosed.svg === 1 && !dangerArrowClosed.rotated, JSON.stringify({ dangerArrowOpen, dangerArrowClosed }));
     await page.locator('#dcResetBtn').click();
     await page.waitForSelector('#dialogModal:not(.hidden)', { timeout: 5000 });
     await page.waitForSelector('#dialogSlideConfirm .lg-slide-knob', { timeout: 3000 });
@@ -339,6 +435,22 @@ async function main() {
       palette: document.getElementById('commandPalette')?.inert === true
     }));
     check('隐藏弹窗与命令面板同步 inert（退出过渡期焦点不泄漏）', overlayInert.closed && overlayInert.palette);
+
+    await page.locator('#openDataCenterBtn').click();
+    await page.waitForSelector('#dataCenterModal:not(.hidden)', { timeout: 5000 });
+    await page.locator('#dcTabMaintain').click();
+    await page.waitForSelector('#dcPanelMaintain:not(.hidden)', { timeout: 3000 });
+    const reopenedArrow = await page.evaluate(() => {
+      const arrow = document.getElementById('dcDangerArrow');
+      return {
+        svg: arrow?.querySelectorAll('svg').length || 0,
+        rotated: !!arrow?.classList.contains('rotate-180'),
+        boxHidden: !!document.getElementById('dcDangerBox')?.classList.contains('hidden')
+      };
+    });
+    check('重开数据中心后危险操作箭头状态复位', reopenedArrow.svg === 1 && !reopenedArrow.rotated && reopenedArrow.boxHidden, JSON.stringify(reopenedArrow));
+    await page.keyboard.press('Escape');
+    await page.waitForTimeout(150);
 
     // 8) prefers-reduced-motion 媒体查询可被系统偏好命中
     await page.emulateMedia({ reducedMotion: 'reduce' });
