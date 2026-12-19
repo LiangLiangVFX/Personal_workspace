@@ -9,7 +9,7 @@ import { refreshBookmarkIcon } from './icons.js';
 import { renderMainContent, renderWorkspaceViews } from './render.js';
 import { state } from './state.js';
 import { recordTombstones, saveCoreState, writeStoreInternal } from './storage.js';
-import { getVisitStatKey, openBookmarkUrl } from './telemetry.js';
+import { openBookmarkUrl, pruneOrphanVisitStats } from './telemetry.js';
 import { bindToolsEvents } from './tools.js';
 import { closeCardContextMenu, showToast } from './ui-utils.js';
 
@@ -82,7 +82,7 @@ export function bindModalEvents() {
     const arrow = document.getElementById('dcDangerArrow');
     if (!box) return;
     const hidden = box.classList.toggle('hidden');
-    if (arrow) arrow.textContent = hidden ? '▾' : '▴';
+    arrow?.classList.toggle('rotate-180', !hidden);
   });
   document.getElementById('dcResetBtn')?.addEventListener('click', resetDefaultData);
   document.getElementById('dcClearAllBtn')?.addEventListener('click', clearAllLocalBookmarks);
@@ -121,13 +121,10 @@ export function bindModalEvents() {
         return true;
       });
       if (removedIds.size > 0) {
-        const removedUrls = state.recentVisits.filter(r => removedIds.has(r.id)).map(r => r.url).filter(Boolean);
         state.recentVisits = state.recentVisits.filter(r => !removedIds.has(r.id));
         writeStoreInternal({ [KEYS.recentVisits]: state.recentVisits });
-        if (state.visitStats && typeof state.visitStats === 'object') {
-          removedUrls.forEach(u => { const k = getVisitStatKey(u); if (k) delete state.visitStats[k]; });
-          writeStoreInternal({ [KEYS.visitStats]: state.visitStats });
-        }
+        // 仅清理剩余书签中已完全不存在的孤儿统计，保留被保留书签的累计访问次数
+        pruneOrphanVisitStats(state.bookmarks);
         saveCoreState();
         document.getElementById('dcTotalCount').textContent = `${state.bookmarks.length} 个书签`;
         renderWorkspaceViews({ preserveScroll: true }); scanDuplicateBookmarks();
@@ -145,10 +142,7 @@ export function bindModalEvents() {
       }
       state.recentVisits = state.recentVisits.filter(r => r.id !== id);
       writeStoreInternal({ [KEYS.recentVisits]: state.recentVisits });
-      if (removed?.url && state.visitStats && typeof state.visitStats === 'object') {
-        const k = getVisitStatKey(removed.url);
-        if (k && k in state.visitStats) { delete state.visitStats[k]; writeStoreInternal({ [KEYS.visitStats]: state.visitStats }); }
-      }
+      pruneOrphanVisitStats(state.bookmarks);
       saveCoreState();
       document.getElementById('dcTotalCount').textContent = `${state.bookmarks.length} 个书签`;
       renderWorkspaceViews({ preserveScroll: true }); scanDuplicateBookmarks();

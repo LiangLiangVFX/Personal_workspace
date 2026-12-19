@@ -2,16 +2,14 @@
    事件绑定：左栏控件 / 云同步配置 / 搜索舱与热门快筛
    ========================================================================== */
 
-import { KEYS } from '../shared/constants.js';
 import { commandPalette, searchHandlers } from './app-runtime.js';
 import { exportDiagnosticReport, openBookmarkModal, openDataCenterModal } from './data-center.js';
 import { toggleEditMode } from './dnd.js';
 import { promptAddGroup, switchSpace, toggleRightPanel } from './render.js';
 import { clearSearchQuiet } from './search.js';
 import { state } from './state.js';
-import { writeStoreInternal } from './storage.js';
 import { mergeConflictWithRemote, pullFromGist, pushToGist, saveGhSyncConfigFromModal } from './sync.js';
-import { clearVisitTelemetry, getVisitStatKey, openBookmarkUrl, renderRecentVisitsList, toggleRecentPopover } from './telemetry.js';
+import { clearVisitTelemetry, openBookmarkUrl, removeRecentVisit, renderRecentVisitsList, toggleRecentPopover } from './telemetry.js';
 import { closeRecentPopover, handleBrandLogoUpload, setAccentColor, showToast, toggleAccentPopover, toggleTheme } from './ui-utils.js';
 
 export function bindShellEvents() {
@@ -78,26 +76,16 @@ export function bindShellEvents() {
   document.getElementById('recentVisitsPopover')?.addEventListener('click', e => e.stopPropagation());
   document.getElementById('closeRecentPopoverBtn')?.addEventListener('click', closeRecentPopover);
   document.getElementById('clearAllHistoryBtn')?.addEventListener('click', () => {
-    if (!state.recentVisits.length && Object.keys(state.visitStats || {}).length === 0) return;
+    if (!state.recentVisits.length) return;
     clearVisitTelemetry();
     renderRecentVisitsList();
-    showToast('已清空访问足迹');
+    showToast('已清空最近访问记录（累计访问统计保留）');
   });
   document.getElementById('recentVisitsList')?.addEventListener('click', e => {
     const delBtn = e.target.closest('[data-recent-del-id]');
     if (delBtn) {
       e.stopPropagation();
-      const delId = delBtn.getAttribute('data-recent-del-id');
-      const removed = state.recentVisits.find(r => r.id === delId);
-      state.recentVisits = state.recentVisits.filter(r => r.id !== delId);
-      writeStoreInternal({ [KEYS.recentVisits]: state.recentVisits });
-      if (removed?.url && state.visitStats && typeof state.visitStats === 'object') {
-        const key = getVisitStatKey(removed.url);
-        if (key && key in state.visitStats) {
-          delete state.visitStats[key];
-          writeStoreInternal({ [KEYS.visitStats]: state.visitStats });
-        }
-      }
+      removeRecentVisit(delBtn.getAttribute('data-recent-del-id'));
       renderRecentVisitsList();
       return;
     }

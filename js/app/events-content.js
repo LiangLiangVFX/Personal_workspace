@@ -11,7 +11,7 @@ import { bindSpotlightContainer, deleteGroup, openCardContextMenu, renameGroup, 
 import { clearSearchQuiet, syncKeyboardHighlight } from './search.js';
 import { state } from './state.js';
 import { markLocalChangeAndSync, writeStoreInternal } from './storage.js';
-import { addTodoItem, changeWeatherCity, fetchWeatherData, flushMemoWriteNow, handleMemoInput, initClockAndCNY, openBookmarkUrl, renderTodoList, saveTodos, stopClockAndCNY, switchNoteTab, updateMemoCount } from './telemetry.js';
+import { addTodoItem, changeWeatherCity, fetchWeatherData, flushMemoWriteNow, handleMemoInput, initClockAndCNY, openBookmarkUrl, renderTodoList, saveTodos, stopClockAndCNY, updateMemoCount } from './telemetry.js';
 import { openToolModal } from './tools.js';
 import { openConfirmDialog, showToast } from './ui-utils.js';
 
@@ -251,8 +251,6 @@ export function bindContentEvents() {
   document.getElementById('weatherIcon')?.addEventListener('click', retryWeather);
   document.getElementById('weatherCityBadge')?.addEventListener('click', retryWeather);
 
-  document.getElementById('tabBtnMemo')?.addEventListener('click', () => switchNoteTab('memo'));
-  document.getElementById('tabBtnTodo')?.addEventListener('click', () => switchNoteTab('todo'));
   document.getElementById('quickMemoArea')?.addEventListener('input', e => handleMemoInput(e.target.value));
   window.addEventListener('pagehide', () => {
     flushPendingChangesAndSync(true);

@@ -129,7 +129,10 @@ export async function releaseLinkCheckPermission() {
 export async function refreshMaintenanceUI() {
   document.getElementById('dcDangerBox')?.classList.add('hidden');
   const arrow = document.getElementById('dcDangerArrow');
-  if (arrow) arrow.innerHTML = icon('arrow-down');
+  if (arrow) {
+    arrow.innerHTML = icon('arrow-down');
+    arrow.classList.remove('rotate-180');
+  }
 
   const resetBtn = document.getElementById('dcResetBtn');
   if (resetBtn) {

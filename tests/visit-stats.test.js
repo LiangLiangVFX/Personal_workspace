@@ -33,10 +33,11 @@ test('点击书签仅更新独立访问遥测，不修改 bookmarks 且不触发
   assert.equal(state.bookmarks[0].visits, undefined);
   assert.equal(state.bookmarks[0].lastVisited, undefined);
   assert.equal(state.recentVisits.length, 1);
-  assert.equal(state.recentVisits[0].count, 2);
+  assert.equal(state.recentVisits[0].count, undefined, 'recentVisits 只记录访问顺序，不再保存次数');
   const statKey = telemetry.getVisitStatKey(state.bookmarks[0].url);
   assert.equal(statKey, 'example.com/page');
   assert.equal(state.visitStats[statKey].count, 2);
+  assert.equal(telemetry.getVisitCountForUrl(state.bookmarks[0].url), 2);
   assert.ok(state.visitStats[statKey].lastVisited > 0);
   assert.ok(written[KEYS.visitStats], '应写入独立访问统计键');
   assert.ok(written[KEYS.recentVisits], '应写入最近足迹键');

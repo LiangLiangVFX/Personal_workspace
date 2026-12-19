@@ -10,6 +10,15 @@ import { markLocalChangeAndSync, triggerScheduledSync, writeStoreInternal } from
 import { closeAccentPopover, closeCardContextMenu, showToast } from './ui-utils.js';
 import { icon } from '../shared/svg-icons.js';
 import { renderCardIconInnerHtml } from './icons.js';
+import { checkCalendarDateRollover } from './calendar.js';
+
+/** 读取某 URL 的累计访问次数（唯一真源 ws_v13_visit_stats，兜底 1） */
+export function getVisitCountForUrl(url) {
+  const key = getVisitStatKey(url);
+  const stat = key && state.visitStats && typeof state.visitStats === 'object' ? state.visitStats[key] : null;
+  const count = Number(stat?.count);
+  return Number.isFinite(count) && count > 0 ? count : 1;
+}
 
 export function renderRecentVisitsList() {
   const listEl = document.getElementById('recentVisitsList');
@@ -32,7 +41,7 @@ export function renderRecentVisitsList() {
         </div>
       </div>
       <div class="flex items-center gap-1.5 shrink-0">
-        <span class="px-2 py-0.5 rounded-full text-[10px] font-mono font-bold theme-badge border">${item.count || 1} 次</span>
+        <span class="px-2 py-0.5 rounded-full text-[10px] font-mono font-bold theme-badge border">${getVisitCountForUrl(item.url)} 次</span>
         <button type="button" data-recent-del-id="${escapeHtml(item.id)}" class="w-6 h-6 rounded-lg text-slate-400 hover:text-rose-500 hover:bg-rose-500/10 flex items-center justify-center text-xs transition">${icon('x')}</button>
       </div>
     </div>
@@ -53,24 +62,22 @@ export function recordBookmarkVisit(bmId, url) {
   const bm = state.bookmarks.find(b => b.id === bmId) || { id: bmId || ('url_' + url), title: extractDomain(url), url };
   const nowTs = Date.now();
   const idx = state.recentVisits.findIndex(r => r.id === bm.id || r.url === bm.url);
-  let count = 1;
   if (idx > -1) {
     const rec = state.recentVisits[idx];
-    rec.count = (rec.count || 1) + 1;
     rec.lastTime = nowTs;
     rec.title = bm.title || rec.title;
-    count = rec.count;
+    delete rec.count;
     state.recentVisits.splice(idx, 1);
     state.recentVisits.unshift(rec);
   } else {
-    state.recentVisits.unshift({ id: bm.id, title: bm.title || extractDomain(bm.url), url: bm.url, count: 1, lastTime: nowTs });
+    state.recentVisits.unshift({ id: bm.id, title: bm.title || extractDomain(bm.url), url: bm.url, lastTime: nowTs });
   }
   if (state.recentVisits.length > 40) state.recentVisits = state.recentVisits.slice(0, 40);
   if (!state.visitStats || typeof state.visitStats !== 'object') state.visitStats = {};
   const statKey = getVisitStatKey(bm.url);
   if (statKey) {
     const prev = state.visitStats[statKey];
-    const nextCount = Math.max(count, (prev?.count || 0) + 1);
+    const nextCount = (Number(prev?.count) > 0 ? Number(prev.count) : 0) + 1;
     state.visitStats[statKey] = { id: bm.id, url: bm.url, count: nextCount, lastVisited: nowTs };
   }
   writeStoreInternal({ [KEYS.recentVisits]: state.recentVisits, [KEYS.visitStats]: state.visitStats });
@@ -78,10 +85,39 @@ export function recordBookmarkVisit(bmId, url) {
   if (pop && !pop.classList.contains('hidden')) renderRecentVisitsList();
 }
 
+/** 仅清空最近访问历史顺序，保留 ws_v13_visit_stats 累计统计（搜索加权不丢失） */
 export function clearVisitTelemetry() {
   state.recentVisits = [];
-  state.visitStats = {};
-  writeStoreInternal({ [KEYS.recentVisits]: state.recentVisits, [KEYS.visitStats]: state.visitStats });
+  writeStoreInternal({ [KEYS.recentVisits]: state.recentVisits });
+}
+
+/** 仅移除单条最近访问历史，保留 visitStats 累计统计 */
+export function removeRecentVisit(id) {
+  if (!id) return false;
+  const before = state.recentVisits.length;
+  state.recentVisits = state.recentVisits.filter(r => r.id !== id);
+  if (state.recentVisits.length === before) return false;
+  writeStoreInternal({ [KEYS.recentVisits]: state.recentVisits });
+  return true;
+}
+
+/** 清理剩余书签中已完全不存在 URL 的孤儿访问统计，保留仍在书签中的条目（含去重保留下来的那条） */
+export function pruneOrphanVisitStats(bookmarks = state.bookmarks) {
+  if (!state.visitStats || typeof state.visitStats !== 'object') return [];
+  const aliveKeys = new Set(
+    (Array.isArray(bookmarks) ? bookmarks : []).map(b => canonicalUrlKey(b?.url)).filter(Boolean)
+  );
+  const removed = [];
+  Object.keys(state.visitStats).forEach(key => {
+    const entry = state.visitStats[key];
+    const entryKey = entry?.url ? getVisitStatKey(entry.url) : key;
+    if (!aliveKeys.has(entryKey) && !aliveKeys.has(key)) {
+      delete state.visitStats[key];
+      removed.push(key);
+    }
+  });
+  if (removed.length > 0) writeStoreInternal({ [KEYS.visitStats]: state.visitStats });
+  return removed;
 }
 
 export function removeVisitStatByUrl(url) {
@@ -127,11 +163,6 @@ export function switchNoteTab(tab, save = true) {
   // 便签与待办已拆分为两张独立卡片，首屏同时可见可操作
   document.getElementById('memoPane')?.classList.remove('hidden');
   document.getElementById('todoPane')?.classList.remove('hidden');
-  const isMemo = state.currentNoteTab === 'memo';
-  const btnMemo = document.getElementById('tabBtnMemo');
-  const btnTodo = document.getElementById('tabBtnTodo');
-  if (btnMemo) btnMemo.classList.toggle('theme-solid-bg', isMemo);
-  if (btnTodo) btnTodo.classList.toggle('theme-solid-bg', !isMemo);
 }
 
 export function updateSaveStatusTimestamp(customText = '') {
@@ -222,6 +253,7 @@ export function initClockAndCNY() {
   };
   const tick = () => {
     const now = new Date();
+    checkCalendarDateRollover(now);
     setIfChanged('hm', 'clockHM', `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`);
     setIfChanged('sec', 'clockSec', String(now.getSeconds()).padStart(2, '0'));
     setIfChanged('date', 'clockDate', `${now.getMonth() + 1}月${now.getDate()}日`);

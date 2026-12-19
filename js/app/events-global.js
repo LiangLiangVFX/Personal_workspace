@@ -2,6 +2,7 @@
    事件绑定：全局快捷键 / Focus Trap / 可见性与唤醒拉取 / 滚动状态
    ========================================================================== */
 
+import { checkCalendarDateRollover } from './calendar.js';
 import { closeBookmarkImportModal, closeBookmarkModal, closeDataCenterModal, closeMoveGroupModal, undoLastAction } from './data-center.js';
 import { switchSpace } from './render.js';
 import { clearSearchQuiet } from './search.js';
@@ -97,11 +98,14 @@ export function bindGlobalEvents({ commandPalette, flushPendingChangesAndSync })
     pullFromGist(true);
   };
   document.addEventListener('visibilitychange', () => {
-    if (document.visibilityState === 'hidden') {
+    const hidden = document.visibilityState === 'hidden';
+    document.documentElement.classList.toggle('page-hidden', hidden);
+    if (hidden) {
       flushPendingChangesAndSync(true);
       stopClockAndCNY();
     } else {
       initClockAndCNY();
+      checkCalendarDateRollover();
       checkRemoteOnWake();
     }
   });
