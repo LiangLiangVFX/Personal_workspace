@@ -24,7 +24,7 @@ const EXTENSION_PATH = path.resolve(__dirname, '..', '..');
 const IS_MAC = process.platform === 'darwin';
 const MOD_KEY = IS_MAC ? 'Meta' : 'Control';
 
-describe('Chrome Extension E2E Smoke Suite (v13.1.0)', () => {
+describe('Chrome Extension E2E Smoke Suite (v13.1.1)', () => {
   let context;
   let userDataDir;
   let extensionId;

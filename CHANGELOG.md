@@ -1,5 +1,28 @@
 # Changelog
 
+## v13.1.1 — 2026-12-19
+
+### Fixed
+- **后台同步冲突检测不再静默吞错**：`executeBackgroundPush()` 冲突检测阶段（`GET /gists/:id`、JSON 解析、`resolveGistFileContent()` 补拉 `raw_url`）任何失败立即中止并写入诊断日志，严禁继续 PATCH/POST 覆盖云端；`js/shared/net.js` 新增 `createSyncHttpError()` / `getRetryAfterSeconds()` 统一 HTTP 状态码分级：401/403 致命鉴权错误不进入退避、404 提示 Gist 不存在且不静默覆盖、429 优先遵循 `Retry-After` 或采用更长退避、5xx / 网络异常 / `raw_url` 异常进入后台 `alarms` 退避；页面拉取、页面推送与后台推送保持一致
+- **访问统计单一真源**：`recentVisits` 仅记录最近 40 条访问顺序，浮层展示次数统一读取 `ws_v13_visit_stats`（兜底 1），修复被挤出 40 条后再次点击计数归 1 的分叉；删除单条最近访问 / 清空最近访问仅移除历史不删累计统计；重复书签清理改为按剩余书签 `canonicalUrlKey` 集合清理孤儿统计，保留被保留书签的累计访问次数
+- **工具弹窗 `ResizeObserver` 泄漏**：`enhanceLiquidControls()` 创建的观察者按容器登记到 `WeakMap`，切换 / 关闭工具与重复增强前统一 `disconnect()`；门面新增导出 `disconnectLiquidControls()`
+- **数据中心危险操作箭头**：移除 `textContent` 文本符号覆盖，保留内联 SVG 图标并切换 `rotate-180`（`utilities.css` 定义 + `transition-transform` 平滑过渡），多次展开 / 收起与重开弹窗状态始终一致
+- **日历跨午夜刷新**：记录基准日期键，1 秒时钟 tick 与 `visibilitychange` 恢复可见时做 O(1) 字符串比对；停留在昨天月份自动跟进新月份，手动浏览其他年份 / 月份仅重绘高亮与「下一个节日」提示
+- **书签卡片悬停过渡与死代码清理**：`.bookmark-card` 恢复 `transform / box-shadow / border-color` 过渡并受 `theme-no-transition` 与 `prefers-reduced-motion` 控制；移除 `tabBtnMemo` / `tabBtnTodo` 残留监听与样式分支
+
+### Changed
+- **主题切换收敛过渡动画**：切换期间临时添加 `html.theme-no-transition`（通配子元素 `transition: none !important`，不影响 `::view-transition-*`），在 `transition.finished.finally` 中移除；降级分支 `html.theme-animating` 仅作用于关键顶层表面而非通配 `*`；页面隐藏时跳过主题图标弹跳动画
+- **空间切换增量更新 Dock**：复用 `updateSpaceDockActiveState()` 原地更新选中态与玻璃透镜滑移，不再整块重建 Dock 按钮、重复挂载 ResizeObserver 与重算折射滤镜；仅在无 Dock 时全量渲染
+- **指针高光节流与触屏跳过**：`pointerType === 'touch'` 跳过高光计算；`pointermove` 通过 rAF 合并节流并缓存悬停玻璃表面与 `DOMRect`（滚动 / 尺寸变化时惰性刷新），消除每帧 `closest()` 与布局回流；按钮拖拽复用 pointerdown 缓存矩形
+- **渲染、图标查找与空闲动画优化**：`.bookmark-card` 增加 `content-visibility: auto; contain-intrinsic-size: auto 108px`；`renderMainContent()` 直接向 `preloadIconsForBookmarks()` 传入本次实际渲染且含 `iconKey` 的书签子集；`getHighDefIconInfo()` 预建 `host -> svg` Map 实现精确域名与父域名 O(1) 匹配；`.animate-ping` 替换为克制静态圆环 `.live-dot`，页面隐藏时暂停 `.colon-blink`
+- **原生 Intl 零依赖农历节日**：`calendar.js` 使用 `Intl.DateTimeFormat('zh-CN-u-ca-chinese')` 动态计算除夕（判断「明天是正月初一」，兼容 29/30 天腊月）/ 春节 / 元宵 / 端午 / 中秋 / 重阳 / 腊八，闰月不误标，突破 `CNY_TABLE` 2032 年限制；保留 `CNY_TABLE` 作为 2026–2032 权威校准
+- **可访问性与存储细节**：数据中心页签、左栏 / 弹窗残留 `<12px` 文本、键帽与滑动确认标签统一提升至 `12px`（`0.75rem`）；`storage.onChanged` 自写防回环由固定 60ms 全局窗口改为按写入键 pending 计数 + `storage.set` 回调后短宽限窗口释放
+- 版本升至 `13.1.1`
+
+### Tests
+- 单测扩至 **116 例**：新增 `background-sync.test.js`（冲突检测 500 / 网络错 / `raw_url` 失败严禁触发 PATCH 并进入退避；401/403/404 不进入退避；429 遵循 `Retry-After`）、`storage-pending.test.js`（按写入键 pending 与宽限释放）；`visit-stats.test.js` 补齐超出 40 条后计数一致、删 / 清空保留 `visitStats`、去重仅清理孤儿统计；`calendar.test.js` 补齐 2026 / 2035 跨十年 Intl 农历节日、闰月边界与跨午夜视图跟随；`icons.test.js` 补齐品牌 Map 查找
+- 全量冒烟扩至 **53 项**：新增 Dock 原地更新、`content-visibility: auto`、主题切换期间子元素过渡抑制 / 结束后恢复且无残留类名、工具弹窗关闭后 `ResizeObserver` 正确 `disconnect()`、左栏与数据中心最小字号 ≥12px 且无 `.animate-ping`、危险操作箭头保留内联 SVG 并旋转 / 重开复位
+
 ## v13.1.0 — 2026-12-18
 
 ### Added

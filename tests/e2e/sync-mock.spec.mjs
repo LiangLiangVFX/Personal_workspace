@@ -224,7 +224,7 @@ async function readLocalStorage(page, key) {
   return page.evaluate(k => new Promise(resolve => chrome.storage.local.get([k], res => resolve(res[k]))), key);
 }
 
-describe('跨端云同步多上下文 Mock E2E（v13.1.0）', () => {
+describe('跨端云同步多上下文 Mock E2E（v13.1.1）', () => {
   let server;
   let dirA;
   let dirB;

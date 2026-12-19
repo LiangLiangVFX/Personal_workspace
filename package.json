@@ -1,7 +1,7 @@
 {
   "name": "personal-workspace-os",
   "private": true,
-  "version": "13.1.0",
+  "version": "13.1.1",
   "description": "个人效率工作台 — Chrome MV3 扩展（零依赖、零构建）",
   "type": "module",
   "scripts": {
