@@ -6,6 +6,10 @@
 - **Gist `truncated` + `raw_url` 补拉**：`js/shared/net.js` 新增 `resolveGistFileContent(file, { fetcher, signal })` 与 `isAllowedGistRawUrl()`；超过 1MB 被截断的主数据 / 图标文件自动拉取 `raw_url` 完整正文，默认不携带 `Authorization` 头避免 CORS 预检失败；仅允许 `https://gist.githubusercontent.com/` 与本地 Mock 域名，401/403/404 受控报错并写入诊断日志；页面同步与后台冲突比对统一接入
 - **独立访问遥测 `ws_v13_visit_stats`**：点击书签仅更新最近足迹与访问频次映射表，不再改写 `bookmarks`、不写入同步时间戳、不触发 `SYNC_PUSH` / 防抖云推送；`search.js` 与地址栏 omnibox 加权检索读取新键并兼容旧 `bm.visits` 字段；导出 / 导入 / 快照恢复 / 清空本机 / 恢复默认 / 清理历史同步维护该键
 - **首屏图标预热**：`preloadFirstScreenIcons()` 在首次渲染前预热当前空间前 18 个 `iconKey` 图标（60ms 短超时，不阻塞首屏），保持 LRU 上限 200，非首屏空间继续按需异步加载
+- **右侧迷你日历**：时钟天气卡与春节倒计时卡下方新增月历卡片，日期格标注节日 / 活动（元旦、情人节、劳动节、国庆节、程序员节、平安夜、圣诞节、跨年、春节 / 除夕 / 元宵等），支持上下月切换、回到今天与点击日期查看提示；`tests/calendar.test.js` 覆盖网格与节日映射
+- **主题切换动效**：`toggleTheme` 使用 View Transitions API 以按钮/点击位置为圆心做 `clip-path` 圆形扩散揭幕，不支持或 `prefers-reduced-motion` 时降级为全局颜色平滑过渡；主题按钮图标带弹跳动画
+- **右侧栏重排与图标**：标题行与中栏分组标题行对齐（高 32px / 间距 14px），顺序为时钟天气 → 春节倒计时 → 迷你日历 → 今日待办 → 便签，整列可内部滚动；最近访问浮层改用网站图标
+- **数据中心弹窗固定尺寸**：`.dc-modal-card` 固定高度 600px（小屏 `max-height: calc(100vh - 2rem)`），切换 4 个页签不再改变弹窗尺寸
 - **数据中心 4 页签**：弹窗顶部新增「云同步 / 导入与备份 / 书签体检 / 维护与诊断」水平分段页签（复用 Liquid Glass 指示器，支持 `← → / Home / End` 键盘切换与 `role="tablist/tab/tabpanel"` 语义），打开默认停留在云同步且首屏一屏完整展示
 
 ### Changed
@@ -18,8 +22,8 @@
 - 版本升至 `13.1.0`
 
 ### Tests
-- 单测扩至 **99 例**：新增 `visit-stats.test.js`（访问遥测独立存储、不修改书签/不触发同步、旧 `visits` 字段兼容）、`glass-modules.test.js`（门面导出兼容、子模块行数红线、WebGL2 动态加载守卫）；补充 Gist truncated 补拉 / raw_url 白名单 / 401/403/404 报错、首屏图标限量预热、`css-classes.test.mjs` 页签与搜索按钮类名校验
-- 全量冒烟扩至 **40 项**：新增左栏去重与计数口径、右栏待办/便签首屏可见、⌘K 入口与筛选按钮空闲态、常规首页不加载 WebGL2 透镜模块且滑动确认按需加载、数据中心 4 页签与键盘切换
+- 单测扩至 **101 例**：新增 `visit-stats.test.js`（访问遥测独立存储、不修改书签/不触发同步、旧 `visits` 字段兼容）、`glass-modules.test.js`（门面导出兼容、子模块行数红线、WebGL2 动态加载守卫）、`calendar.test.js`（月历 42 格与节日/活动映射）；补充 Gist truncated 补拉 / raw_url 白名单 / 401/403/404 报错、首屏图标限量预热、`css-classes.test.mjs` 页签与搜索按钮类名校验
+- 全量冒烟扩至 **44 项**：新增左栏去重与计数口径、右栏顺序（标题→时钟天气→春节倒计时→日历→待办→便签）、日历 42 格与节日标注/切月、⌘K 入口与筛选按钮空闲态、常规首页不加载 WebGL2 透镜模块且滑动确认按需加载、数据中心 4 页签与键盘切换
 - 跨端同步 Mock E2E 新增 `truncated + raw_url` 补拉断言（含 raw 请求无 Authorization 校验）与「点击书签不触发云推送」断言；会话态 Token / 诊断导出适配维护页签
 
 ## v13.0.0 — 2026-12-18

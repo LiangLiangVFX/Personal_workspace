@@ -10,12 +10,13 @@
 - **快捷收藏**：任意网页右键菜单或 `Alt+S` 收藏，自动归类并补抓标题、描述与图标
 - **云同步**：GitHub 私有 Gist 双文件（主数据 + 图标）同步，墓碑感知合并、冲突横幅、后台 `alarms` 退避补推；图标存于 IndexedDB，未变化时跳过图标文件上传；超过 1MB 的 `truncated` 文件自动经 `raw_url` 补拉（白名单校验、不携带 Authorization、异常写诊断日志）
 - **9 个纯本地工具**（按需懒加载）：JSON 格式化、字数统计/去重、图片圆角合成、时间戳/UE5 线性色、取色与主色聚类、图片格式互转压缩、CG 帧率时间码/分辨率、Base64/URL 编解码与强密码、Prompt / 参数片段库（`{{变量}}` 模板）
-- **右侧仪表盘**：紧凑概览（实时时钟 + 三路容灾天气 + 春节内联倒计时胶囊），下方首屏直接可见可操作的「今日待办」与「便签」两张独立卡片，最近访问足迹保留在顶栏浮层
+- **右侧仪表盘**：标题行与中栏分组标题对齐；时钟 & 天气卡 → 春节倒计时大数字卡 → 迷你月历（日期标注节日 / 活动，支持上下月切换与回到今天）→ 今日待办 → 便签，整列可独立滚动；最近访问浮层每条记录显示网站图标
 - **数据中心（4 页签）**：云同步 / 导入与备份 / 书签体检 / 维护与诊断四个水平分段页签（支持键盘左右切换）；涵盖 GitHub 同步配置、JSON 备份导出/导入、浏览器 `bookmarks.html` 导入、Chrome 原生书签直读导入（可选权限）、重复网址扫描、四级死链体检、补全默认书签、重置前快照、恢复默认 / 清空本机、脱敏诊断报告导出（合并 Service Worker 后台日志）、会话态 Token 开关
 - **多维标签**：书签支持最多 8 个 `#Tag`，点击卡片标签或搜索 `#UE5` 即可跨空间聚合筛选
 - **Liquid Glass 交互层（v12.3）**：Chromium 原生 SVG 位移图实时折射（`backdrop-filter: url(#filter)`，按尺寸缓存位移图与滤镜，非 Chromium / 减少动效 / 降低透明度自动降级）；空间 Dock 与搜索引擎分段胶囊的玻璃透镜指示器（弹簧过冲）；玻璃开关/滑块按压膨胀与欠阻尼回弹；弹窗/命令面板/浮层弹簧进出场；破坏性滑动确认条（WebGL2 透镜低色散、静止零 rAF，降级安全，零依赖）
 - **图标与视觉（v12.2）**：`js/shared/svg-icons.js` 内联 SVG 图标库（Phosphor 风格 1.5px 描边 + Simple Icons 品牌兜底，<15KB），界面清零系统 Emoji；表面明度分层（侧栏/仪表盘去描边与阴影）、强调色收敛为单色、等宽数字与实体键帽徽标、书签 Favicon 统一底衬
 - **工程纵深（v13.0 / v13.1）**：统一 `ws_schema_version` 顺序迁移管线（失败自动回滚）；图标按当前视图按需从 IndexedDB 读取 + LRU 上限 200，首屏渲染前预热当前空间前 18 个自定义图标（60ms 短超时）；`main.js` / `background.js` 按职责域拆分为子模块；`liquid-glass.js` 拆分为 `glass/refraction.js` / `controls.js` / `lens-webgl.js`（WebGL2 透镜按需动态 import，常规首页不加载），隐藏浮层 `inert` 回归 `ui-utils.js` 基础层；访问频次与最近足迹使用独立遥测键 `ws_v13_visit_stats`，点击书签不修改 `bookmarks`、不触发云同步；最近 50 条本地诊断环形日志与脱敏报告导出（页面 + 后台合并排序、保留最新 100 条）；可选「仅当前会话保存 Token」（`chrome.storage.session`，后台严格隔离、不回退本地残留 Token）；跨端同步多上下文 Mock E2E
+- **主题与动效**：黑白主题切换使用 View Transitions API 圆形揭幕动画（不支持或减少动效时降级为全局颜色平滑过渡）
 - **可访问性**：HIG 对比度达标主题色、浅/深色弱化文本对比度修正、统一 `:focus-visible` 焦点环、触屏 44×44 命中区、`prefers-reduced-motion/transparency/contrast` 降级
 
 ## 安装
@@ -52,20 +53,20 @@
 ## 开发与测试
 
 ```bash
-npm test               # node:test 单元测试 + CSS 类名静态校验（99 例，零依赖）
+npm test               # node:test 单元测试 + CSS 类名静态校验（101 例，零依赖）
 npm install            # 安装 devDependencies（eslint / prettier / playwright-core）
 npm run lint           # ESLint 9（0 error / 0 warning）
 npx playwright-core install chromium   # 首次运行 E2E 前安装 Chrome for Testing
 npm run test:e2e       # Playwright + node:test 扩展冒烟套件（5 项，tests/e2e/extension.smoke.spec.mjs）
-npm run test:e2e:smoke # Playwright 扩展全量冒烟（40 项，scripts/e2e-smoke.mjs）
+npm run test:e2e:smoke # Playwright 扩展全量冒烟（44 项，scripts/e2e-smoke.mjs）
 npm run test:e2e:sync  # 跨端同步多上下文 Mock E2E（A/B 双 Profile + 拦截 Gist API）
 npm run capture:ui     # 生成 6 张 2x 视觉复审截图到 .workbuddy-ai/screenshots/
 npm run release:check  # 发版前校验：版本一致性 / Release 白名单 / manifest 引用
 ```
 
 - 扩展本体无构建步骤：修改后在 `chrome://extensions` 重新加载即可
-- 单元测试覆盖 `net.js`（合并/墓碑/待办/Prompt/Gist 拆装/图标哈希）、`url-utils.js`、`pinyin.js`、`zip-store.js`、`search.js`（含 `#tag` 检索）、`icon-db.js` 与图标迁移/懒加载、`bookmarks-html.js`、`tags.js`、`prompt-library.js`（模板变量）、`command-palette.js`、`liquid-glass.js`（弹簧物理）、`svg-icons.test.js`（图标规范/体积/ZWJ Emoji 前缀/默认空间与工具图标）、`liquid-glass.test.js`（弹簧物理 + 位移图像素/缓存键）、`glass-modules.test.js`（门面导出兼容、子模块行数红线、WebGL2 动态加载守卫）、`visit-stats.test.js`（访问遥测隔离与同步零触发）、`migrations.test.js`（顺序迁移/失败回滚/旧标志基线）、`diagnostics.test.js`（50 条环形缓冲 + Token/Gist/URL 脱敏 + 页面/后台日志合并与 100 条上限）、`session-token.test.js`（chrome.storage.session / sessionStorage 降级 + `resolveBackgroundToken` 会话态严格隔离）与 `css-classes.test.mjs`（HTML 与 `js/app/**/*.js` 静态类名 ↔ CSS 定义、幽灵类名扫描、Liquid Glass 类名、设计令牌、无障碍媒体查询）
-- E2E 冒烟覆盖：Service Worker 启动、Schema 迁移版本与旧标志清理、首屏渲染与零 Emoji/图标水合、左栏去重与计数口径、右栏待办/便签首屏可见、⌘K 入口与筛选按钮空闲态、主题切换、站内搜索/空状态、命令面板（书签/工具/`>` 指令）、工具箱懒加载、玻璃滑块/开关、SVG 折射滤镜与 Dock 透镜指示器、常规首页不加载 WebGL2 透镜模块且滑动确认按需加载、Prompt 变量模板、破坏性弹窗滑动确认条（确认按钮隐藏、WebGL2 透镜启用或降级、静止停帧）、隐藏浮层 `inert`、数据中心 4 页签与键盘切换、滚动渐隐与会话态 Token / 诊断导出入口、`prefers-reduced-motion` 命中、零页面错误
+- 单元测试覆盖 `net.js`（合并/墓碑/待办/Prompt/Gist 拆装/图标哈希）、`url-utils.js`、`pinyin.js`、`zip-store.js`、`search.js`（含 `#tag` 检索）、`icon-db.js` 与图标迁移/懒加载、`bookmarks-html.js`、`tags.js`、`prompt-library.js`（模板变量）、`command-palette.js`、`liquid-glass.js`（弹簧物理）、`svg-icons.test.js`（图标规范/体积/ZWJ Emoji 前缀/默认空间与工具图标）、`liquid-glass.test.js`（弹簧物理 + 位移图像素/缓存键）、`glass-modules.test.js`（门面导出兼容、子模块行数红线、WebGL2 动态加载守卫）、`visit-stats.test.js`（访问遥测隔离与同步零触发）、`calendar.test.js`（月历网格与节日/活动映射）、`migrations.test.js`（顺序迁移/失败回滚/旧标志基线）、`diagnostics.test.js`（50 条环形缓冲 + Token/Gist/URL 脱敏 + 页面/后台日志合并与 100 条上限）、`session-token.test.js`（chrome.storage.session / sessionStorage 降级 + `resolveBackgroundToken` 会话态严格隔离）与 `css-classes.test.mjs`（HTML 与 `js/app/**/*.js` 静态类名 ↔ CSS 定义、幽灵类名扫描、Liquid Glass 类名、设计令牌、无障碍媒体查询）
+- E2E 冒烟覆盖：Service Worker 启动、Schema 迁移版本与旧标志清理、首屏渲染与零 Emoji/图标水合、左栏去重与计数口径、右栏待办/便签首屏可见、⌘K 入口与筛选按钮空闲态、主题切换、站内搜索/空状态、命令面板（书签/工具/`>` 指令）、工具箱懒加载、玻璃滑块/开关、SVG 折射滤镜与 Dock 透镜指示器、常规首页不加载 WebGL2 透镜模块且滑动确认按需加载、Prompt 变量模板、破坏性弹窗滑动确认条（确认按钮隐藏、WebGL2 透镜启用或降级、静止停帧）、隐藏浮层 `inert`、数据中心 4 页签与键盘切换（弹窗固定高度不跳动）、滚动渐隐与会话态 Token / 诊断导出入口、右栏日历 42 格与节日标注/切月、`prefers-reduced-motion` 命中、零页面错误
 - 跨端同步 Mock E2E 覆盖：A/B 双持久化 Profile 首次创建 Gist → 拉取基线 → 冲突横幅 → 合并两边（含 `truncated` + `raw_url` 补拉）→ 墓碑防复活 → 图标哈希跳过 → 点击书签不触发云推送 → 500 重试退避与恢复清零；并验证会话态 Token 与脱敏诊断报告导出（含 `context: 'page' | 'background'` 合并日志、后台同步记录、≤100 条上限且全文无明文 Token）
 - GitHub Actions：`CI` 在 Push / PR 时运行单测 + Release 校验 + Lint + E2E 三个 job；推送 `v*` 标签自动校验白名单、打包扩展 zip 并发布 Release
 

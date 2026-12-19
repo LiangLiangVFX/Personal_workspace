@@ -13,6 +13,8 @@ test('getFestivalLabel 识别公历固定节日与农历春节/除夕/元宵', (
   assert.equal(getFestivalLabel(new Date(2026, 4, 10)), '母亲');
   assert.equal(getFestivalLabel(new Date(2026, 5, 21)), '父亲');
   assert.equal(getFestivalLabel(new Date(2026, 10, 26)), '感恩');
+  assert.equal(getFestivalLabel(new Date(2026, 9, 24)), '程序');
+  assert.equal(getFestivalLabel(new Date(2026, 11, 31)), '跨年');
   assert.equal(getFestivalLabel(new Date(2026, 11, 19)), '');
 });
 
