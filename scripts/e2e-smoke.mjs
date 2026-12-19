@@ -130,6 +130,17 @@ async function main() {
       weekdays: document.querySelectorAll('#calendarWeekdays .cal-weekday').length
     }));
     check('日历渲染 42 格并标注节日', calInfo.cells === 42 && calInfo.weekdays === 7 && calInfo.festivals.length > 0 && /年\d+月/.test(calInfo.title), `${calInfo.title} · ${calInfo.festivals.slice(0, 4).join('/')}`);
+    const calClip = await page.evaluate(() => {
+      const grid = document.getElementById('calendarGrid');
+      const hint = document.getElementById('calendarHint');
+      const card = grid?.closest('.specular-card');
+      if (!grid || !hint || !card) return null;
+      const c = card.getBoundingClientRect();
+      const g = grid.getBoundingClientRect();
+      const h = hint.getBoundingClientRect();
+      return { cardBottom: Math.round(c.bottom), gridBottom: Math.round(g.bottom), hintBottom: Math.round(h.bottom), clipped: g.bottom > c.bottom + 1 || h.bottom > c.bottom + 1 };
+    });
+    check('日历卡片内容完整无裁切', !!calClip && calClip.clipped === false, calClip ? `card=${calClip.cardBottom} grid=${calClip.gridBottom} hint=${calClip.hintBottom}` : '');
     const calTitleBefore = calInfo.title;
     await page.locator('#calNextBtn').click();
     await page.waitForTimeout(120);
