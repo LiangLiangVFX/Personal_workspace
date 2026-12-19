@@ -7,7 +7,9 @@ import { sanitizeBookmarksList, sanitizeImageSrc } from '../shared/url-utils.js'
 import {
   buildGhHeaders,
   buildGistFilesPayload,
+  createSyncHttpError,
   fetchWithTimeout,
+  getRetryAfterSeconds,
   hashString,
   mergeBookmarksWithTombstones,
   mergePrompts,
@@ -225,9 +227,10 @@ async function fetchRemoteGistData() {
   }, 10000);
 
   if (!res.ok) {
-    if (res.status === 401) throw new Error('Token 无效或已过期');
-    if (res.status === 404) throw new Error('找不到对应的 Gist ID');
-    throw new Error(`HTTP ${res.status}`);
+    throw createSyncHttpError(res.status, {
+      retryAfterSeconds: getRetryAfterSeconds(res),
+      action: '拉取云端数据'
+    });
   }
 
   const json = await res.json();
@@ -274,10 +277,13 @@ async function executePushViaExtension(silent, force) {
       updateSyncBadgeUI('idle');
       return false;
     }
-    throw new Error(res?.error || '请检查网络');
+    const err = new Error(res?.error || '请检查网络');
+    if (res?.fatal) err.fatal = true;
+    if (res?.status) err.status = res.status;
+    throw err;
   } catch (err) {
     console.error('后台 Gist 上传失败:', err);
-    logEvent('sync', '后台上传失败', { level: 'error', meta: { error: String(err?.message || err) } });
+    logEvent('sync', '后台上传失败', { level: 'error', meta: { error: String(err?.message || err), status: err?.status || 0, fatal: !!err?.fatal } });
     updateSyncBadgeUI('error');
     if (!silent) showToast(`❌ 上传失败：${err.message || '请检查网络'}`);
     return false;
@@ -324,7 +330,12 @@ async function executePushStandalone(silent, force, { keepalive = false } = {}) 
     if (canKeepalive) fetchOpts.keepalive = true;
 
     const res = await fetchWithTimeout(endpoint, fetchOpts, 12000);
-    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    if (!res.ok) {
+      throw createSyncHttpError(res.status, {
+        retryAfterSeconds: getRetryAfterSeconds(res),
+        action: '上传数据'
+      });
+    }
     const json = await res.json();
     if (isCreate && json.id) {
       state.ghSyncConfig.gistId = json.id;

@@ -13,6 +13,8 @@ import {
   fetchWithTimeout,
   buildGhHeaders,
   buildGistFilesPayload,
+  createSyncHttpError,
+  getRetryAfterSeconds,
   hashString,
   pruneTombstones,
   resolveGistFileContent
@@ -24,6 +26,7 @@ export const SYNC_RETRY_ALARM = 'ws_sync_retry';
 const SYNC_LOCK_KEY = 'ws_bg_sync_lock';
 const SYNC_LOCK_TTL_MS = 45000;
 const RETRY_DELAYS_MIN = [1, 3, 10, 20, 30];
+const RATE_LIMIT_RETRY_DELAYS_MIN = [5, 15, 30, 60];
 
 let bgSyncing = false;
 let bgPendingPush = false;
@@ -58,10 +61,11 @@ async function markSyncMeta(patch) {
   return next;
 }
 
-async function scheduleRetryAlarm(retryCount) {
+async function scheduleRetryAlarm(retryCount, delayMinutesOverride = 0) {
   if (!chrome.alarms) return;
   const idx = Math.min(Math.max(0, retryCount - 1), RETRY_DELAYS_MIN.length - 1);
-  await chrome.alarms.create(SYNC_RETRY_ALARM, { delayInMinutes: RETRY_DELAYS_MIN[idx] });
+  const delay = delayMinutesOverride > 0 ? delayMinutesOverride : RETRY_DELAYS_MIN[idx];
+  await chrome.alarms.create(SYNC_RETRY_ALARM, { delayInMinutes: delay });
 }
 
 async function clearRetryAlarm() {
@@ -121,36 +125,54 @@ export async function executeBackgroundPush(force = false) {
         { headers, cache: 'no-store' },
         9000
       );
-      if (checkRes.ok) {
-        const remoteJson = await checkRes.json();
-        const fileObj = remoteJson.files?.[GIST_FILENAME] || Object.values(remoteJson.files || {}).find(f => f.filename?.endsWith('.json'));
-        if (fileObj) {
-          const content = await resolveGistFileContent(fileObj);
-          const remoteData = JSON.parse(content);
-          const remoteUpdatedAt = typeof remoteData.updatedAt === 'number' ? remoteData.updatedAt : 0;
-          const lastKnownRemote = typeof cfg.lastRemoteUpdatedAt === 'number' ? cfg.lastRemoteUpdatedAt : 0;
-          const remoteHasBookmarks = Array.isArray(remoteData.bookmarks) && remoteData.bookmarks.length > 0;
-          const localUpdatedAt = typeof saved[KEYS.updatedAt] === 'number' ? saved[KEYS.updatedAt] : 0;
+      if (!checkRes.ok) {
+        throw createSyncHttpError(checkRes.status, {
+          retryAfterSeconds: getRetryAfterSeconds(checkRes),
+          action: '冲突检测'
+        });
+      }
+      const remoteJson = await checkRes.json();
+      const fileObj = remoteJson.files?.[GIST_FILENAME] || Object.values(remoteJson.files || {}).find(f => f.filename?.endsWith('.json'));
+      if (fileObj) {
+        const content = await resolveGistFileContent(fileObj);
+        const remoteData = JSON.parse(content);
+        const remoteUpdatedAt = typeof remoteData.updatedAt === 'number' ? remoteData.updatedAt : 0;
+        const lastKnownRemote = typeof cfg.lastRemoteUpdatedAt === 'number' ? cfg.lastRemoteUpdatedAt : 0;
+        const remoteHasBookmarks = Array.isArray(remoteData.bookmarks) && remoteData.bookmarks.length > 0;
+        const localUpdatedAt = typeof saved[KEYS.updatedAt] === 'number' ? saved[KEYS.updatedAt] : 0;
 
-          const hasRemoteUpdate = lastKnownRemote > 0 && remoteUpdatedAt > lastKnownRemote;
-          const isUnlinkedGistWithData = lastKnownRemote === 0 && remoteHasBookmarks && (!cfg.lastSyncAt || remoteUpdatedAt > localUpdatedAt);
+        const hasRemoteUpdate = lastKnownRemote > 0 && remoteUpdatedAt > lastKnownRemote;
+        const isUnlinkedGistWithData = lastKnownRemote === 0 && remoteHasBookmarks && (!cfg.lastSyncAt || remoteUpdatedAt > localUpdatedAt);
 
-          if (hasRemoteUpdate || isUnlinkedGistWithData) {
-            await chrome.storage.local.set({
-              [KEYS.syncConflict]: {
-                detectedAt: Date.now(),
-                remoteUpdatedAt,
-                localUpdatedAt: localUpdatedAt || Date.now()
-              }
-            });
-            await markSyncMeta({ dirty: false, retryCount: 0, lastError: '' });
-            await clearRetryAlarm();
-            logEvent('sync', '后台推送检测到云端冲突，已暂停', { level: 'warn', meta: { remoteUpdatedAt } });
-            return { ok: false, conflict: true, remoteUpdatedAt };
-          }
+        if (hasRemoteUpdate || isUnlinkedGistWithData) {
+          await chrome.storage.local.set({
+            [KEYS.syncConflict]: {
+              detectedAt: Date.now(),
+              remoteUpdatedAt,
+              localUpdatedAt: localUpdatedAt || Date.now()
+            }
+          });
+          await markSyncMeta({ dirty: false, retryCount: 0, lastError: '' });
+          await clearRetryAlarm();
+          logEvent('sync', '后台推送检测到云端冲突，已暂停', { level: 'warn', meta: { remoteUpdatedAt } });
+          return { ok: false, conflict: true, remoteUpdatedAt };
         }
       }
-    } catch {}
+    } catch (err) {
+      // 冲突检测阶段任何失败都必须立即中止，严禁继续 PATCH/POST 覆盖云端
+      const wrapped = err?.status || err?.fatal
+        ? err
+        : Object.assign(
+          new Error(`后台冲突检测失败，已中止推送：${err?.message || '云端数据异常'}`),
+          { fatal: false, conflictCheck: true }
+        );
+      wrapped.conflictCheck = true;
+      logEvent('sync', '后台冲突检测失败，已中止推送', {
+        level: 'error',
+        meta: { error: wrapped.message || String(wrapped), status: wrapped.status || 0, fatal: !!wrapped.fatal }
+      });
+      throw wrapped;
+    }
   }
 
   const nowTs = Math.max(Date.now(), typeof saved[KEYS.updatedAt] === 'number' ? saved[KEYS.updatedAt] : 0);
@@ -203,9 +225,10 @@ export async function executeBackgroundPush(force = false) {
   }, 12000);
 
   if (!res.ok) {
-    if (res.status === 401) throw Object.assign(new Error('Token 无效或已过期'), { fatal: true });
-    if (res.status === 404) throw Object.assign(new Error('Gist ID 不存在或无权限'), { fatal: true });
-    throw new Error(`HTTP ${res.status}`);
+    throw createSyncHttpError(res.status, {
+      retryAfterSeconds: getRetryAfterSeconds(res),
+      action: isCreate ? '创建 Gist' : '推送数据'
+    });
   }
 
   const json = await res.json();
@@ -255,13 +278,25 @@ export async function triggerBackgroundPush(force = false) {
     } while (bgPendingPush && !lastResult.conflict);
   } catch (err) {
     const errMsg = err?.message || '请检查网络';
-    lastResult = { ok: false, error: errMsg };
-    logEvent('sync', '后台推送异常', { level: 'error', meta: { error: errMsg, fatal: !!err?.fatal } });
+    lastResult = { ok: false, error: errMsg, status: err?.status || 0, fatal: !!err?.fatal, retryAfterMs: err?.retryAfterMs || 0 };
+    logEvent('sync', err?.conflictCheck ? '后台冲突检测失败，推送已中止' : '后台推送异常', {
+      level: 'error',
+      meta: { error: errMsg, fatal: !!err?.fatal, status: err?.status || 0 }
+    });
     if (!err?.fatal) {
       const saved = await chrome.storage.local.get([KEYS.syncMeta]);
       const retryCount = (saved[KEYS.syncMeta]?.retryCount || 0) + 1;
       await markSyncMeta({ dirty: retryCount <= 5, retryCount, lastError: errMsg });
-      if (retryCount <= 5) await scheduleRetryAlarm(retryCount);
+      if (retryCount <= 5) {
+        let delayMinutes = 0;
+        if (err?.rateLimited) {
+          const idx = Math.min(Math.max(0, retryCount - 1), RATE_LIMIT_RETRY_DELAYS_MIN.length - 1);
+          delayMinutes = err.retryAfterMs > 0
+            ? Math.max(1, Math.ceil(err.retryAfterMs / 60000))
+            : RATE_LIMIT_RETRY_DELAYS_MIN[idx];
+        }
+        await scheduleRetryAlarm(retryCount, delayMinutes);
+      }
     } else {
       await markSyncMeta({ dirty: false, lastError: errMsg });
       await clearRetryAlarm();

@@ -28,6 +28,59 @@ export async function fetchWithTimeout(url, options = {}, timeoutMs = 10000) {
   }
 }
 
+export function parseRetryAfterSeconds(value, now = Date.now()) {
+  if (value == null) return 0;
+  const raw = String(value).trim();
+  if (!raw) return 0;
+  if (/^\d+$/.test(raw)) return parseInt(raw, 10);
+  const at = Date.parse(raw);
+  if (!Number.isNaN(at)) return Math.max(0, Math.ceil((at - now) / 1000));
+  return 0;
+}
+
+export function getRetryAfterSeconds(res, now = Date.now()) {
+  try {
+    const headers = res?.headers;
+    const val = typeof headers?.get === 'function'
+      ? headers.get('retry-after')
+      : (headers?.['retry-after'] ?? headers?.['Retry-After']);
+    return parseRetryAfterSeconds(val, now);
+  } catch {
+    return 0;
+  }
+}
+
+/**
+ * 同步请求 HTTP 状态码统一分级：
+ * - 401/403：致命鉴权错误，不进入退避重试
+ * - 404：Gist 不存在或已删除，致命且不得静默覆盖云端
+ * - 429：触发速率限制，可重试并优先遵循 Retry-After
+ * - 其余（含 5xx）：可重试错误，由调用方/后台 alarms 退避
+ */
+export function createSyncHttpError(status, { retryAfterSeconds = 0, action = '同步' } = {}) {
+  const code = Number(status) || 0;
+  const retryAfterMs = Math.max(0, Number(retryAfterSeconds) || 0) * 1000;
+  if (code === 401 || code === 403) {
+    return Object.assign(
+      new Error(`GitHub 鉴权失败（HTTP ${code}）：Token 无效或缺少 Gist 权限，已停止${action}`),
+      { status: code, fatal: true, auth: true, retryAfterMs: 0 }
+    );
+  }
+  if (code === 404) {
+    return Object.assign(
+      new Error('Gist 不存在或已被删除（HTTP 404），已停止同步以保护云端数据'),
+      { status: code, fatal: true, notFound: true, retryAfterMs: 0 }
+    );
+  }
+  if (code === 429) {
+    return Object.assign(
+      new Error('触发 GitHub 速率限制（HTTP 429），请稍后重试'),
+      { status: code, fatal: false, rateLimited: true, retryAfterMs }
+    );
+  }
+  return Object.assign(new Error(`HTTP ${code}`), { status: code, fatal: false, retryAfterMs });
+}
+
 export function buildGhHeaders(token) {
   return {
     Accept: 'application/vnd.github+json',
