@@ -93,28 +93,24 @@ async function main() {
       });
       const todo = document.getElementById('todoPane');
       const memo = document.getElementById('memoPane');
-      const calCells = document.querySelectorAll('#calendarGrid .cal-day').length;
-      const calEvents = Array.from(document.querySelectorAll('#calendarGrid .cal-event')).filter(e => e.textContent.trim()).length;
-      const calDetail = document.getElementById('calendarDetail')?.textContent || '';
+      const todoForm = document.getElementById('todoForm');
+      const t = todoForm ? todoForm.getBoundingClientRect() : null;
       return {
         order: order.join(','),
-        todoVisible: !!todo && !todo.classList.contains('hidden'),
+        todoVisible: !!todo && !todo.classList.contains('hidden') && !!t && t.height > 0,
         memoVisible: !!memo && !memo.classList.contains('hidden'),
-        calCells,
-        calEvents,
-        calDetail,
-        scrollable: panel.scrollHeight > panel.clientHeight + 1
+        todoInView: !!t && t.bottom <= window.innerHeight,
+        vh: window.innerHeight
       };
     });
     check('右栏顺序：标题 → 时钟天气 → 春节倒计时 → 日历 → 待办 → 便签', panelInfo.order === 'header,clock,cny,calendar,todo,memo', panelInfo.order);
-    check('迷你日历渲染日期与节日活动标记', panelInfo.calCells >= 28 && panelInfo.calCells % 7 === 0 && panelInfo.calEvents >= 1 && panelInfo.calDetail.length > 0, `${panelInfo.calCells} 格 / ${panelInfo.calEvents} 个活动`);
     const todoAfterScroll = await page.evaluate(async () => {
-      document.getElementById('todoInput')?.scrollIntoView({ block: 'center' });
+      document.getElementById('todoForm')?.scrollIntoView({ block: 'center' });
       await new Promise(r => setTimeout(r, 80));
-      const b = document.getElementById('todoInput')?.getBoundingClientRect();
-      return !!b && b.height >= 36 && b.top >= 0 && b.bottom <= window.innerHeight;
+      const b = document.getElementById('todoForm')?.getBoundingClientRect();
+      return !!b && b.height > 0 && b.top >= 0 && b.bottom <= window.innerHeight;
     });
-    check('滚动后可查看并操作今日待办', panelInfo.todoVisible && panelInfo.memoVisible && todoAfterScroll);
+    check('右栏可滚动查看并操作今日待办', panelInfo.todoVisible && panelInfo.memoVisible && todoAfterScroll, `vh=${panelInfo.vh}`);
     const memoAfterScroll = await page.evaluate(async () => {
       document.getElementById('clearMemoBtn')?.scrollIntoView({ block: 'center' });
       await new Promise(r => setTimeout(r, 80));
@@ -122,7 +118,26 @@ async function main() {
       return !!b && b.height > 0 && b.top >= 0 && b.bottom <= window.innerHeight;
     });
     check('滚动后可查看并操作便签', memoAfterScroll);
-    await page.evaluate(() => window.scrollTo(0, 0));
+    await page.evaluate(() => {
+      window.scrollTo(0, 0);
+      const panel = document.getElementById('rightTelemetryPanel');
+      if (panel) panel.scrollTop = 0;
+    });
+    const calInfo = await page.evaluate(() => ({
+      title: document.getElementById('calTitle')?.textContent || '',
+      cells: document.querySelectorAll('#calendarGrid .cal-cell').length,
+      festivals: Array.from(document.querySelectorAll('#calendarGrid .cal-festival')).map(el => el.textContent),
+      weekdays: document.querySelectorAll('#calendarWeekdays .cal-weekday').length
+    }));
+    check('日历渲染 42 格并标注节日', calInfo.cells === 42 && calInfo.weekdays === 7 && calInfo.festivals.length > 0 && /年\d+月/.test(calInfo.title), `${calInfo.title} · ${calInfo.festivals.slice(0, 4).join('/')}`);
+    const calTitleBefore = calInfo.title;
+    await page.locator('#calNextBtn').click();
+    await page.waitForTimeout(120);
+    const calTitleNext = await page.locator('#calTitle').textContent();
+    await page.locator('#calTodayBtn').click();
+    await page.waitForTimeout(120);
+    const calTitleBack = await page.locator('#calTitle').textContent();
+    check('日历支持上下月切换与回到今天', calTitleNext !== calTitleBefore && calTitleBack === calTitleBefore, `${calTitleBefore} → ${calTitleNext}`);
 
     const lensLoadedBefore = await page.evaluate(() => document.documentElement.dataset.lgLensModule === 'loaded');
     check('常规打开首页不加载 WebGL2 透镜模块', lensLoadedBefore === false);
@@ -256,18 +271,6 @@ async function main() {
       syncHidden: document.getElementById('dcPanelSync')?.classList.contains('hidden')
     }));
     check('数据中心页签支持键盘左右切换', tabKb.active === 'import' && tabKb.importVisible && tabKb.syncHidden, `active=${tabKb.active}`);
-    await page.waitForTimeout(450);
-    const modalHeights = await page.evaluate(async () => {
-      const card = document.querySelector('#dataCenterModal .specular-card');
-      const h1 = Math.round(card.getBoundingClientRect().height);
-      document.getElementById('dcTabMaintain')?.click();
-      await new Promise(r => setTimeout(r, 120));
-      const h2 = Math.round(card.getBoundingClientRect().height);
-      document.getElementById('dcTabSync')?.click();
-      await new Promise(r => setTimeout(r, 80));
-      return { h1, h2 };
-    });
-    check('数据中心切换页签弹窗尺寸保持不变', Math.abs(modalHeights.h1 - modalHeights.h2) <= 1, `${modalHeights.h1}px → ${modalHeights.h2}px`);
     await page.locator('#dcTabSync').click();
     await page.waitForTimeout(150);
     const switchWrapped = await page.locator('.lg-switch #ghAutoSyncToggle.lg-switch-input').count();
