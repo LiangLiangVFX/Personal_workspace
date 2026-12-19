@@ -216,7 +216,7 @@
         </main>
 
         <!-- 右栏：实时状态仪表盘（标题栏与中栏分组标题对齐 + 时钟天气 / 待办 / 便签 / 春节倒计时） -->
-        <aside id="rightTelemetryPanel" class="w-full lg:w-[292px] shrink-0 lg:sticky lg:top-5 flex flex-col gap-3.5 transition-all">
+        <aside id="rightTelemetryPanel" class="w-full lg:w-[292px] shrink-0 lg:sticky lg:top-5 lg:max-h-[calc(100vh-2.5rem)] lg:overflow-y-auto lg:pr-1 flex flex-col gap-3.5 transition-all">
 
           <!-- 标题栏：高度/行高/下边距与中栏分组标题行严格一致 -->
           <div class="flex items-center justify-between gap-2 px-1 h-8 shrink-0">
@@ -274,61 +274,7 @@
             </div>
           </div>
 
-          <!-- 卡片 2：今日待办（首屏直接可见可操作） -->
-          <div class="specular-card spotlight-card rounded-2xl p-4 relative overflow-hidden">
-            <div class="flex items-center justify-between gap-2 mb-1.5">
-              <div class="flex items-center gap-2">
-                <span class="w-8 h-8 rounded-lg bg-amber-500/12 text-amber-500 flex items-center justify-center"><span data-icon="check-circle"></span></span>
-                <span class="text-sm font-extrabold">今日待办</span>
-                <span id="todoPendingBadge" class="hidden px-1.5 py-0.5 rounded-full text-xs font-mono bg-amber-500/20 text-amber-500">0</span>
-              </div>
-              <span id="todoStatsText" class="text-xs font-mono text-slate-400 whitespace-nowrap">0 / 0 完成</span>
-            </div>
-            <div id="todoPane" class="relative z-10 space-y-2">
-              <form id="todoForm" class="flex gap-2">
-                <input
-                  type="text"
-                  id="todoInput"
-                  placeholder="输入今日待办，按回车添加..."
-                  class="flex-1 min-w-0 h-[38px] px-3 rounded-xl bg-slate-50 dark:bg-slate-900/80 border border-slate-200 dark:border-slate-700 text-[13px] text-slate-700 dark:text-slate-200 placeholder-slate-400 dark:placeholder-slate-500 focus:outline-none focus:border-indigo-500"
-                >
-                <button type="submit" class="h-[38px] px-3 rounded-xl theme-solid-bg text-white text-sm font-bold shrink-0 hover:opacity-90 transition">＋</button>
-              </form>
-              <div id="todoList" class="max-h-[120px] min-h-[36px] overflow-y-auto space-y-1 pr-0.5"></div>
-              <div class="flex items-center justify-end pt-1 border-t border-slate-200/60 dark:border-slate-800/80">
-                <button type="button" id="clearDoneTodosBtn" class="px-2.5 py-0.5 rounded-lg bg-slate-100 hover:bg-rose-500 hover:text-white dark:bg-slate-800 dark:hover:bg-rose-600 text-slate-500 dark:text-slate-400 text-xs font-medium transition">清理已完成</button>
-              </div>
-            </div>
-          </div>
-
-          <!-- 卡片 3：便签（首屏直接可见可操作） -->
-          <div class="specular-card spotlight-card rounded-2xl p-4 relative overflow-hidden">
-            <div class="flex items-center justify-between gap-2 mb-1.5">
-              <div class="flex items-center gap-2">
-                <span class="w-8 h-8 rounded-lg bg-amber-500/12 text-amber-500 flex items-center justify-center"><span data-icon="note"></span></span>
-                <span class="text-sm font-extrabold">便签</span>
-              </div>
-              <span id="memoSaveStatus" class="text-xs font-mono text-emerald-500 bg-emerald-500/10 px-2 py-0.5 rounded-full">自动保存</span>
-            </div>
-            <div id="memoPane" class="relative z-10">
-              <textarea
-                id="quickMemoArea"
-                rows="2"
-                placeholder="记录 UE5 参数、Prompt 或临时想法（自动保存）..."
-                class="w-full p-2.5 rounded-xl bg-amber-50/50 dark:bg-slate-900/80 border border-amber-200/70 dark:border-slate-700/80 text-[13px] text-slate-700 dark:text-slate-200 placeholder-slate-400 dark:placeholder-slate-500 leading-relaxed focus:outline-none focus:border-amber-400 transition resize-y"
-              ></textarea>
-              <div class="flex items-center justify-between mt-1.5 pt-1.5 border-t border-slate-200/60 dark:border-slate-800/80">
-                <span id="memoCharCount" class="font-mono text-xs text-slate-400">0 字</span>
-                <div class="flex items-center gap-1.5">
-                  <button type="button" id="insertMemoTimeBtn" class="px-2.5 py-0.5 rounded-lg bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300 text-xs font-medium transition">+时间</button>
-                  <button type="button" id="copyMemoBtn" class="px-2.5 py-0.5 rounded-lg bg-slate-100 hover:bg-indigo-500 hover:text-white dark:bg-slate-800 dark:hover:bg-indigo-600 text-slate-600 dark:text-slate-300 text-xs font-medium transition">复制</button>
-                  <button type="button" id="clearMemoBtn" class="px-2.5 py-0.5 rounded-lg bg-slate-100 hover:bg-rose-500 hover:text-white dark:bg-slate-800 dark:hover:bg-rose-600 text-slate-500 dark:text-slate-400 text-xs font-medium transition">清空</button>
-                </div>
-              </div>
-            </div>
-          </div>
-
-          <!-- 卡片 4：春节倒计时（独立卡片，大数字格布局） -->
+          <!-- 卡片 2：春节倒计时（紧接时间下方，大数字格布局） -->
           <div class="specular-card spotlight-card rounded-2xl p-4 relative overflow-hidden">
             <div class="flex items-center justify-between gap-2 mb-3">
               <div class="flex items-center gap-2">
@@ -361,6 +307,60 @@
               </div>
               <div class="h-1.5 bg-slate-200 dark:bg-slate-800 rounded-full overflow-hidden">
                 <div id="cnyProgressBar" class="h-full cny-progress-fill rounded-full transition-all duration-500"></div>
+              </div>
+            </div>
+          </div>
+
+          <!-- 卡片 3：今日待办 -->
+          <div class="specular-card spotlight-card rounded-2xl p-4 relative overflow-hidden">
+            <div class="flex items-center justify-between gap-2 mb-1.5">
+              <div class="flex items-center gap-2">
+                <span class="w-8 h-8 rounded-lg bg-amber-500/12 text-amber-500 flex items-center justify-center"><span data-icon="check-circle"></span></span>
+                <span class="text-sm font-extrabold">今日待办</span>
+                <span id="todoPendingBadge" class="hidden px-1.5 py-0.5 rounded-full text-xs font-mono bg-amber-500/20 text-amber-500">0</span>
+              </div>
+              <span id="todoStatsText" class="text-xs font-mono text-slate-400 whitespace-nowrap">0 / 0 完成</span>
+            </div>
+            <div id="todoPane" class="relative z-10 space-y-2">
+              <form id="todoForm" class="flex gap-2">
+                <input
+                  type="text"
+                  id="todoInput"
+                  placeholder="输入今日待办，按回车添加..."
+                  class="flex-1 min-w-0 h-[38px] px-3 rounded-xl bg-slate-50 dark:bg-slate-900/80 border border-slate-200 dark:border-slate-700 text-[13px] text-slate-700 dark:text-slate-200 placeholder-slate-400 dark:placeholder-slate-500 focus:outline-none focus:border-indigo-500"
+                >
+                <button type="submit" class="h-[38px] px-3 rounded-xl theme-solid-bg text-white text-sm font-bold shrink-0 hover:opacity-90 transition">＋</button>
+              </form>
+              <div id="todoList" class="max-h-[120px] min-h-[36px] overflow-y-auto space-y-1 pr-0.5"></div>
+              <div class="flex items-center justify-end pt-1 border-t border-slate-200/60 dark:border-slate-800/80">
+                <button type="button" id="clearDoneTodosBtn" class="px-2.5 py-0.5 rounded-lg bg-slate-100 hover:bg-rose-500 hover:text-white dark:bg-slate-800 dark:hover:bg-rose-600 text-slate-500 dark:text-slate-400 text-xs font-medium transition">清理已完成</button>
+              </div>
+            </div>
+          </div>
+
+          <!-- 卡片 4：便签 -->
+          <div class="specular-card spotlight-card rounded-2xl p-4 relative overflow-hidden">
+            <div class="flex items-center justify-between gap-2 mb-1.5">
+              <div class="flex items-center gap-2">
+                <span class="w-8 h-8 rounded-lg bg-amber-500/12 text-amber-500 flex items-center justify-center"><span data-icon="note"></span></span>
+                <span class="text-sm font-extrabold">便签</span>
+              </div>
+              <span id="memoSaveStatus" class="text-xs font-mono text-emerald-500 bg-emerald-500/10 px-2 py-0.5 rounded-full">自动保存</span>
+            </div>
+            <div id="memoPane" class="relative z-10">
+              <textarea
+                id="quickMemoArea"
+                rows="2"
+                placeholder="记录 UE5 参数、Prompt 或临时想法（自动保存）..."
+                class="w-full p-2.5 rounded-xl bg-amber-50/50 dark:bg-slate-900/80 border border-amber-200/70 dark:border-slate-700/80 text-[13px] text-slate-700 dark:text-slate-200 placeholder-slate-400 dark:placeholder-slate-500 leading-relaxed focus:outline-none focus:border-amber-400 transition resize-y"
+              ></textarea>
+              <div class="flex items-center justify-between mt-1.5 pt-1.5 border-t border-slate-200/60 dark:border-slate-800/80">
+                <span id="memoCharCount" class="font-mono text-xs text-slate-400">0 字</span>
+                <div class="flex items-center gap-1.5">
+                  <button type="button" id="insertMemoTimeBtn" class="px-2.5 py-0.5 rounded-lg bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300 text-xs font-medium transition">+时间</button>
+                  <button type="button" id="copyMemoBtn" class="px-2.5 py-0.5 rounded-lg bg-slate-100 hover:bg-indigo-500 hover:text-white dark:bg-slate-800 dark:hover:bg-indigo-600 text-slate-600 dark:text-slate-300 text-xs font-medium transition">复制</button>
+                  <button type="button" id="clearMemoBtn" class="px-2.5 py-0.5 rounded-lg bg-slate-100 hover:bg-rose-500 hover:text-white dark:bg-slate-800 dark:hover:bg-rose-600 text-slate-500 dark:text-slate-400 text-xs font-medium transition">清空</button>
+                </div>
               </div>
             </div>
           </div>

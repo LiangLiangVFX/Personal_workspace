@@ -9,6 +9,7 @@ import { IS_EXTENSION, state } from './state.js';
 import { markLocalChangeAndSync, triggerScheduledSync, writeStoreInternal } from './storage.js';
 import { closeAccentPopover, closeCardContextMenu, showToast } from './ui-utils.js';
 import { icon } from '../shared/svg-icons.js';
+import { renderCardIconInnerHtml } from './icons.js';
 
 export function renderRecentVisitsList() {
   const listEl = document.getElementById('recentVisitsList');
@@ -17,10 +18,14 @@ export function renderRecentVisitsList() {
     listEl.innerHTML = `<div class="py-8 text-center text-xs text-slate-400">暂无最近访问记录</div>`;
     return;
   }
-  listEl.innerHTML = state.recentVisits.map(item => `
+  listEl.innerHTML = state.recentVisits.map(item => {
+    const bm = state.bookmarks.find(b => b.id === item.id)
+      || state.bookmarks.find(b => b.url === item.url)
+      || { id: item.id, title: item.title, url: item.url };
+    return `
     <div class="flex items-center justify-between gap-2 p-2 rounded-xl hover:bg-slate-100 dark:hover:bg-slate-800/80 transition group">
       <div data-recent-open-id="${escapeHtml(item.id)}" data-recent-open-url="${escapeHtml(sanitizeUrl(item.url) || '#')}" class="flex items-center gap-2.5 min-w-0 flex-1 cursor-pointer">
-        <span class="w-6 h-6 rounded-lg theme-badge border flex items-center justify-center text-xs font-bold shrink-0">${escapeHtml((item.title || 'W')[0].toUpperCase())}</span>
+        <span class="w-7 h-7 rounded-lg bg-slate-100 dark:bg-slate-800 border border-slate-200/70 dark:border-slate-700/70 flex items-center justify-center shrink-0 p-1 overflow-hidden">${renderCardIconInnerHtml(bm)}</span>
         <div class="min-w-0 flex-1">
           <div class="text-xs font-bold text-slate-700 dark:text-slate-200 truncate group-hover:text-indigo-500 transition">${escapeHtml(item.title)}</div>
           <div class="text-[10px] text-slate-400 truncate font-mono">${escapeHtml(extractDomain(item.url))}</div>
@@ -31,7 +36,8 @@ export function renderRecentVisitsList() {
         <button type="button" data-recent-del-id="${escapeHtml(item.id)}" class="w-6 h-6 rounded-lg text-slate-400 hover:text-rose-500 hover:bg-rose-500/10 flex items-center justify-center text-xs transition">${icon('x')}</button>
       </div>
     </div>
-  `).join('');
+  `;
+  }).join('');
 }
 
 export function getVisitStatKey(url) {

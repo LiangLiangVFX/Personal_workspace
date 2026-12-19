@@ -82,22 +82,36 @@ async function main() {
     check('左栏计数口径区分全部书签总数', navInfo.header === '全部书签' && Number(navInfo.badge) >= 5, `${navInfo.header} ${navInfo.badge}`);
 
     const panelInfo = await page.evaluate(() => {
+      const panel = document.getElementById('rightTelemetryPanel');
+      const order = Array.from(panel.children).map(el => {
+        if (el.querySelector('#clockHM')) return 'clock';
+        if (el.querySelector('#cnyDays')) return 'cny';
+        if (el.querySelector('#todoForm')) return 'todo';
+        if (el.querySelector('#quickMemoArea')) return 'memo';
+        return 'header';
+      });
       const todo = document.getElementById('todoPane');
       const memo = document.getElementById('memoPane');
-      const memoActions = document.getElementById('clearMemoBtn');
       const todoForm = document.getElementById('todoForm');
-      const rect = el => (el ? el.getBoundingClientRect() : null);
-      const t = rect(todoForm);
-      const m = rect(memoActions);
+      const t = todoForm ? todoForm.getBoundingClientRect() : null;
       return {
+        order: order.join(','),
         todoVisible: !!todo && !todo.classList.contains('hidden') && !!t && t.height > 0,
-        memoVisible: !!memo && !memo.classList.contains('hidden') && !!m && m.height > 0,
+        memoVisible: !!memo && !memo.classList.contains('hidden'),
         todoInView: !!t && t.bottom <= window.innerHeight,
-        memoActionsInView: !!m && m.bottom <= window.innerHeight,
         vh: window.innerHeight
       };
     });
-    check('右栏首屏直接可见并操作今日待办与便签', panelInfo.todoVisible && panelInfo.memoVisible && panelInfo.todoInView && panelInfo.memoActionsInView, `vh=${panelInfo.vh}`);
+    check('右栏顺序：标题 → 时钟天气 → 春节倒计时 → 待办 → 便签', panelInfo.order === 'header,clock,cny,todo,memo', panelInfo.order);
+    check('右栏首屏直接可见今日待办', panelInfo.todoVisible && panelInfo.memoVisible && panelInfo.todoInView, `vh=${panelInfo.vh}`);
+    const memoAfterScroll = await page.evaluate(async () => {
+      document.getElementById('clearMemoBtn')?.scrollIntoView({ block: 'center' });
+      await new Promise(r => setTimeout(r, 80));
+      const b = document.getElementById('clearMemoBtn')?.getBoundingClientRect();
+      return !!b && b.height > 0 && b.top >= 0 && b.bottom <= window.innerHeight;
+    });
+    check('滚动后可查看并操作便签', memoAfterScroll);
+    await page.evaluate(() => window.scrollTo(0, 0));
 
     const lensLoadedBefore = await page.evaluate(() => document.documentElement.dataset.lgLensModule === 'loaded');
     check('常规打开首页不加载 WebGL2 透镜模块', lensLoadedBefore === false);

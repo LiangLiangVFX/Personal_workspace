@@ -283,3 +283,32 @@ svg { flex-shrink: 0; vertical-align: middle; }
   border-color: rgba(255, 255, 255, 0.06);
 }
 .bookmark-card .icon-container .icon-img { border-radius: 8px; }
+
+
+/* ==========================================================
+   6. 主题切换动效（View Transitions 圆形揭幕 + 降级颜色过渡）
+   ========================================================== */
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation: none;
+  mix-blend-mode: normal;
+}
+::view-transition-old(root) { z-index: 1; }
+::view-transition-new(root) { z-index: 2; }
+
+html.theme-animating *,
+html.theme-animating *::before,
+html.theme-animating *::after {
+  transition: background-color 0.32s ease, border-color 0.32s ease, color 0.32s ease, fill 0.32s ease, stroke 0.32s ease, box-shadow 0.32s ease !important;
+}
+
+@keyframes themeIconPop {
+  0% { transform: rotate(-90deg) scale(0.55); opacity: 0.35; }
+  100% { transform: rotate(0deg) scale(1); opacity: 1; }
+}
+.theme-icon-pop svg {
+  animation: themeIconPop 0.42s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+@media (prefers-reduced-motion: reduce) {
+  .theme-icon-pop svg { animation: none; }
+}

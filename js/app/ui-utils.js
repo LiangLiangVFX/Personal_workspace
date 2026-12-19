@@ -100,14 +100,64 @@ export function applyThemeUI(mode) {
   }
 }
 
-export function toggleTheme() {
+let themeAnimTimer = 0;
+
+function applyThemeToggle() {
   const isDark = document.documentElement.classList.toggle('dark');
   const mode = isDark ? 'dark' : 'light';
   writeStoreInternal({ [KEYS.theme]: mode });
   const btn = document.getElementById('themeBtn');
-  if (btn) btn.innerHTML = icon(isDark ? 'sun' : 'moon');
+  if (btn) {
+    btn.innerHTML = icon(isDark ? 'sun' : 'moon');
+    btn.classList.remove('theme-icon-pop');
+    void btn.offsetWidth;
+    btn.classList.add('theme-icon-pop');
+  }
   markLocalChangeAndSync();
   showToast(isDark ? '已切换至深色外观' : '已切换至浅色外观');
+  return isDark;
+}
+
+/**
+ * 主题切换动效（参考 View Transitions API 圆形揭幕方案）：
+ * - 支持 startViewTransition 时：以按钮/点击位置为圆心做 clip-path 圆形扩散揭幕
+ * - 不支持或减少动效时：降级为全局颜色平滑过渡，再退化为即时切换
+ */
+export function toggleTheme(e) {
+  const reduced = typeof window !== 'undefined' && typeof window.matchMedia === 'function'
+    && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const canViewTransition = typeof document !== 'undefined'
+    && typeof document.startViewTransition === 'function' && !reduced;
+  if (!canViewTransition) {
+    const root = document.documentElement;
+    if (!reduced) {
+      root.classList.add('theme-animating');
+      clearTimeout(themeAnimTimer);
+      themeAnimTimer = setTimeout(() => root.classList.remove('theme-animating'), 420);
+    }
+    applyThemeToggle();
+    return;
+  }
+  const btn = document.getElementById('themeBtn');
+  const rect = btn?.getBoundingClientRect();
+  const x = (e && typeof e.clientX === 'number' && e.clientX > 0)
+    ? e.clientX
+    : (rect ? rect.left + rect.width / 2 : window.innerWidth - 60);
+  const y = (e && typeof e.clientY === 'number' && e.clientY > 0)
+    ? e.clientY
+    : (rect ? rect.top + rect.height / 2 : 40);
+  try {
+    const transition = document.startViewTransition(() => { applyThemeToggle(); });
+    transition.ready.then(() => {
+      const radius = Math.hypot(Math.max(x, window.innerWidth - x), Math.max(y, window.innerHeight - y));
+      document.documentElement.animate(
+        { clipPath: [`circle(0px at ${x}px ${y}px)`, `circle(${radius}px at ${x}px ${y}px)`] },
+        { duration: 520, easing: 'cubic-bezier(0.22, 1, 0.36, 1)', pseudoElement: '::view-transition-new(root)' }
+      );
+    }).catch(() => {});
+  } catch {
+    applyThemeToggle();
+  }
 }
 
 export function closeAccentPopover() {
