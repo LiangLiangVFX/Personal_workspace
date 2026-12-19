@@ -190,14 +190,16 @@ async function main() {
       const dock = document.getElementById('spaceDockBar');
       const btn = dock?.querySelector('[data-dock-space="ai"]');
       const ind = dock?.querySelector('.lg-dock-indicator');
+      const buttons = Array.from(dock?.querySelectorAll('[data-dock-space]') || []);
       return {
         sameBtn: btn?.__dockMarker === 'keep',
         active: !!btn?.classList.contains('dock-item-active'),
         sameInd: ind?.__dockMarker === 'keep',
-        indicatorCount: dock?.querySelectorAll('.lg-dock-indicator').length || 0
+        indicatorCount: dock?.querySelectorAll('.lg-dock-indicator').length || 0,
+        noResidualBorder: buttons.every(b => b.classList.contains('border-transparent') && getComputedStyle(b).borderColor === 'rgba(0, 0, 0, 0)')
       };
     });
-    check('空间切换原地更新 Dock（不整块重建按钮与指示器）', dockBefore.hasBtn && dockBefore.hasInd && dockAfter.sameBtn && dockAfter.active && dockAfter.sameInd && dockAfter.indicatorCount === 1);
+    check('空间切换原地更新 Dock（不整块重建按钮与指示器，且无残留描边白框）', dockBefore.hasBtn && dockBefore.hasInd && dockAfter.sameBtn && dockAfter.active && dockAfter.sameInd && dockAfter.indicatorCount === 1 && dockAfter.noResidualBorder, JSON.stringify(dockAfter));
     await page.locator('#spaceDockBar [data-dock-space="home"]').click();
     await page.waitForTimeout(260);
 

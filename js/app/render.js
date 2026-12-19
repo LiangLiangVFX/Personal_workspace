@@ -94,9 +94,10 @@ export function updateSpaceDockActiveState() {
   dock.querySelectorAll('[data-dock-space]').forEach(btn => {
     const spId = btn.getAttribute('data-dock-space');
     const active = state.currentSpace === spId && !isLocalFiltering;
+    // 选中与未选中按钮都保持透明边框，避免切换后残留浅色描边“白框”
+    btn.classList.add('border-transparent');
     if (btn.classList.contains('dock-item-active') === active) return;
     btn.classList.toggle('dock-item-active', active);
-    btn.classList.toggle('border-transparent', active);
     if (active) {
       btn.classList.remove('text-slate-600', 'dark:text-slate-300', 'hover:bg-slate-200/70', 'dark:hover:bg-slate-800/80');
     } else {

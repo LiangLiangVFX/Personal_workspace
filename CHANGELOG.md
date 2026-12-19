@@ -9,6 +9,7 @@
 - **数据中心危险操作箭头**：移除 `textContent` 文本符号覆盖，保留内联 SVG 图标并切换 `rotate-180`（`utilities.css` 定义 + `transition-transform` 平滑过渡），多次展开 / 收起与重开弹窗状态始终一致
 - **日历跨午夜刷新**：记录基准日期键，1 秒时钟 tick 与 `visibilitychange` 恢复可见时做 O(1) 字符串比对；停留在昨天月份自动跟进新月份，手动浏览其他年份 / 月份仅重绘高亮与「下一个节日」提示
 - **书签卡片悬停过渡与死代码清理**：`.bookmark-card` 恢复 `transform / box-shadow / border-color` 过渡并受 `theme-no-transition` 与 `prefers-reduced-motion` 控制；移除 `tabBtnMemo` / `tabBtnTodo` 残留监听与样式分支
+- **空间切换后 Dock 残留描边白框**：`updateSpaceDockActiveState()` 始终为所有 Dock 按钮保留 `border-transparent`，修复来回切换「首页聚焦 / AI 创作 / 媒体设计」后未选中按钮出现浅色边框的问题
 
 ### Changed
 - **主题切换收敛过渡动画**：切换期间临时添加 `html.theme-no-transition`（通配子元素 `transition: none !important`，不影响 `::view-transition-*`），在 `transition.finished.finally` 中移除；降级分支 `html.theme-animating` 仅作用于关键顶层表面而非通配 `*`；页面隐藏时跳过主题图标弹跳动画
