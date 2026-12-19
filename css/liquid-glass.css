@@ -573,3 +573,18 @@ button[data-lg-btn].lg-pulling { cursor: grabbing; }
     transition: none !important;
   }
 }
+
+
+/* ---------- 10. 隐藏浮层/弹窗内元素关闭 backdrop-filter（避免不可见合成层占用 GPU） ---------- */
+.modal-backdrop.hidden .specular-card,
+.command-palette-overlay.hidden .specular-card,
+.specular-card.hidden,
+#accentColorPopover.hidden,
+#recentVisitsPopover.hidden,
+#cardContextMenu.hidden,
+.modal-backdrop.hidden .lg-refracting,
+.command-palette-overlay.hidden .lg-refracting,
+.hidden .lg-refracting {
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}

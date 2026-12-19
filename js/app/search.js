@@ -155,7 +155,8 @@ export function clearSearchQuiet() {
   syncSearchSubmitState();
 }
 
-export function createSearchHandlers({ renderSpaceDock, renderMainContent, openToolModal, openBookmarkUrl }) {
+export function createSearchHandlers({ renderSpaceDock, syncSpaceDock, renderMainContent, openToolModal, openBookmarkUrl }) {
+  const syncDock = typeof syncSpaceDock === 'function' ? syncSpaceDock : renderSpaceDock;
   function setSearchEngine(engine) {
     state.currentEngine = engine;
     state.kbdSelectedIndex = -1;
@@ -172,12 +173,12 @@ export function createSearchHandlers({ renderSpaceDock, renderMainContent, openT
       clearTimeout(state.searchDebounceTimer);
       state.searchQuery = input ? input.value : '';
       state.kbdSelectedIndex = state.searchQuery.trim() ? 0 : -1;
-      renderSpaceDock();
+      syncDock();
       renderMainContent(false, { preserveScroll: false });
     } else {
       // 切到外部搜索引擎后，站内过滤不再生效：刷新 Dock 高亮并恢复当前空间的普通视图
       state.kbdSelectedIndex = -1;
-      renderSpaceDock();
+      syncDock();
       renderMainContent(false, { preserveScroll: true });
     }
   }
@@ -190,7 +191,7 @@ export function createSearchHandlers({ renderSpaceDock, renderMainContent, openT
     syncSearchSubmitState();
     if (state.currentEngine === 'local') {
       state.kbdSelectedIndex = val.trim() ? 0 : -1;
-      renderSpaceDock();
+      syncDock();
       renderMainContent(false, { preserveScroll: false });
     }
   }
@@ -267,7 +268,7 @@ export function createSearchHandlers({ renderSpaceDock, renderMainContent, openT
 
   function clearSearch() {
     clearSearchQuiet();
-    renderSpaceDock();
+    syncDock();
     renderMainContent(false, { preserveScroll: false });
   }
 

@@ -74,7 +74,8 @@ export function recordBookmarkVisit(bmId, url) {
     state.visitStats[statKey] = { id: bm.id, url: bm.url, count: nextCount, lastVisited: nowTs };
   }
   writeStoreInternal({ [KEYS.recentVisits]: state.recentVisits, [KEYS.visitStats]: state.visitStats });
-  renderRecentVisitsList();
+  const pop = document.getElementById('recentVisitsPopover');
+  if (pop && !pop.classList.contains('hidden')) renderRecentVisitsList();
 }
 
 export function clearVisitTelemetry() {

@@ -9,7 +9,7 @@ import { createCommandPalette } from './command-palette.js';
 import { checkDeadLinks, exportData, openDataCenterModal } from './data-center.js';
 import { toggleEditMode } from './dnd.js';
 import { stripRedundantDictionaryIcons } from './icons.js';
-import { renderMainContent, renderSpaceDock, scheduleWorkspaceRefresh, toggleRightPanel } from './render.js';
+import { renderMainContent, renderSpaceDock, scheduleWorkspaceRefresh, toggleRightPanel, updateSpaceDockActiveState } from './render.js';
 import { createSearchHandlers } from './search.js';
 import { INITIAL_SPACE_GROUPS, IS_EXTENSION, SPACES_CONFIG, state } from './state.js';
 import { absorbPendingSaves, flushStorageWrites, saveCoreState, setStorageErrorHandler, setSyncScheduler, writeStoreInternal } from './storage.js';
@@ -49,6 +49,7 @@ export function flushPendingChangesAndSync(fromUnload = false) {
 
 export const searchHandlers = createSearchHandlers({
   renderSpaceDock,
+  syncSpaceDock: updateSpaceDockActiveState,
   renderMainContent,
   openToolModal,
   openBookmarkUrl

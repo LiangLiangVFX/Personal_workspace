@@ -85,6 +85,36 @@ export function renderSpaceDock() {
   enhanceDockTabs(dock, { from: travelFrom });
 }
 
+/** 搜索/引擎切换时仅同步 Dock 选中态与指示器位置，避免整块重建 dock 与重复折射滤镜 */
+export function updateSpaceDockActiveState() {
+  const dock = document.getElementById('spaceDockBar');
+  if (!dock) return;
+  const isLocalFiltering = state.currentEngine === 'local' && !!state.searchQuery.trim();
+  dock.querySelectorAll('[data-dock-space]').forEach(btn => {
+    const spId = btn.getAttribute('data-dock-space');
+    const active = state.currentSpace === spId && !isLocalFiltering;
+    if (btn.classList.contains('dock-item-active') === active) return;
+    btn.classList.toggle('dock-item-active', active);
+    btn.classList.toggle('border-transparent', active);
+    if (active) {
+      btn.classList.remove('text-slate-600', 'dark:text-slate-300', 'hover:bg-slate-200/70', 'dark:hover:bg-slate-800/80');
+    } else {
+      btn.classList.add('text-slate-600', 'dark:text-slate-300', 'hover:bg-slate-200/70', 'dark:hover:bg-slate-800/80');
+    }
+    const countEl = btn.querySelector('span:last-child');
+    if (countEl) {
+      countEl.classList.toggle('bg-white/20', active);
+      countEl.classList.toggle('text-white', active);
+      countEl.classList.toggle('bg-slate-200/80', !active);
+      countEl.classList.toggle('dark:bg-slate-800', !active);
+      countEl.classList.toggle('text-slate-500', !active);
+      countEl.classList.toggle('dark:text-slate-400', !active);
+    }
+  });
+  const pos = dock._lgDockPosition;
+  if (typeof pos === 'function') pos();
+}
+
 export function renderSidebarGroups() {
   const nav = document.getElementById('categoryNav');
   const header = document.getElementById('sidebarGroupHeader');
@@ -540,24 +570,9 @@ export function renderSingleGroupSectionHtml(collapseKey) {
   return renderGroupSectionHtml(spId, gName, items, allowEmpty, true);
 }
 
-export function bindSpotlightContainer(container) {
-  if (!container) return;
-  let rafId = 0;
-  let lastEvent = null;
-  container.addEventListener('mousemove', e => {
-    lastEvent = e;
-    if (rafId) return;
-    rafId = requestAnimationFrame(() => {
-      rafId = 0;
-      const ev = lastEvent;
-      if (!ev) return;
-      const card = ev.target?.closest?.('.spotlight-card');
-      if (!card || !container.contains(card)) return;
-      const rect = card.getBoundingClientRect();
-      card.style.setProperty('--mouse-x', `${ev.clientX - rect.left}px`);
-      card.style.setProperty('--mouse-y', `${ev.clientY - rect.top}px`);
-    });
-  }, { passive: true });
+export function bindSpotlightContainer() {
+  // v12.2 起已移除卡片 spotlight 光效（.spotlight-card::before/::after 为 none），
+  // 保留空实现避免鼠标移动时持续触发 rAF / 样式写入造成滚动卡顿。
 }
 
 export function switchSpace(spaceId, group = 'all') {

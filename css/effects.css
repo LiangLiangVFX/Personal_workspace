@@ -89,9 +89,9 @@ button:focus-visible, select:focus-visible { outline: 2px solid var(--accent); o
   background: rgba(255, 255, 255, 0.9);
   border: 1px solid rgba(15, 23, 42, 0.05);
   box-shadow: 0 1px 2px rgba(15, 23, 42, 0.03);
-  backdrop-filter: blur(20px);
-  -webkit-backdrop-filter: blur(20px);
-  transition: transform 0.28s cubic-bezier(0.32, 0.72, 0, 1), border-color 0.25s ease, box-shadow 0.25s ease, background-color 0.25s ease, opacity 0.2s ease;
+  /* 内容卡片不使用 backdrop-filter：仅功能层（弹窗/命令面板/浮层/控件）保留玻璃模糊，
+     避免书签列表与侧栏滚动时大量合成层重绘造成卡顿 */
+  transition: border-color 0.25s ease, box-shadow 0.25s ease, background-color 0.25s ease, opacity 0.2s ease;
 }
 .dark .specular-card {
   background: rgba(19, 24, 38, 0.82);

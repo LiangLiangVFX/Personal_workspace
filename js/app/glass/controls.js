@@ -352,8 +352,12 @@ export function enhanceDockTabs(container, { from = null } = {}) {
     if (from) void indicator.offsetWidth;
   }
   const position = () => {
-    const active = container.querySelector('.dock-item-active') || container.querySelector('[data-dock-space]');
-    if (!active) return;
+    const active = container.querySelector('.dock-item-active');
+    if (!active) {
+      indicator.style.opacity = '0';
+      return;
+    }
+    indicator.style.opacity = '1';
     const cRect = container.getBoundingClientRect();
     const aRect = active.getBoundingClientRect();
     const w = aRect.width;
@@ -366,6 +370,7 @@ export function enhanceDockTabs(container, { from = null } = {}) {
     indicator.style.transform = `translate3d(${x.toFixed(1)}px, ${y.toFixed(1)}px, 0)`;
     applyRefraction(indicator, { width: w, height: h, radius: 12, scale: 12 });
   };
+  container._lgDockPosition = position;
   if (typeof requestAnimationFrame === 'function') requestAnimationFrame(position);
   position();
   if (typeof ResizeObserver !== 'undefined') {
