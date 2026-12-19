@@ -29,6 +29,7 @@ export {
   Spring,
   bindLiquidButtons,
   enhanceLiquidControls,
+  disconnectLiquidControls,
   enhanceGlassTabs,
   enhanceDockTabs
 } from './glass/controls.js';

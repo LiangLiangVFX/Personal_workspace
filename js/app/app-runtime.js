@@ -12,7 +12,7 @@ import { stripRedundantDictionaryIcons } from './icons.js';
 import { renderMainContent, renderSpaceDock, scheduleWorkspaceRefresh, toggleRightPanel, updateSpaceDockActiveState } from './render.js';
 import { createSearchHandlers } from './search.js';
 import { INITIAL_SPACE_GROUPS, IS_EXTENSION, SPACES_CONFIG, state } from './state.js';
-import { absorbPendingSaves, flushStorageWrites, saveCoreState, setStorageErrorHandler, setSyncScheduler, writeStoreInternal } from './storage.js';
+import { absorbPendingSaves, flushStorageWrites, isInternalWritePending, saveCoreState, setStorageErrorHandler, setSyncScheduler, writeStoreInternal } from './storage.js';
 import { hideSyncConflictBanner, pullFromGist, pushToGist, saveGhSyncConfigFromModal, scheduleAutoSync, showSyncConflictBanner, updateSyncBadgeUI } from './sync.js';
 import { flushMemoWriteNow, openBookmarkUrl } from './telemetry.js';
 import { openToolModal } from './tools.js';
@@ -89,19 +89,20 @@ export function bindExtensionStorageWatcher() {
   if (!chrome.storage?.onChanged) return;
   chrome.storage.onChanged.addListener((changes, areaName) => {
     if (areaName !== 'local') return;
+    const isInternal = key => isInternalWritePending(key);
 
-    if (changes[KEYS.syncConflict]) {
+    if (!isInternal(KEYS.syncConflict) && changes[KEYS.syncConflict]) {
       const cf = changes[KEYS.syncConflict].newValue;
       if (cf) showSyncConflictBanner(cf);
       else hideSyncConflictBanner();
     }
-    if (changes[KEYS.lastQuickSave]?.newValue) {
+    if (!isInternal(KEYS.lastQuickSave) && changes[KEYS.lastQuickSave]?.newValue) {
       const qs = changes[KEYS.lastQuickSave].newValue;
       const spName = SPACES_CONFIG.find(s => s.id === qs.space)?.name || qs.space;
       const qsGroup = splitEmojiPrefix(qs.group).text || qs.group;
       showToast(qs.existed ? `「${qs.title}」已在「${spName} · ${qsGroup}」` : `已收藏「${qs.title}」至「${spName} · ${qsGroup}」`, { duration: 4000 });
     }
-    if (Array.isArray(changes[KEYS.pendingSaves]?.newValue) && changes[KEYS.pendingSaves].newValue.length > 0) {
+    if (!isInternal(KEYS.pendingSaves) && Array.isArray(changes[KEYS.pendingSaves]?.newValue) && changes[KEYS.pendingSaves].newValue.length > 0) {
       const merged = absorbPendingSaves(changes[KEYS.pendingSaves].newValue);
       writeStoreInternal({ [KEYS.pendingSaves]: [] });
       if (merged > 0) {
@@ -110,37 +111,36 @@ export function bindExtensionStorageWatcher() {
       }
     }
 
-    if (state.internalWritePendingCount > 0) return;
-    // 按变更键做局部刷新，避免无关数据变化触发整页重绘
+    // 按变更键判断是否为本页内部写入（短宽限窗口内跳过自写回环），并按变更键做局部刷新
     let needDock = false;
     let needSidebar = false;
     let needMain = false;
-    if (Array.isArray(changes[KEYS.bookmarks]?.newValue)) {
+    if (!isInternal(KEYS.bookmarks) && Array.isArray(changes[KEYS.bookmarks]?.newValue)) {
       state.bookmarks = sanitizeBookmarksList(changes[KEYS.bookmarks].newValue);
       stripRedundantDictionaryIcons(false);
       needDock = true;
       needSidebar = true;
       needMain = true;
     }
-    if (changes[KEYS.spaceGroups]?.newValue) {
+    if (!isInternal(KEYS.spaceGroups) && changes[KEYS.spaceGroups]?.newValue) {
       state.spaceGroups = { ...JSON.parse(JSON.stringify(INITIAL_SPACE_GROUPS)), ...changes[KEYS.spaceGroups].newValue };
       needSidebar = true;
       needMain = true;
     }
-    if (changes[KEYS.collapsed]?.newValue && typeof changes[KEYS.collapsed].newValue === 'object') {
+    if (!isInternal(KEYS.collapsed) && changes[KEYS.collapsed]?.newValue && typeof changes[KEYS.collapsed].newValue === 'object') {
       state.collapsedGroups = changes[KEYS.collapsed].newValue;
       needMain = true;
     }
-    if (changes[KEYS.tombstones]?.newValue && typeof changes[KEYS.tombstones].newValue === 'object') {
+    if (!isInternal(KEYS.tombstones) && changes[KEYS.tombstones]?.newValue && typeof changes[KEYS.tombstones].newValue === 'object') {
       state.tombstones = changes[KEYS.tombstones].newValue;
     }
-    if (changes[KEYS.ghSync]?.newValue) {
+    if (!isInternal(KEYS.ghSync) && changes[KEYS.ghSync]?.newValue) {
       const nextCfg = { token: '', gistId: '', autoSync: true, lastSyncAt: 0, lastRemoteUpdatedAt: 0, ...changes[KEYS.ghSync].newValue };
       if (state.ghSyncConfig.tokenSessionOnly) nextCfg.token = state.ghSyncConfig.token;
       state.ghSyncConfig = nextCfg;
       updateSyncBadgeUI();
     }
-    if (typeof changes[KEYS.updatedAt]?.newValue === 'number') {
+    if (!isInternal(KEYS.updatedAt) && typeof changes[KEYS.updatedAt]?.newValue === 'number') {
       state.localUpdatedAt = changes[KEYS.updatedAt].newValue;
     }
     if (needDock || needSidebar || needMain) {

@@ -30,6 +30,7 @@ import { showToast } from './ui-utils.js';
 import { bulkPutIcons, deleteIcon, getAllIcons, getIcon, putIcon } from './icon-db.js';
 
 const OFFICIAL_BRAND_ENTRIES = Object.entries(OFFICIAL_BRAND_SVGS);
+const OFFICIAL_BRAND_MAP = new Map(OFFICIAL_BRAND_ENTRIES.map(([host, svg]) => [host.toLowerCase(), svg]));
 const ICON_LOCALIZE_CONCURRENCY = 4;
 let offlineIconScriptPromise = null;
 /** 有上限的 LRU 内存图标缓存：key -> dataUrl（按当前视图按需从 IndexedDB 载入） */
@@ -108,15 +109,13 @@ export async function ensureIconLoaded(key) {
   return task;
 }
 
-/** 按当前渲染视图中的书签 ID 批量按需加载图标（并发受限），加载完成后刷新对应卡片 */
-export async function preloadIconsForBookmarkIds(ids, { concurrency = 6 } = {}) {
-  if (!Array.isArray(ids) || ids.length === 0) return 0;
-  const bmMap = new Map(state.bookmarks.map(b => [b.id, b]));
+/** 按书签子集批量按需加载图标（并发受限），加载完成后刷新对应卡片 */
+export async function preloadIconsForBookmarks(bookmarks, { concurrency = 6 } = {}) {
+  if (!Array.isArray(bookmarks) || bookmarks.length === 0) return 0;
   const queue = [];
   const seen = new Set();
-  ids.forEach(id => {
-    const bm = bmMap.get(id);
-    if (!bm || !bm.iconKey || seen.has(bm.iconKey)) return;
+  bookmarks.forEach(bm => {
+    if (!bm || !bm.id || !bm.iconKey || seen.has(bm.iconKey)) return;
     if (cacheGet(bm.iconKey)) return;
     seen.add(bm.iconKey);
     queue.push({ id: bm.id, key: bm.iconKey });
@@ -136,6 +135,13 @@ export async function preloadIconsForBookmarkIds(ids, { concurrency = 6 } = {}) 
   };
   await Promise.all(Array.from({ length: Math.min(concurrency, queue.length) }, worker));
   return loaded;
+}
+
+/** 按当前渲染视图中的书签 ID 批量按需加载图标（兼容旧调用） */
+export async function preloadIconsForBookmarkIds(ids, opts = {}) {
+  if (!Array.isArray(ids) || ids.length === 0) return 0;
+  const bmMap = new Map(state.bookmarks.map(b => [b.id, b]));
+  return preloadIconsForBookmarks(ids.map(id => bmMap.get(id)).filter(Boolean), opts);
 }
 
 /** 首屏预热：仅加载当前空间前 limit 条带 iconKey 的书签图标，短超时绝不阻塞首屏渲染 */
@@ -299,6 +305,19 @@ export function stripRedundantDictionaryIcons(persistIfChanged = false) {
   return changed;
 }
 
+/** O(1) 品牌图标查找：精确域名 + 逐级父域名匹配 */
+export function lookupOfficialBrandSvg(host) {
+  let cur = String(host || '').toLowerCase();
+  while (cur) {
+    const hit = OFFICIAL_BRAND_MAP.get(cur);
+    if (hit) return hit;
+    const dot = cur.indexOf('.');
+    if (dot === -1) break;
+    cur = cur.slice(dot + 1);
+  }
+  return '';
+}
+
 export function getHighDefIconInfo(bm) {
   const host = extractDomain(bm.url).toLowerCase();
   const cleanHost = host.replace(/^www\./, '');
@@ -308,12 +327,8 @@ export function getHighDefIconInfo(bm) {
   if (safeCustomIcon && !bustTs) return { primarySrc: safeCustomIcon, hd1: '', hd2: '', fb1: '', host };
 
   if (!bustTs) {
-    for (let i = 0; i < OFFICIAL_BRAND_ENTRIES.length; i++) {
-      const [domainKey, svgDataUri] = OFFICIAL_BRAND_ENTRIES[i];
-      if (cleanHost === domainKey || cleanHost.endsWith('.' + domainKey)) {
-        return { primarySrc: svgDataUri, hd1: '', hd2: '', fb1: '', host };
-      }
-    }
+    const brandSvg = lookupOfficialBrandSvg(cleanHost);
+    if (brandSvg) return { primarySrc: brandSvg, hd1: '', hd2: '', fb1: '', host };
   }
 
   const isPrivateHost = isPrivateHostOrUrl(host);

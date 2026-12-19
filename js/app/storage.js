@@ -16,6 +16,31 @@ let pendingBatchObj = {};
 let batchFlushScheduled = false;
 let pendingBatchResolvers = [];
 let inFlightBatchPromise = null;
+const INTERNAL_WRITE_GRACE_MS = 60;
+const pendingKeyWrites = new Map();
+
+/** 指定键是否正处于本页内部写入的短宽限窗口内（用于 storage.onChanged 按写入键防回环） */
+export function isInternalWritePending(key) {
+  return (pendingKeyWrites.get(key) || 0) > 0;
+}
+
+function markKeysPending(keys) {
+  keys.forEach(key => {
+    pendingKeyWrites.set(key, (pendingKeyWrites.get(key) || 0) + 1);
+    state.internalWritePendingCount++;
+  });
+}
+
+function releaseKeysAfterGrace(keys) {
+  setTimeout(() => {
+    keys.forEach(key => {
+      const next = Math.max(0, (pendingKeyWrites.get(key) || 0) - 1);
+      if (next === 0) pendingKeyWrites.delete(key);
+      else pendingKeyWrites.set(key, next);
+      state.internalWritePendingCount = Math.max(0, state.internalWritePendingCount - 1);
+    });
+  }, INTERNAL_WRITE_GRACE_MS);
+}
 
 export function setSyncScheduler(fn) {
   if (typeof fn === 'function') syncSchedulerFn = fn;
@@ -120,11 +145,10 @@ function executeFlushBatch() {
     return Promise.resolve(true);
   }
 
-  state.internalWritePendingCount++;
+  const payloadKeys = Object.keys(payload);
+  markKeysPending(payloadKeys);
   const p = storeSet(payload).finally(() => {
-    setTimeout(() => {
-      state.internalWritePendingCount = Math.max(0, state.internalWritePendingCount - 1);
-    }, 60);
+    releaseKeysAfterGrace(payloadKeys);
     if (inFlightBatchPromise === p) inFlightBatchPromise = null;
   });
 

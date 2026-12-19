@@ -110,8 +110,10 @@ function applyThemeToggle() {
   if (btn) {
     btn.innerHTML = icon(isDark ? 'sun' : 'moon');
     btn.classList.remove('theme-icon-pop');
-    void btn.offsetWidth;
-    btn.classList.add('theme-icon-pop');
+    if (typeof document === 'undefined' || !document.hidden) {
+      void btn.offsetWidth;
+      btn.classList.add('theme-icon-pop');
+    }
   }
   markLocalChangeAndSync();
   showToast(isDark ? '已切换至深色外观' : '已切换至浅色外观');
@@ -128,8 +130,9 @@ export function toggleTheme(e) {
     && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   const canViewTransition = typeof document !== 'undefined'
     && typeof document.startViewTransition === 'function' && !reduced;
+  const root = typeof document !== 'undefined' ? document.documentElement : null;
+  if (!root) return;
   if (!canViewTransition) {
-    const root = document.documentElement;
     if (!reduced) {
       root.classList.add('theme-animating');
       clearTimeout(themeAnimTimer);
@@ -146,6 +149,8 @@ export function toggleTheme(e) {
   const y = (e && typeof e.clientY === 'number' && e.clientY > 0)
     ? e.clientY
     : (rect ? rect.top + rect.height / 2 : 40);
+  // 切换瞬间抑制所有子元素过渡，避免 400+ 并发动画与 View Transition 叠放卡顿
+  root.classList.add('theme-no-transition');
   try {
     const transition = document.startViewTransition(() => { applyThemeToggle(); });
     transition.ready.then(() => {
@@ -155,7 +160,11 @@ export function toggleTheme(e) {
         { duration: 420, easing: 'cubic-bezier(0.22, 1, 0.36, 1)', pseudoElement: '::view-transition-new(root)' }
       );
     }).catch(() => {});
+    Promise.resolve(transition.finished).finally(() => {
+      root.classList.remove('theme-no-transition');
+    });
   } catch {
+    root.classList.remove('theme-no-transition');
     applyThemeToggle();
   }
 }

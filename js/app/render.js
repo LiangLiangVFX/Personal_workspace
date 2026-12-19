@@ -14,7 +14,7 @@ import {
   openPromptDialog,
   showToast
 } from './ui-utils.js';
-import { preloadIconsForBookmarkIds, renderCardIconInnerHtml } from './icons.js';
+import { preloadIconsForBookmarks, renderCardIconInnerHtml } from './icons.js';
 import { searchBookmarksWeighted, searchBuiltinTools, syncKeyboardHighlight } from './search.js';
 import { icon, splitEmojiPrefix } from '../shared/svg-icons.js';
 import { enhanceDockTabs } from './liquid-glass.js';
@@ -22,6 +22,7 @@ import { enhanceDockTabs } from './liquid-glass.js';
 const SPACE_META_MAP = new Map(SPACES_CONFIG.map(sp => [sp.id, sp]));
 let pendingRefreshOpts = null;
 let refreshRafId = 0;
+let renderedBookmarksCollector = null;
 
 export function getCardGridClass() {
   return state.isRightPanelCollapsed
@@ -375,6 +376,7 @@ export function renderGroupSectionHtml(spaceId, groupName, items, allowEmptyDrop
 
   let bodyHtml = '';
   if (!isCollapsed) {
+    if (items.length > 0 && renderedBookmarksCollector) renderedBookmarksCollector.push(...items);
     bodyHtml = items.length > 0
       ? `<div class="${getCardGridClass()}">${items.map(bm => createBookmarkCardHtml(bm, { isQuickSection })).join('')}</div>`
       : (allowEmptyDrop ? `
@@ -416,6 +418,8 @@ export function renderMainContent(scrollToKbd = false, { preserveScroll = true }
   const rawQ = state.searchQuery.trim().toLowerCase();
   const tokens = rawQ ? rawQ.split(/\s+/).filter(Boolean) : [];
   let html = '';
+  const renderedBookmarks = [];
+  renderedBookmarksCollector = renderedBookmarks;
 
   if (tokens.length > 0 && state.currentEngine === 'local') {
     const matchedTools = searchBuiltinTools(tokens);
@@ -479,6 +483,7 @@ export function renderMainContent(scrollToKbd = false, { preserveScroll = true }
       html += renderGroupSectionHtml(state.currentSpace, gName, items, state.currentGroup === gName || state.isEditMode, true);
     });
   }
+  renderedBookmarksCollector = null;
 
   if (!html) {
     html = `
@@ -493,9 +498,8 @@ export function renderMainContent(scrollToKbd = false, { preserveScroll = true }
 
   const prevScrollY = (preserveScroll && !scrollToKbd && typeof window !== 'undefined') ? (window.scrollY || 0) : 0;
   container.innerHTML = html;
-  // 仅按当前渲染视图按需从 IndexedDB 读取自定义图标（LRU 缓存）
-  const renderedIds = Array.from(container.querySelectorAll('.bookmark-card[data-bm-id]')).map(el => el.getAttribute('data-bm-id'));
-  if (renderedIds.length > 0) void preloadIconsForBookmarkIds(renderedIds);
+  // 仅对本次实际渲染且含 iconKey 的书签子集按需从 IndexedDB 读取图标（LRU 缓存）
+  if (renderedBookmarks.length > 0) void preloadIconsForBookmarks(renderedBookmarks);
   if (prevScrollY > 0 && typeof window !== 'undefined' && typeof window.scrollTo === 'function') {
     window.scrollTo({ top: prevScrollY, behavior: 'instant' });
   }
@@ -580,7 +584,11 @@ export function switchSpace(spaceId, group = 'all') {
   state.currentSpace = spaceId;
   state.currentGroup = group;
   state.kbdSelectedIndex = -1;
-  renderWorkspaceViews({ preserveScroll: !viewChanged });
+  const dock = typeof document !== 'undefined' ? document.getElementById('spaceDockBar') : null;
+  const hasDockButtons = !!dock && !!dock.querySelector('[data-dock-space]');
+  // 已有 Dock 时原地更新选中态与玻璃透镜滑移，避免整块重建按钮与重复挂载 ResizeObserver
+  renderWorkspaceViews({ dock: !hasDockButtons, sidebar: true, main: true, preserveScroll: !viewChanged });
+  if (hasDockButtons) updateSpaceDockActiveState();
 }
 
 export function toggleRightPanel() {

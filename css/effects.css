@@ -230,7 +230,7 @@ svg { flex-shrink: 0; vertical-align: middle; }
   padding: 0.08rem 0.4rem;
   border-radius: 0.4rem;
   font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
-  font-size: 0.68rem;
+  font-size: 0.75rem;
   font-weight: 600;
   line-height: 1.35;
   color: #475569;
@@ -302,10 +302,19 @@ svg { flex-shrink: 0; vertical-align: middle; }
 ::view-transition-old(root) { z-index: 1; }
 ::view-transition-new(root) { z-index: 2; }
 
-html.theme-animating *,
-html.theme-animating *::before,
-html.theme-animating *::after {
-  transition: background-color 0.32s ease, border-color 0.32s ease, color 0.32s ease, fill 0.32s ease, stroke 0.32s ease, box-shadow 0.32s ease !important;
+/* 主题切换瞬间抑制所有子元素过渡（不影响 ::view-transition-* 伪元素） */
+html.theme-no-transition *,
+html.theme-no-transition *::before,
+html.theme-no-transition *::after {
+  transition: none !important;
+}
+/* 降级分支仅作用于关键顶层表面，避免通配 * 触发数百并发动画 */
+html.theme-animating,
+html.theme-animating body,
+html.theme-animating .specular-card,
+html.theme-animating .space-dock-shell,
+html.theme-animating .search-box-wrap {
+  transition: background-color 0.32s ease, border-color 0.32s ease, color 0.32s ease, box-shadow 0.32s ease !important;
 }
 
 @keyframes themeIconPop {

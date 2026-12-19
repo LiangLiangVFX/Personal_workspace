@@ -6,7 +6,7 @@
 import { state, toolSessionCache } from './state.js';
 import { showToast } from './ui-utils.js';
 import { loadImageFilesToActiveTool } from './tools/shared.js';
-import { enhanceLiquidControls } from './liquid-glass.js';
+import { disconnectLiquidControls, enhanceLiquidControls } from './liquid-glass.js';
 import { BUILTIN_TOOLS } from '../shared/constants.js';
 import { icon, splitEmojiPrefix } from '../shared/svg-icons.js';
 
@@ -50,6 +50,8 @@ export async function openToolModal(type) {
       const parsed = splitEmojiPrefix(mod.title || meta?.title || '本地工具');
       title.innerHTML = `<span class="ico">${icon(meta?.icon || 'wrench')}</span><span>${parsed.text}</span>`;
     }
+    // 切换工具子模块前释放旧滑块/控件观察者，避免观察已脱离 DOM 的节点
+    disconnectLiquidControls(body);
     mod.mount(body, createToolContext());
     enhanceLiquidControls(body);
     modal.classList.remove('hidden');
@@ -61,6 +63,8 @@ export async function openToolModal(type) {
 
 export function closeToolModal() {
   state.currentToolType = '';
+  const body = document.getElementById('toolModalBody');
+  if (body) disconnectLiquidControls(body);
   document.getElementById('toolModal')?.classList.add('hidden');
 }
 
