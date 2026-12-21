@@ -1,6 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { getFestivalLabel, buildMonthCells, getLunarDate, resolveCalendarRollover } from '../js/app/calendar.js';
+import path from 'node:path';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+import { execFileSync } from 'node:child_process';
+import { getFestivalLabel, buildMonthCells, getLunarDate, getLunarDateForYMD, resolveCalendarRollover } from '../js/app/calendar.js';
+
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 
 test('getFestivalLabel 识别公历固定节日与农历春节/除夕/元宵', () => {
   assert.equal(getFestivalLabel(new Date(2027, 0, 1)), '元旦');
@@ -70,4 +75,44 @@ test('resolveCalendarRollover 跨午夜：停留在昨天月份则跟进，手�
 
   const sameDay = resolveCalendarRollover('2027-01-01', 2027, 0, nextDay);
   assert.equal(sameDay.changed, false);
+});
+
+test('农历计算固定东八区正午：同一公历日期不同时段/时区结果完全一致', () => {
+  const cases = [
+    [2026, 2, 16, '除夕'],
+    [2026, 2, 17, '春节'],
+    [2026, 6, 19, '端午'],
+    [2026, 9, 25, '中秋'],
+    [2035, 2, 7, '除夕'],
+    [2035, 2, 8, '春节'],
+    [2035, 6, 10, '端午'],
+    [2035, 9, 16, '中秋']
+  ];
+  for (const [year, month, day, label] of cases) {
+    assert.equal(getFestivalLabel(new Date(year, month - 1, day, 0, 0, 0)), label);
+    assert.equal(getFestivalLabel(new Date(year, month - 1, day, 12, 0, 0)), label);
+    assert.equal(getFestivalLabel(new Date(year, month - 1, day, 23, 59, 59)), label);
+    const lunar = getLunarDateForYMD(year, month, day);
+    assert.ok(lunar && lunar.month >= 1 && lunar.day >= 1, `${year}-${month}-${day} 应能计算农历`);
+  }
+  assert.deepEqual(
+    { month: getLunarDateForYMD(2026, 2, 17).month, day: getLunarDateForYMD(2026, 2, 17).day, isLeap: getLunarDateForYMD(2026, 2, 17).isLeap },
+    { month: 1, day: 1, isLeap: false }
+  );
+
+  // 跨进程模拟不同 UTC 偏移（UTC 0 与东八区 +8），输出必须完全一致
+  const calendarUrl = pathToFileURL(path.join(ROOT, 'js/app/calendar.js')).href;
+  const script = `
+    const { getFestivalLabel, getLunarDate } = await import(${JSON.stringify(calendarUrl)});
+    const dates = ${JSON.stringify(cases.map(([y, m, d]) => [y, m, d]))};
+    console.log(JSON.stringify(dates.map(([y, m, d]) => [getFestivalLabel(new Date(y, m - 1, d)), getLunarDate(new Date(y, m - 1, d))])));
+  `;
+  const runWithTz = tz => execFileSync(process.execPath, ['--input-type=module', '-e', script], {
+    cwd: ROOT,
+    env: { ...process.env, TZ: tz },
+    encoding: 'utf8'
+  }).trim();
+  const utcOut = runWithTz('UTC');
+  const cstOut = runWithTz('Asia/Shanghai');
+  assert.equal(utcOut, cstOut, 'UTC 与东八区进程的农历节日结果必须一致');
 });

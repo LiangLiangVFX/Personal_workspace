@@ -5,6 +5,7 @@ import {
   canonicalUrlKey,
   escapeHtml,
   isPrivateHostOrUrl,
+  isPrivateOrLocalUrl,
   sanitizeBookmarksList,
   sanitizeImageSrc,
   sanitizeUrl,
@@ -82,4 +83,41 @@ test('sanitizeBookmarksList 过滤非法条目并清洗图标', () => {
   assert.equal(list.length, 2);
   assert.ok(list[0].customIcon);
   assert.equal(list[1].customIcon, undefined);
+});
+
+test('isPrivateOrLocalUrl 统一拦截单标签主机名、内网后缀与 IPv6 本地地址', () => {
+  for (const input of [
+    'http://nas:8080',
+    'http://gitlab',
+    'http://localhost',
+    'http://localhost:3000/path',
+    'https://app.internal',
+    'https://box.local',
+    'http://router.lan',
+    'http://server.home',
+    'http://intranet.corp',
+    'http://dev.localhost',
+    'http://pc.localdomain',
+    'printer.local',
+    'nas:8080',
+    '[::1]',
+    '::1',
+    'fd12:3456::1',
+    'fe80::1',
+    '::ffff:192.168.1.5',
+    'http://[fd00::1]:8080/'
+  ]) {
+    assert.equal(isPrivateOrLocalUrl(input), true, `${input} 应判定为内网/本地地址`);
+  }
+  for (const input of [
+    'https://example.com',
+    'https://www.example.com/path',
+    '8.8.8.8',
+    '172.32.0.1',
+    '2001:4860:4860::8888'
+  ]) {
+    assert.equal(isPrivateOrLocalUrl(input), false, `${input} 不应判定为内网地址`);
+  }
+  // 旧导出名保持兼容
+  assert.equal(isPrivateHostOrUrl, isPrivateOrLocalUrl);
 });

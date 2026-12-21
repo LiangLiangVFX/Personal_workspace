@@ -1,5 +1,5 @@
 /* ==========================================================================
-   v13.1.1 扩展冒烟测试（Playwright + Chrome for Testing，零构建）
+   v13.2.0 扩展冒烟测试（Playwright + Chrome for Testing，零构建）
    运行：npm run test:e2e
    环境变量：
      E2E_HEADED=1        以有头模式运行（默认无头新 headless，支持扩展）
@@ -64,7 +64,7 @@ async function main() {
 
     check('页面标题正确', (await page.title()).includes('个人效率工作台'), await page.title());
     const versionText = await page.locator('#appVersionBadge').textContent();
-    check('版本徽标为 v13.1', /v13\.1/.test(versionText || ''), versionText || '');
+    check('版本徽标为 v13.2', /v13\.2/.test(versionText || ''), versionText || '');
 
     const schemaInfo = await page.evaluate(() => new Promise(resolve => chrome.storage.local.get(['ws_schema_version', 'ws_v11_icon_migrated'], res => resolve(res))));
     check('Schema 迁移版本为 3 且旧标志位已清理', schemaInfo.ws_schema_version === 3 && !('ws_v11_icon_migrated' in schemaInfo), `schema=${schemaInfo.ws_schema_version}`);
@@ -252,6 +252,15 @@ async function main() {
     check('主题切换按钮生效', initialDark !== themeAfter.dark);
     await page.locator('#themeBtn').click();
     await page.waitForTimeout(700);
+    await page.evaluate(() => {
+      for (let i = 0; i < 5; i++) document.getElementById('themeBtn')?.click();
+    });
+    await page.waitForTimeout(900);
+    const rapidTheme = await page.evaluate(() => ({
+      noTransition: document.documentElement.classList.contains('theme-no-transition'),
+      animating: document.documentElement.classList.contains('theme-animating')
+    }));
+    check('快速连点主题 5 次后无残留临时类', !rapidTheme.noTransition && !rapidTheme.animating, JSON.stringify(rapidTheme));
 
     // 4) 站内搜索与无结果状态
     await page.fill('#searchInput', 'github');

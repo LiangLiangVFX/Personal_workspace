@@ -140,3 +140,102 @@ test('lookupOfficialBrandSvg 使用 Map 精确/父域名 O(1) 匹配', () => {
   assert.equal(icons.lookupOfficialBrandSvg('notgithub.com'), '');
   assert.equal(icons.lookupOfficialBrandSvg(''), '');
 });
+
+test('buildChromeFaviconUrl 扩展环境生成 /_favicon/，网页降级环境返回空串', () => {
+  const prevChrome = globalThis.chrome;
+  try {
+    delete globalThis.chrome;
+    assert.equal(icons.buildChromeFaviconUrl('https://example.com/a?b=1'), '');
+    globalThis.chrome = { runtime: { getURL: p => `chrome-extension://test${p}` } };
+    const url = icons.buildChromeFaviconUrl('https://example.com/a?b=1');
+    assert.equal(url, 'chrome-extension://test/_favicon/?pageUrl=https%3A%2F%2Fexample.com%2Fa%3Fb%3D1&size=32');
+    assert.ok(icons.buildChromeFaviconUrl('https://example.com/', 64).endsWith('&size=64'));
+  } finally {
+    if (prevChrome === undefined) delete globalThis.chrome;
+    else globalThis.chrome = prevChrome;
+  }
+});
+
+test('原生 /_favicon/ 排在第三方远程图标之前，内网主机绝不请求第三方', () => {
+  const prevChrome = globalThis.chrome;
+  try {
+    globalThis.chrome = { runtime: { getURL: p => `chrome-extension://test${p}` } };
+    const pub = icons.getHighDefIconInfo({ id: 'pub1', url: 'https://public-site.example/page', title: 'Public' });
+    assert.ok(pub.primarySrc.startsWith('chrome-extension://test/_favicon/'), '公网站点应优先使用原生 favicon');
+    assert.ok(pub.chain.indexOf(pub.primarySrc) < pub.chain.findIndex(u => u.includes('favicon.im')), '原生 favicon 应排在 favicon.im 之前');
+    assert.ok(pub.chain.findIndex(u => u.includes('favicon.im')) < pub.chain.findIndex(u => u.includes('google.com')), 'favicon.im 应排在 google 之前');
+    assert.ok(pub.chain.findIndex(u => u.includes('google.com')) < pub.chain.findIndex(u => u.includes('iowen.cn')), 'google 应排在 iowen 之前');
+
+    for (const url of ['http://nas:8080/', 'http://gitlab/', 'https://app.internal/', 'https://box.local/']) {
+      const priv = icons.getHighDefIconInfo({ id: 'priv', url, title: 'Private' });
+      assert.ok(priv.primarySrc.startsWith('chrome-extension://test/_favicon/'), `${url} 可尝试本地原生 favicon`);
+      assert.ok(priv.chain.every(u => !/favicon\.im|google\.com\/s2|iowen\.cn/.test(u)), `${url} 不得回退第三方公网图标服务`);
+    }
+  } finally {
+    if (prevChrome === undefined) delete globalThis.chrome;
+    else globalThis.chrome = prevChrome;
+  }
+});
+
+test('远程图标负缓存：失败后直接走兜底，手动刷新前清除负缓存', async () => {
+  const prevChrome = globalThis.chrome;
+  const prevFetch = globalThis.fetch;
+  const { state } = await import('../js/app/state.js');
+  try {
+    globalThis.chrome = { runtime: { getURL: p => `chrome-extension://test${p}` } };
+    const host = 'neg-cache-test.example';
+    icons.clearRemoteIconHostFailure(host);
+    icons.markRemoteIconHostFailed(host);
+    assert.equal(icons.isRemoteIconHostFailed(host), true);
+    const info = icons.getHighDefIconInfo({ id: 'neg1', url: `https://${host}/a`, title: 'Neg' });
+    assert.equal(info.primarySrc, '', '负缓存命中时直接走首字母兜底');
+    assert.deepEqual(info.chain, []);
+    const html = icons.renderCardIconInnerHtml({ id: 'neg1', url: `https://${host}/a`, title: 'Neg' });
+    assert.ok(!html.includes('<img'), '负缓存命中不应渲染远程 img 请求');
+    assert.ok(html.includes('N'), '应渲染首字母兜底');
+
+    // 全部远程链探测失败后自动写入负缓存
+    const exhaustHost = 'exhaust-test.example';
+    icons.clearRemoteIconHostFailure(exhaustHost);
+    const attrs = {
+      'data-host': exhaustHost,
+      'data-remote-icon': '1',
+      'data-fallback-chain': JSON.stringify([
+        'https://favicon.im/exhaust-test.example?larger=true',
+        'https://www.google.com/s2/favicons?domain=exhaust-test.example&sz=128',
+        'https://api.iowen.cn/favicon/exhaust-test.example.png'
+      ]),
+      'data-step': '0'
+    };
+    const img = {
+      src: 'chrome-extension://test/_favicon/?pageUrl=x',
+      style: {},
+      nextElementSibling: { style: {} },
+      getAttribute: k => (k in attrs ? attrs[k] : null),
+      setAttribute: (k, v) => { attrs[k] = String(v); }
+    };
+    for (let i = 0; i < 4; i++) icons.handleIconError(img);
+    assert.equal(icons.isRemoteIconHostFailed(exhaustHost), true, '全部远程图标失败应写入负缓存');
+    assert.equal(img.style.display, 'none');
+    assert.equal(img.nextElementSibling.style.display, 'flex');
+
+    // 手动刷新前清除负缓存
+    icons.clearRemoteIconHostFailure(host);
+    assert.equal(icons.isRemoteIconHostFailed(host), false);
+    state.bookmarks = [{ id: 'refresh1', url: `https://${host}/a`, title: 'Refresh', desc: '', group: 'g' }];
+    let failedAtFetch = null;
+    globalThis.fetch = async () => {
+      failedAtFetch = icons.isRemoteIconHostFailed(host);
+      throw new Error('mock network fail');
+    };
+    await icons.refreshBookmarkIcon('refresh1');
+    assert.equal(failedAtFetch, false, '手动刷新开始前应清除该 host 的负缓存');
+    assert.equal(icons.isRemoteIconHostFailed(host), true, '刷新再次全部失败后应重新写入负缓存');
+  } finally {
+    icons.clearRemoteIconHostFailure('neg-cache-test.example');
+    icons.clearRemoteIconHostFailure('exhaust-test.example');
+    if (prevChrome === undefined) delete globalThis.chrome;
+    else globalThis.chrome = prevChrome;
+    globalThis.fetch = prevFetch;
+  }
+});

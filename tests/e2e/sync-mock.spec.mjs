@@ -38,10 +38,21 @@ function createMockGistServer() {
     truncateMain: false,
     truncateIcons: false,
     rawFetches: 0,
-    rawAuthHeaders: []
+    rawAuthHeaders: [],
+    revision: 'rev-0',
+    etag: '"etag-0"',
+    notModified304: 0,
+    getRequests: []
   };
 
   const rawUrlFor = name => `https://gist.githubusercontent.com/mockuser/mockgist/raw/${encodeURIComponent(name)}`;
+
+  const bumpVersion = () => {
+    const n = Number(state.revision.replace(/^rev-/, '')) || 0;
+    state.revision = `rev-${n + 1}`;
+    state.etag = `"etag-${n + 1}"`;
+    return { revision: state.revision, etag: state.etag };
+  };
 
   const filesResponse = () => Object.fromEntries(
     Object.entries(state.files).map(([name, file]) => {
@@ -81,27 +92,46 @@ function createMockGistServer() {
       const method = request.method();
       const url = new URL(request.url());
       const pathname = url.pathname;
-      const json = (status, body) => route.fulfill({
+      const json = (status, body, extraHeaders = {}) => route.fulfill({
         status,
         contentType: 'application/json',
-        headers: { 'access-control-allow-origin': '*' },
+        headers: {
+          'access-control-allow-origin': '*',
+          'access-control-expose-headers': 'ETag',
+          ...extraHeaders
+        },
         body: JSON.stringify(body)
       });
 
       if (method === 'POST' && pathname === '/gists') {
         const body = request.postDataJSON();
+        const meta = bumpVersion();
         state.gistId = GIST_ID;
         state.files = { ...(body.files || {}) };
         state.posts.push(body);
-        return json(201, { id: state.gistId, files: filesResponse() });
+        return json(201, { id: state.gistId, history: [{ version: meta.revision }], files: filesResponse() }, { etag: meta.etag });
       }
 
       if (pathname.startsWith('/gists/')) {
         const id = pathname.slice('/gists/'.length);
         if (method === 'GET') {
           state.gets++;
+          const headers = request.headers();
+          const ifNoneMatch = headers['if-none-match'] || '';
+          state.getRequests.push({ ifNoneMatch, id });
           if (!state.gistId || id !== state.gistId) return json(404, { message: 'Not Found' });
-          return json(200, { id: state.gistId, files: filesResponse() });
+          if (ifNoneMatch && ifNoneMatch === state.etag) {
+            state.notModified304++;
+            return route.fulfill({
+              status: 304,
+              headers: {
+                'access-control-allow-origin': '*',
+                'access-control-expose-headers': 'ETag',
+                etag: state.etag
+              }
+            });
+          }
+          return json(200, { id: state.gistId, history: [{ version: state.revision }], files: filesResponse() }, { etag: state.etag });
         }
         if (method === 'PATCH') {
           if (state.failNextPatch > 0) {
@@ -109,10 +139,11 @@ function createMockGistServer() {
             return json(500, { message: 'mock server error' });
           }
           const body = request.postDataJSON();
+          const meta = bumpVersion();
           state.files = { ...state.files, ...(body.files || {}) };
           state.lastPatchFiles = Object.keys(body.files || {});
           state.patches.push(body);
-          return json(200, { id: state.gistId, files: filesResponse() });
+          return json(200, { id: state.gistId, history: [{ version: meta.revision }], files: filesResponse() }, { etag: meta.etag });
         }
       }
       return json(404, { message: 'Not Found' });
@@ -224,7 +255,7 @@ async function readLocalStorage(page, key) {
   return page.evaluate(k => new Promise(resolve => chrome.storage.local.get([k], res => resolve(res[k]))), key);
 }
 
-describe('跨端云同步多上下文 Mock E2E（v13.1.1）', () => {
+describe('跨端云同步多上下文 Mock E2E（v13.2.0）', () => {
   let server;
   let dirA;
   let dirB;
@@ -261,9 +292,16 @@ describe('跨端云同步多上下文 Mock E2E（v13.1.1）', () => {
     assert.ok(server.state.posts[0].files[MAIN_FILE], '首次上传应包含主数据文件');
     assert.ok(server.state.posts[0].files[ICONS_FILE], '首次上传应包含图标文件');
 
-    // 2) B 端配置同一 Gist 并拉取基线
+    // 2) B 端配置同一 Gist 并拉取基线（手动拉取禁止携带 If-None-Match）
     await configureSync(B.page, tokenB, GIST_ID);
+    const getReqBeforeBPull = server.state.getRequests.length;
     await pullViaUI(B.page, server);
+    const bPullRequests = server.state.getRequests.slice(getReqBeforeBPull);
+    assert.ok(bPullRequests.length >= 1, '手动拉取应发出 GET');
+    assert.ok(bPullRequests.every(r => !r.ifNoneMatch), '手动强制拉取不得携带 If-None-Match');
+    const bCfgAfterPull = await readLocalStorage(B.page, 'ws_v10_gh_sync');
+    assert.ok(bCfgAfterPull.lastRemoteEtag, '手动拉取后应持久化 lastRemoteEtag');
+    assert.equal(bCfgAfterPull.lastRemoteRevision, 'rev-1', '手动拉取后应持久化 lastRemoteRevision');
     const bBookmarksBefore = await B.page.locator('#mainContent .bookmark-card').count();
     assert.ok(bBookmarksBefore >= 5, 'B 端拉取后应渲染书签卡片');
 
@@ -284,10 +322,14 @@ describe('跨端云同步多上下文 Mock E2E（v13.1.1）', () => {
     assert.equal(await B.page.locator('#syncConflictBanner').isVisible(), true, 'B 端应显示冲突横幅');
     assert.equal(server.state.patches.length, patchesBeforeConflict, '冲突期间不应覆盖云端');
 
-    // 5) B 端点击「合并两边」→ 双方修改均保留并推送
+    // 5) B 端点击「合并两边」→ 双方修改均保留并推送（合并拉取不得携带 If-None-Match）
+    const getReqBeforeMerge = server.state.getRequests.length;
     await B.page.click('#conflictMergeBtn');
     await waitFor(() => server.state.patches.length > patchesBeforeConflict, { label: 'merge push' });
     await waitFor(() => B.page.locator('#syncConflictBanner').evaluate(el => el.classList.contains('hidden')), { label: 'banner hidden' });
+    const mergeRequests = server.state.getRequests.slice(getReqBeforeMerge);
+    assert.ok(mergeRequests.length >= 1, '冲突合并应拉取完整云端数据');
+    assert.ok(mergeRequests.every(r => !r.ifNoneMatch), '冲突合并请求不得携带 If-None-Match');
     const afterMerge = JSON.parse(server.state.files[MAIN_FILE].content);
     assert.ok(afterMerge.bookmarks.some(b => b.title === 'A-Sync-Mock'), '合并结果应保留 A 端修改');
     assert.ok(afterMerge.bookmarks.some(b => b.title === 'B-Sync-Mock'), '合并结果应保留 B 端修改');
@@ -295,8 +337,11 @@ describe('跨端云同步多上下文 Mock E2E（v13.1.1）', () => {
     assert.ok(server.state.rawAuthHeaders.every(h => !h), 'raw_url 补拉不得携带 Authorization 头');
     await waitFor(() => B.page.locator('#mainContent .bookmark-card').filter({ hasText: 'A-Sync-Mock' }).count().then(n => n > 0), { label: 'B has A bookmark' });
 
-    // 6) A 端拉取合并结果，随后删除书签 a3（墓碑）并上传
+    // 6) A 端拉取合并结果（手动拉取不带 If-None-Match），随后删除书签 a3（墓碑）并上传
+    const getReqBeforeAPull = server.state.getRequests.length;
     await pullViaUI(A.page, server);
+    const aPullRequests = server.state.getRequests.slice(getReqBeforeAPull);
+    assert.ok(aPullRequests.length >= 1 && aPullRequests.every(r => !r.ifNoneMatch), '手动拉取不得携带 If-None-Match');
     await waitFor(() => A.page.locator('#mainContent .bookmark-card').filter({ hasText: 'B-Sync-Mock' }).count().then(n => n > 0), { label: 'A has B bookmark' });
     await A.page.evaluate(() => document.activeElement?.blur?.());
     await A.page.keyboard.press('2');
@@ -332,9 +377,16 @@ describe('跨端云同步多上下文 Mock E2E（v13.1.1）', () => {
     }, { label: 'B merge settled' });
     await B.page.waitForTimeout(300);
     const patchBefore = server.state.patches.length;
+    const notModBeforeIconPush = server.state.notModified304;
+    const rawBeforeIconPush = server.state.rawFetches;
+    const getReqBeforeIconPush = server.state.getRequests.length;
     await addBookmarkViaUI(B.page, { url: 'https://b-icon-hash.example/', title: 'B-Icon-Hash' });
     await waitFor(() => server.state.patches.length > patchBefore, { label: 'icon hash auto patch', timeout: 8000 });
     assert.deepEqual(server.state.lastPatchFiles, [MAIN_FILE], '图标未变化时 PATCH 应仅包含主数据文件');
+    const iconPushRequests = server.state.getRequests.slice(getReqBeforeIconPush);
+    assert.ok(iconPushRequests.length >= 1 && iconPushRequests.every(r => r.ifNoneMatch), '后台冲突预检应携带 If-None-Match');
+    assert.ok(server.state.notModified304 > notModBeforeIconPush, '云端无变化时后台冲突预检收到 304 后应放行 PATCH');
+    assert.equal(server.state.rawFetches, rawBeforeIconPush, '304 预检不得解析/补拉正文');
 
     // 8.5) 访问遥测隔离：点击书签只增长本地访问统计，不改书签、不触发云推送
     await waitFor(async () => {
@@ -392,6 +444,47 @@ describe('跨端云同步多上下文 Mock E2E（v13.1.1）', () => {
     assert.equal(alarmAfter, null, '成功后应清除退避 alarm');
     await B.page.waitForTimeout(250);
     await closeDataCenter(B.page);
+
+    // 10) 启动静默拉取携带 If-None-Match 命中 304：零正文解析、静默跳过
+    const bCfgBeforeReload = await readLocalStorage(B.page, 'ws_v10_gh_sync');
+    assert.ok(bCfgBeforeReload.lastRemoteEtag, 'B 端应持久化 lastRemoteEtag');
+    assert.ok(bCfgBeforeReload.lastRemoteRevision, 'B 端应持久化 lastRemoteRevision');
+    const notModBeforeReload = server.state.notModified304;
+    const rawBeforeReload = server.state.rawFetches;
+    const patchesBeforeReload = server.state.patches.length;
+    const getsBeforeReload = server.state.getRequests.length;
+    await B.page.reload({ waitUntil: 'domcontentloaded' });
+    await B.page.waitForSelector('#mainContent .bookmark-card', { timeout: 15000 });
+    await waitFor(() => server.state.getRequests.length > getsBeforeReload, { label: 'startup auto pull GET' });
+    await waitFor(() => server.state.notModified304 > notModBeforeReload, { label: 'startup auto pull 304' });
+    const startupPullReq = server.state.getRequests[server.state.getRequests.length - 1];
+    assert.equal(startupPullReq.ifNoneMatch, bCfgBeforeReload.lastRemoteEtag, 'onlyIfNewer 启动拉取应携带 If-None-Match');
+    assert.equal(server.state.rawFetches, rawBeforeReload, '304 响应不得解析或补拉正文');
+    assert.equal(server.state.patches.length, patchesBeforeReload, '304 静默跳过不得触发推送');
+
+    // 11) 时钟倒退但服务端 revision 变化：仍准确触发冲突横幅且不覆盖云端
+    const bCfgRollback = await readLocalStorage(B.page, 'ws_v10_gh_sync');
+    await B.page.evaluate(cfg => new Promise(resolve => {
+      chrome.storage.local.set({
+        ws_v10_gh_sync: {
+          ...cfg,
+          autoSync: false,
+          lastRemoteEtag: '',
+          lastRemoteRevision: 'rev-stale-clock-rollback',
+          lastRemoteUpdatedAt: Date.now() + 864000000
+        }
+      }, resolve);
+    }), bCfgRollback);
+    await B.page.reload({ waitUntil: 'domcontentloaded' });
+    await B.page.waitForSelector('#mainContent .bookmark-card', { timeout: 15000 });
+    const patchesBeforeRevisionConflict = server.state.patches.length;
+    const revisionConflict = await B.page.evaluate(async () => {
+      const cfg = await new Promise(r => chrome.storage.local.get(['ws_v10_gh_sync'], res => r(res.ws_v10_gh_sync)));
+      await new Promise(r => chrome.storage.local.set({ ws_v10_gh_sync: { ...cfg, autoSync: true } }, r));
+      return new Promise(r => chrome.runtime.sendMessage({ type: 'SYNC_PUSH', force: false }, r));
+    });
+    assert.equal(revisionConflict?.conflict, true, '服务端 revision 变化时应判定冲突，即使本地时钟倒退');
+    assert.equal(server.state.patches.length, patchesBeforeRevisionConflict, 'revision 冲突时严禁 PATCH 覆盖云端');
 
     assert.deepEqual(A.pageErrors, [], `A 端页面异常: ${A.pageErrors.join(' | ')}`);
     assert.deepEqual(B.pageErrors, [], `B 端页面异常: ${B.pageErrors.join(' | ')}`);

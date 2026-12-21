@@ -2,7 +2,11 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 
 import {
+  buildGhHeaders,
   buildGistFilesPayload,
+  extractGistRevision,
+  getResponseEtag,
+  isRemoteGistChanged,
   mergeBookmarksWithTombstones,
   mergeTombstones,
   mergeTodos,
@@ -329,4 +333,42 @@ test('resolveGistFileContent 拒绝非白名单 raw_url 并在 401/403/404 时�
   assert.equal(plain, '{"a":1}');
   assert.equal(called, 0);
   clearDiagnostics();
+});
+
+test('buildGhHeaders 仅在提供 ifNoneMatch 时附带 If-None-Match', () => {
+  const plain = buildGhHeaders('tok');
+  assert.equal(plain['If-None-Match'], undefined);
+  assert.equal(plain.Authorization, 'Bearer tok');
+  const cond = buildGhHeaders('tok', { ifNoneMatch: '"etag-1"' });
+  assert.equal(cond['If-None-Match'], '"etag-1"');
+});
+
+test('extractGistRevision / getResponseEtag 提取远端锚点', () => {
+  assert.equal(extractGistRevision({ history: [{ version: 'rev-1' }] }), 'rev-1');
+  assert.equal(extractGistRevision({ history: [] }), '');
+  assert.equal(extractGistRevision(null), '');
+  const res = { headers: { get: name => (name.toLowerCase() === 'etag' ? '"etag-9"' : null) } };
+  assert.equal(getResponseEtag(res), '"etag-9"');
+  assert.equal(getResponseEtag({}), '');
+  assert.equal(getResponseEtag(null), '');
+});
+
+test('isRemoteGistChanged 优先使用服务端 revision，缺失时回退 updatedAt', () => {
+  // 双方 revision 均非空：revision 变化即判定云端变动，忽略时钟倒退
+  assert.equal(isRemoteGistChanged({
+    lastRemoteRevision: 'rev-1',
+    remoteRevision: 'rev-2',
+    lastRemoteUpdatedAt: 9_999_999_999_999,
+    remoteUpdatedAt: 1
+  }), true);
+  assert.equal(isRemoteGistChanged({
+    lastRemoteRevision: 'rev-1',
+    remoteRevision: 'rev-1',
+    lastRemoteUpdatedAt: 1,
+    remoteUpdatedAt: 9_999_999_999_999
+  }), false);
+  // 任一为空：回退 updatedAt 比较
+  assert.equal(isRemoteGistChanged({ lastRemoteUpdatedAt: 100, remoteUpdatedAt: 200 }), true);
+  assert.equal(isRemoteGistChanged({ lastRemoteUpdatedAt: 200, remoteUpdatedAt: 200 }), false);
+  assert.equal(isRemoteGistChanged({ lastRemoteRevision: 'rev-1', remoteRevision: '', lastRemoteUpdatedAt: 100, remoteUpdatedAt: 200 }), true);
 });
