@@ -2,7 +2,7 @@
    书签死链体检：后台长连接 / 非扩展降级探测、并发调度与四级结果分级
    ========================================================================== */
 
-import { escapeHtml, isPrivateHostOrUrl, sanitizeUrl } from '../../shared/url-utils.js';
+import { escapeHtml, isPrivateOrLocalUrl, sanitizeUrl } from '../../shared/url-utils.js';
 import { IS_EXTENSION, state } from '../state.js';
 import { showToast } from '../ui-utils.js';
 import { icon } from '../../shared/svg-icons.js';
@@ -184,7 +184,7 @@ export async function checkDeadLinks() {
   const queue = [...state.bookmarks];
   const probeOne = async bm => {
     if (controller.signal.aborted) return;
-    if (isPrivateHostOrUrl(bm.url)) {
+    if (isPrivateOrLocalUrl(bm.url)) {
       skippedCount++;
     } else {
       const tCtrl = new AbortController();

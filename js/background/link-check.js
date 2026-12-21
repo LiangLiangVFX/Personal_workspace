@@ -2,10 +2,10 @@
    后台域：真实 HTTP 状态码四级死链体检引擎（6 并发，HEAD 必要时 GET 回退）
    ========================================================================== */
 
-import { isPrivateHostOrUrl } from '../shared/url-utils.js';
+import { isPrivateOrLocalUrl } from '../shared/url-utils.js';
 
 export async function probeLinkStatus(url, parentSignal) {
-  if (!url || isPrivateHostOrUrl(url)) {
+  if (!url || isPrivateOrLocalUrl(url)) {
     return { level: 'skipped', status: 0, reason: '内网跳过', ms: 0 };
   }
 

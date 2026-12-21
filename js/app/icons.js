@@ -12,7 +12,7 @@ import {
   escapeHtml,
   extractDomain,
   getOriginAndPath,
-  isPrivateHostOrUrl,
+  isPrivateOrLocalUrl,
   normalizeUrl,
   sanitizeImageSrc
 } from '../shared/url-utils.js';
@@ -20,7 +20,6 @@ import { fetchWithTimeout } from '../shared/net.js';
 import {
   hdUpgradedCache,
   iconBustMap,
-  IS_EXTENSION,
   offlineIconMapByHost,
   offlineIconMapByUrl,
   state
@@ -35,8 +34,52 @@ const ICON_LOCALIZE_CONCURRENCY = 4;
 let offlineIconScriptPromise = null;
 /** 有上限的 LRU 内存图标缓存：key -> dataUrl（按当前视图按需从 IndexedDB 载入） */
 export const ICON_CACHE_LIMIT = 200;
+const FAILED_REMOTE_ICON_TTL_MS = 24 * 60 * 60 * 1000;
+const FAILED_REMOTE_ICON_MAX = 500;
+const failedRemoteIconHosts = new Map();
 const iconDataCache = new Map();
 const iconLoadInflight = new Map();
+
+/** 构造 Chrome MV3 原生本地 favicon 地址（网页降级环境返回空串） */
+export function buildChromeFaviconUrl(pageUrl, size = 32) {
+  if (!pageUrl) return '';
+  try {
+    if (typeof chrome !== 'undefined' && chrome.runtime?.getURL) {
+      return chrome.runtime.getURL(`/_favicon/?pageUrl=${encodeURIComponent(pageUrl)}&size=${size}`);
+    }
+  } catch {}
+  return '';
+}
+
+/** 远程图标负缓存：host 的第三方图标全部探测失败后 24 小时内不再重复请求 */
+export function isRemoteIconHostFailed(host) {
+  const key = String(host || '').toLowerCase();
+  if (!key) return false;
+  const expiresAt = failedRemoteIconHosts.get(key);
+  if (!expiresAt) return false;
+  if (Date.now() >= expiresAt) {
+    failedRemoteIconHosts.delete(key);
+    return false;
+  }
+  return true;
+}
+
+export function markRemoteIconHostFailed(host) {
+  const key = String(host || '').toLowerCase();
+  if (!key) return;
+  hdUpgradedCache.delete(key);
+  if (failedRemoteIconHosts.has(key)) failedRemoteIconHosts.delete(key);
+  failedRemoteIconHosts.set(key, Date.now() + FAILED_REMOTE_ICON_TTL_MS);
+  while (failedRemoteIconHosts.size > FAILED_REMOTE_ICON_MAX) {
+    const oldestKey = failedRemoteIconHosts.keys().next().value;
+    failedRemoteIconHosts.delete(oldestKey);
+  }
+}
+
+export function clearRemoteIconHostFailure(host) {
+  const key = String(host || '').toLowerCase();
+  if (key) failedRemoteIconHosts.delete(key);
+}
 
 function cacheGet(key) {
   if (!key || !iconDataCache.has(key)) return '';
@@ -324,43 +367,76 @@ export function getHighDefIconInfo(bm) {
   const bustTs = iconBustMap.get(bm.id);
   const safeCustomIcon = getBookmarkIconData(bm);
 
-  if (safeCustomIcon && !bustTs) return { primarySrc: safeCustomIcon, hd1: '', hd2: '', fb1: '', host };
+  if (safeCustomIcon && !bustTs) {
+    return { primarySrc: safeCustomIcon, hd1: '', hd2: '', fb1: '', host, chain: [safeCustomIcon] };
+  }
 
   if (!bustTs) {
     const brandSvg = lookupOfficialBrandSvg(cleanHost);
-    if (brandSvg) return { primarySrc: brandSvg, hd1: '', hd2: '', fb1: '', host };
+    if (brandSvg) return { primarySrc: brandSvg, hd1: '', hd2: '', fb1: '', host, chain: [brandSvg] };
   }
 
-  const isPrivateHost = isPrivateHostOrUrl(host);
+  const isPrivateHost = isPrivateOrLocalUrl(host);
+  const remoteFailed = isRemoteIconHostFailed(host);
+  const offlineBase64 = (bm.icon && bm.icon.startsWith('data:image')) ? bm.icon : findOfflineBase64(bm.url);
+  const chromeFav = remoteFailed ? '' : buildChromeFaviconUrl(bm.url, 32);
   const suffix = bustTs ? `&_t=${bustTs}` : '';
   const iowenSuffix = bustTs ? `?_t=${bustTs}` : '';
-  const favImHd = !isPrivateHost ? `https://favicon.im/${host}?larger=true${suffix}` : '';
-  const googleHd = !isPrivateHost ? `https://www.google.com/s2/favicons?domain=${host}&sz=128${suffix}` : '';
-  const iowenHd = !isPrivateHost ? `https://api.iowen.cn/favicon/${host}.png${iowenSuffix}` : '';
+  const allowThirdParty = !isPrivateHost && !remoteFailed;
+  const favImHd = allowThirdParty ? `https://favicon.im/${host}?larger=true${suffix}` : '';
+  const googleHd = allowThirdParty ? `https://www.google.com/s2/favicons?domain=${host}&sz=128${suffix}` : '';
+  const iowenHd = allowThirdParty ? `https://api.iowen.cn/favicon/${host}.png${iowenSuffix}` : '';
+  const remoteCandidates = [chromeFav, favImHd, googleHd, iowenHd].filter(Boolean);
 
-  if (bustTs) {
-    return { primarySrc: favImHd || googleHd, hd1: '', hd2: iowenHd, fb1: googleHd || findOfflineBase64(bm.url), host };
+  if (!bustTs && !remoteFailed && hdUpgradedCache.has(host)) {
+    const cached = hdUpgradedCache.get(host);
+    return { primarySrc: cached, hd1: '', hd2: '', fb1: offlineBase64 || '', host, chain: [cached, offlineBase64].filter(Boolean) };
   }
 
-  if (hdUpgradedCache.has(host)) {
-    return { primarySrc: hdUpgradedCache.get(host), hd1: '', hd2: '', fb1: findOfflineBase64(bm.url), host };
+  if (offlineBase64) {
+    const chain = [offlineBase64, ...remoteCandidates].filter((v, i, arr) => v && arr.indexOf(v) === i);
+    return {
+      primarySrc: offlineBase64,
+      hd1: chromeFav || favImHd || googleHd || '',
+      hd2: favImHd || googleHd || iowenHd || '',
+      fb1: iowenHd || googleHd || chromeFav || '',
+      host,
+      chain
+    };
   }
 
-  const offlineBase64 = (bm.icon && bm.icon.startsWith('data:image')) ? bm.icon : findOfflineBase64(bm.url);
-  if (offlineBase64) return { primarySrc: offlineBase64, hd1: favImHd, hd2: googleHd, fb1: iowenHd, host };
-  return { primarySrc: favImHd || googleHd, hd1: '', hd2: iowenHd, fb1: googleHd || iowenHd, host };
+  if (remoteCandidates.length > 0) {
+    const primarySrc = remoteCandidates[0];
+    return {
+      primarySrc,
+      hd1: '',
+      hd2: '',
+      fb1: remoteCandidates[1] || '',
+      host,
+      chain: remoteCandidates
+    };
+  }
+
+  return { primarySrc: '', hd1: '', hd2: '', fb1: '', host, chain: [] };
 }
 
 export function renderCardIconInnerHtml(bm) {
   const host = extractDomain(bm.url);
   const firstChar = ((bm.title || host || 'W').replace(/[^\w\u4e00-\u9fa5]/g, '')[0] || 'W').toUpperCase();
-  const { primarySrc, hd1, hd2, fb1 } = getHighDefIconInfo(bm);
+  const { primarySrc, hd1, hd2, fb1, chain = [] } = getHighDefIconInfo(bm);
+  const orderedChain = Array.isArray(chain) && chain.length > 0
+    ? chain.filter((v, i, arr) => v && arr.indexOf(v) === i)
+    : [primarySrc, fb1, hd2].filter(Boolean);
+  const fallbackChain = orderedChain.slice(1);
+  const hasRemote = orderedChain.some(src => /^https?:\/\/(favicon\.im\/|www\.google\.com\/s2\/favicons|api\.iowen\.cn\/)/i.test(src));
   return primarySrc ? `
     <img
       src="${escapeHtml(primarySrc)}"
       data-hd1="${escapeHtml(hd1)}"
       data-hd2="${escapeHtml(hd2)}"
       data-fb1="${escapeHtml(fb1)}"
+      data-fallback-chain="${escapeHtml(JSON.stringify(fallbackChain))}"
+      data-remote-icon="${hasRemote ? '1' : '0'}"
       data-host="${escapeHtml(host)}"
       data-step="0"
       alt=""
@@ -385,11 +461,36 @@ export function updateCardIconDom(bmId) {
 }
 
 export function handleIconError(imgEl) {
+  const host = imgEl.getAttribute('data-host') || '';
+  const remoteFlag = imgEl.getAttribute('data-remote-icon') === '1';
+  const chainRaw = imgEl.getAttribute('data-fallback-chain');
+  if (chainRaw !== null) {
+    let chain = [];
+    try {
+      const parsed = JSON.parse(chainRaw);
+      if (Array.isArray(parsed)) chain = parsed.filter(x => typeof x === 'string' && x);
+    } catch {}
+    let step = parseInt(imgEl.getAttribute('data-step') || '0', 10) || 0;
+    while (step < chain.length) {
+      const next = chain[step++];
+      if (next && imgEl.src !== next) {
+        imgEl.setAttribute('data-step', String(step));
+        imgEl.src = next;
+        return;
+      }
+    }
+    imgEl.setAttribute('data-step', String(chain.length));
+    if (remoteFlag && host) markRemoteIconHostFailed(host);
+    imgEl.style.display = 'none';
+    if (imgEl.nextElementSibling) imgEl.nextElementSibling.style.display = 'flex';
+    return;
+  }
   const step = parseInt(imgEl.getAttribute('data-step') || '0', 10);
   const fb1 = imgEl.getAttribute('data-fb1') || '';
   const hd2 = imgEl.getAttribute('data-hd2') || '';
   if (step === 0 && fb1 && imgEl.src !== fb1) { imgEl.setAttribute('data-step', '1'); imgEl.src = fb1; return; }
   if (step <= 1 && hd2 && imgEl.src !== hd2) { imgEl.setAttribute('data-step', '2'); imgEl.src = hd2; return; }
+  if (remoteFlag && host) markRemoteIconHostFailed(host);
   imgEl.style.display = 'none';
   if (imgEl.nextElementSibling) imgEl.nextElementSibling.style.display = 'flex';
 }
@@ -468,10 +569,8 @@ export async function fetchIconAsLocalBase64(url) {
 }
 
 export async function fetchFastestHostIconBase64(host, pageUrl = '') {
-  const isPrivate = isPrivateHostOrUrl(host);
-  const chromeLocal = (IS_EXTENSION && pageUrl)
-    ? chrome.runtime.getURL(`/_favicon/?pageUrl=${encodeURIComponent(pageUrl)}&size=64`)
-    : '';
+  const isPrivate = isPrivateOrLocalUrl(host);
+  const chromeLocal = buildChromeFaviconUrl(pageUrl, 64);
 
   if (isPrivate) {
     const localSources = [chromeLocal, host ? `https://${host}/favicon.ico` : ''].filter(Boolean);
@@ -479,6 +578,10 @@ export async function fetchFastestHostIconBase64(host, pageUrl = '') {
       try { return await fetchIconAsLocalBase64(src); } catch {}
     }
     throw new Error('private-icon-fail');
+  }
+
+  if (chromeLocal) {
+    try { return await fetchIconAsLocalBase64(chromeLocal); } catch {}
   }
 
   const ts = Date.now();
@@ -490,7 +593,7 @@ export async function fetchFastestHostIconBase64(host, pageUrl = '') {
   try {
     return await Promise.any(candidates.map(url => fetchIconAsLocalBase64(url)));
   } catch {
-    if (chromeLocal) return fetchIconAsLocalBase64(chromeLocal);
+    markRemoteIconHostFailed(host);
     throw new Error('all-icon-sources-failed');
   }
 }
@@ -501,6 +604,7 @@ export async function refreshBookmarkIcon(bmId, fallbackRender) {
   const host = extractDomain(bm.url).toLowerCase();
   if (!host) { showToast('⚠️ 无法解析域名'); return; }
 
+  clearRemoteIconHostFailure(host);
   hdUpgradedCache.delete(host);
   iconBustMap.delete(bm.id);
   showToast('🔄 正在刷新图标...');

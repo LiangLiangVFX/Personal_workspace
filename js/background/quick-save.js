@@ -3,7 +3,7 @@
    ========================================================================== */
 
 import { KEYS, MAX_SYNC_ICON_LENGTH } from '../shared/constants.js';
-import { generateId, canonicalUrlKey, isPrivateHostOrUrl } from '../shared/url-utils.js';
+import { generateId, canonicalUrlKey, isPrivateOrLocalUrl } from '../shared/url-utils.js';
 import { fetchWithTimeout } from '../shared/net.js';
 import { putIcon } from '../app/icon-db.js';
 import { logEvent } from '../shared/diagnostics.js';
@@ -99,7 +99,7 @@ export function registerContextMenus() {
 
 async function enrichSavedBookmarkMetadata(bmId, rawUrl, fallbackDesc, isRawUrlTitle) {
   try {
-    if (isPrivateHostOrUrl(rawUrl)) return;
+    if (isPrivateOrLocalUrl(rawUrl)) return;
 
     const res = await fetchWithTimeout(`https://api.microlink.io/?url=${encodeURIComponent(rawUrl)}`, { cache: 'no-store' }, 6500);
     if (!res.ok) return;
@@ -195,7 +195,7 @@ async function fetchIconAsDataUrlInBg(url) {
 async function cacheQuickSaveIconBg(bmId, rawUrl, favIconUrl = '') {
   let host = '';
   try { host = new URL(rawUrl).hostname.toLowerCase(); } catch {}
-  const isPrivate = isPrivateHostOrUrl(host);
+  const isPrivate = isPrivateOrLocalUrl(host);
 
   const orderedTry = [];
   if (favIconUrl && /^https?:\/\//i.test(favIconUrl)) orderedTry.push(favIconUrl);
