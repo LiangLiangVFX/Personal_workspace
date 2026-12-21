@@ -363,6 +363,18 @@ test('关键自定义组件类与设计令牌在 CSS 中存在', () => {
   assert.deepEqual(missingTokens, [], `缺少设计令牌: ${missingTokens.join(', ')}`);
 });
 
+test('Liquid Glass 拆分后的子模块已纳入类名扫描且旧 controls.js 已清理', () => {
+  const glassDir = path.join(ROOT_DIR, 'js', 'app', 'glass');
+  for (const name of ['refraction.js', 'spring-buttons.js', 'glass-widgets.js', 'lens-webgl.js']) {
+    assert.ok(fs.existsSync(path.join(glassDir, name)), `缺少 glass 子模块 ${name}`);
+  }
+  assert.equal(fs.existsSync(path.join(glassDir, 'controls.js')), false, '旧 glass/controls.js 应已删除');
+  const jsFiles = collectJsFiles(path.join(ROOT_DIR, 'js'));
+  for (const name of ['spring-buttons.js', 'glass-widgets.js']) {
+    assert.ok(jsFiles.some(f => f.endsWith(name)), `${name} 应纳入静态类名扫描范围`);
+  }
+});
+
 test('HIG / Liquid Glass 无障碍降级规则完整存在', () => {
   const clean = stripComments(cssText);
   assert.match(clean, /prefers-reduced-motion:\s*reduce/);

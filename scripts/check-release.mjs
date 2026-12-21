@@ -73,6 +73,11 @@ for (const entry of WHITELIST) {
 }
 const glassFiles = files.filter(f => f.path.startsWith('js/app/glass/'));
 if (glassFiles.length === 0) fail('打包清单缺少 js/app/glass/ 子模块（liquid-glass 拆分产物）');
+const REQUIRED_GLASS_FILES = ['refraction.js', 'spring-buttons.js', 'glass-widgets.js', 'lens-webgl.js'];
+for (const name of REQUIRED_GLASS_FILES) {
+  if (!files.some(f => f.path === `js/app/glass/${name}`)) fail(`打包清单缺少 glass 子模块：js/app/glass/${name}`);
+}
+if (exists('js/app/glass/controls.js')) fail('旧 js/app/glass/controls.js 应已拆分清理，不应再存在');
 for (const f of files) {
   if (/^(tests|\.github|node_modules)\//.test(f.path)) fail(`白名单内混入开发目录文件：${f.path}`);
   if (/^(package(-lock)?\.json|eslint\.config|README\.md|CHANGELOG\.md|\.gitignore)/.test(f.path)) fail(`白名单内混入开发文件：${f.path}`);

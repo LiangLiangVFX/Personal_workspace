@@ -357,6 +357,7 @@ export function openPromptDialog({ title = '输入信息', message = '', placeho
    -------------------------------------------------------------------------- */
 const OVERLAY_SELECTOR = '.modal-backdrop, .command-palette-overlay';
 let overlayInertObserver = null;
+const overlayInertBound = new WeakSet();
 
 export function syncOverlayInert(overlay) {
   if (!overlay) return;
@@ -375,16 +376,21 @@ export function syncOverlayInert(overlay) {
 
 export function bindOverlayInert() {
   if (typeof document === 'undefined') return;
-  const applyAll = root => {
-    root.querySelectorAll?.(OVERLAY_SELECTOR).forEach(syncOverlayInert);
-  };
-  applyAll(document);
-  if (overlayInertObserver || typeof MutationObserver === 'undefined') return;
-  overlayInertObserver = new MutationObserver(mutations => {
-    mutations.forEach(m => {
-      if (m.type === 'attributes' && m.target?.matches?.(OVERLAY_SELECTOR)) syncOverlayInert(m.target);
-      else if (m.type === 'childList') m.addedNodes?.forEach(node => { if (node.nodeType === 1) applyAll(node); });
+  const overlays = Array.from(document.querySelectorAll(OVERLAY_SELECTOR));
+  if (overlays.length === 0) return;
+  if (typeof MutationObserver !== 'undefined' && !overlayInertObserver) {
+    overlayInertObserver = new MutationObserver(mutations => {
+      mutations.forEach(m => {
+        if (m.type === 'attributes') syncOverlayInert(m.target);
+      });
     });
+  }
+  overlays.forEach(overlay => {
+    syncOverlayInert(overlay);
+    if (typeof MutationObserver === 'undefined' || !overlayInertObserver) return;
+    if (overlayInertBound.has(overlay)) return;
+    overlayInertBound.add(overlay);
+    // 仅监听已知静态浮层根节点的 class 变化，不再监听 document.body 全局子树
+    overlayInertObserver.observe(overlay, { attributes: true, attributeFilter: ['class'] });
   });
-  overlayInertObserver.observe(document.body, { subtree: true, childList: true, attributes: true, attributeFilter: ['class'] });
 }

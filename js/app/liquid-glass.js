@@ -1,16 +1,17 @@
 /* ==========================================================================
    Liquid Glass 统一门面（对外导出签名保持兼容）
    子模块：
-     - ./glass/refraction.js  SVG 位移图折射引擎 / LRU 缓存 / 降级判定
-     - ./glass/controls.js    弹簧物理 / 指针高光 / 按钮 / 分段标签 / Dock / 开关滑块
-     - ./glass/lens-webgl.js  滑动确认条与 WebGL2 透镜（首次使用时动态 import 懒加载）
+     - ./glass/refraction.js     SVG 位移图折射引擎 / LRU 缓存 / 降级判定
+     - ./glass/spring-buttons.js 弹簧物理 / 指针高光 / 主按钮
+     - ./glass/glass-widgets.js  开关滑块 / 分段标签 / Dock 指示器 / 观察者生命周期
+     - ./glass/lens-webgl.js    滑动确认条与 WebGL2 透镜（首次使用时动态 import 懒加载）
    无障碍 inert 逻辑已回归基础层 js/app/ui-utils.js（bootstrap 独立初始化）。
    ========================================================================== */
 
 import { icon } from '../shared/svg-icons.js';
 import { logEvent } from '../shared/diagnostics.js';
 import { supportsSvgBackdropRefraction } from './glass/refraction.js';
-import { initGlassControls } from './glass/controls.js';
+import { initGlassControls } from './glass/glass-widgets.js';
 
 export {
   clamp,
@@ -27,12 +28,15 @@ export {
 
 export {
   Spring,
-  bindLiquidButtons,
+  bindLiquidButtons
+} from './glass/spring-buttons.js';
+
+export {
   enhanceLiquidControls,
   disconnectLiquidControls,
   enhanceGlassTabs,
   enhanceDockTabs
-} from './glass/controls.js';
+} from './glass/glass-widgets.js';
 
 /* ---------- 滑动确认条：动态加载 lens-webgl.js，失败时无缝降级 CSS 玻璃球 ---------- */
 let lensModule = null;
