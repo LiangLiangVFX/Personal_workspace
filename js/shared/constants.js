@@ -2,7 +2,7 @@
    前后台共享常量定义（严格保持 ws_v10_* / ws_v11_* 存储键向后兼容）
    ========================================================================== */
 
-export const FALLBACK_VERSION = '13.1.1';
+export const FALLBACK_VERSION = '13.2.0';
 
 /** 当前数据 Schema 版本（统一迁移管线使用，替代零散迁移标志位） */
 export const SCHEMA_VERSION = 3;

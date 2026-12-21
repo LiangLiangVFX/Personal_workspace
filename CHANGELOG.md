@@ -1,5 +1,26 @@
 # Changelog
 
+## v13.2.0 — 2026-12-21
+
+### Added
+- **Gist `ETag` / `304` 省配额与 Revision 冲突锚点**：`ghSync` 向后兼容新增 `lastRemoteEtag` / `lastRemoteRevision`；`onlyIfNewer` 静默拉取与后台冲突预检在存在 ETag 时携带 `If-None-Match`，`304 Not Modified` 零正文解析直接跳过/放行 PATCH；手动强制拉取与冲突合并严禁携带该头；`GET` 200 时优先以服务端 `history[0].version` 判定云端是否变动（免疫客户端时钟偏差），老数据回退 `updatedAt` 比较；推送成功后写入新 revision 与 ETag（响应无 ETag 时清空旧锚点）；切换 Gist ID、清空本机与恢复默认同步清空锚点
+- **Chrome MV3 原生 `/_favicon/` 与远程图标负缓存**：`buildChromeFaviconUrl()` 在扩展环境生成本地 `/_favicon/` 地址并排在 `favicon.im` / Google / iowen 之前（自定义图标、品牌 SVG、离线字典仍优先）；内网/本地地址仅尝试本地原生 favicon，绝不回退第三方；新增 `failedRemoteIconHosts` 内存负缓存（24 小时 TTL、上限 500 条），某 host 全部第三方探测失败后直接走首字母兜底，手动刷新图标前清除负缓存
+- **统一内网/本地地址拦截**：`isPrivateOrLocalUrl()`（保留 `isPrivateHostOrUrl` 别名）新增无点号单标签主机名（`nas` / `gitlab` / `localhost`）、`.home/.internal/.corp/.localhost/.localdomain` 后缀、IPv6 ULA/链路本地/IPv4 映射识别；快捷收藏、图标回退与死链体检统一复用，内网主机不发往外部服务
+
+### Fixed
+- **主题快速连点竞态**：`toggleTheme()` 引入递增 `themeTransitionSeq`，仅最新序号可移除 `theme-no-transition` / `theme-animating`；捕获被中止过渡的 `AbortError`，连续快速切换无残留临时类、零 `unhandledrejection`
+- **农历计算固定东八区**：`Intl.DateTimeFormat('zh-CN-u-ca-chinese')` 显式 `timeZone: 'Asia/Shanghai'`，传入日期统一按目标公历年月日的 CST 12:00（`Date.UTC(y, m - 1, d, 4)`）构造，消除非 UTC+8 时区跨午夜偏差
+- **弹窗 `inert` 监听精准化**：`bindOverlayInert()` 移除 `document.body` 的 `childList`/`subtree` 全局观察，改为对每个已知静态浮层根节点单独 `observe(el, { attributes: true, attributeFilter: ['class'] })`，使用 `WeakSet` 幂等防重复绑定
+
+### Changed
+- **`glass/controls.js` 拆分**：拆为 `glass/spring-buttons.js`（234 行：`Spring`、指针高光、主按钮交互）与 `glass/glass-widgets.js`（229 行：开关/滑块/标签/Dock/`ResizeObserver` 生命周期）；删除旧 `controls.js`；`liquid-glass.js` 门面保持 125 行与全部导出签名兼容；同步更新 `check-release.mjs`、`glass-modules.test.js`、`css-classes.test.mjs` 与 README
+- 版本升至 `13.2.0`
+
+### Tests
+- 单测扩至 **132 例**：新增 `theme-toggle.test.js`（快速连点 5 次竞态与零 unhandledrejection）、`overlay-inert.test.js`（仅监听浮层节点 class 且幂等同步 inert）；扩充 `net.test.js`（`buildGhHeaders` / `extractGistRevision` / `getResponseEtag` / `isRemoteGistChanged`）、`background-sync.test.js`（ETag 304 放行、revision 优先冲突判定、推送后锚点刷新/清空）、`calendar.test.js`（UTC 与 Asia/Shanghai 跨进程一致）、`url-utils.test.js`（单标签主机名/内网后缀/IPv6）、`icons.test.js`（原生 `/_favicon/` 优先级、内网隔离、负缓存与刷新清除）、`glass-modules.test.js` 与 `css-classes.test.mjs`（新子模块与旧文件清理）
+- 全量冒烟扩至 **54 项**：新增快速连点主题 5 次后无残留临时类断言
+- 跨端同步 Mock E2E 新增：手动拉取/冲突合并不携带 `If-None-Match`、启动静默拉取携带 `If-None-Match` 命中 304 零正文解析、后台冲突预检 304 放行 PATCH、时钟倒退但服务端 revision 变化仍触发冲突且不覆盖云端
+
 ## v13.1.1 — 2026-12-19
 
 ### Fixed
