@@ -101,6 +101,7 @@ export function applyThemeUI(mode) {
 }
 
 let themeAnimTimer = 0;
+let themeTransitionSeq = 0;
 
 function applyThemeToggle() {
   const isDark = document.documentElement.classList.toggle('dark');
@@ -132,11 +133,16 @@ export function toggleTheme(e) {
     && typeof document.startViewTransition === 'function' && !reduced;
   const root = typeof document !== 'undefined' ? document.documentElement : null;
   if (!root) return;
+  const seq = ++themeTransitionSeq;
   if (!canViewTransition) {
     if (!reduced) {
       root.classList.add('theme-animating');
       clearTimeout(themeAnimTimer);
-      themeAnimTimer = setTimeout(() => root.classList.remove('theme-animating'), 420);
+      themeAnimTimer = setTimeout(() => {
+        if (seq !== themeTransitionSeq) return;
+        root.classList.remove('theme-animating');
+        root.classList.remove('theme-no-transition');
+      }, 420);
     }
     applyThemeToggle();
     return;
@@ -154,18 +160,25 @@ export function toggleTheme(e) {
   try {
     const transition = document.startViewTransition(() => { applyThemeToggle(); });
     transition.ready.then(() => {
+      if (seq !== themeTransitionSeq) return;
       const radius = Math.hypot(Math.max(x, window.innerWidth - x), Math.max(y, window.innerHeight - y));
       document.documentElement.animate(
         { clipPath: [`circle(0px at ${x}px ${y}px)`, `circle(${radius}px at ${x}px ${y}px)`] },
         { duration: 420, easing: 'cubic-bezier(0.22, 1, 0.36, 1)', pseudoElement: '::view-transition-new(root)' }
       );
     }).catch(() => {});
-    Promise.resolve(transition.finished).finally(() => {
-      root.classList.remove('theme-no-transition');
-    });
+    Promise.resolve(transition.finished)
+      .catch(() => {})
+      .finally(() => {
+        if (seq !== themeTransitionSeq) return;
+        root.classList.remove('theme-no-transition');
+        root.classList.remove('theme-animating');
+      });
   } catch {
-    root.classList.remove('theme-no-transition');
-    applyThemeToggle();
+    if (seq === themeTransitionSeq) {
+      root.classList.remove('theme-no-transition');
+      applyThemeToggle();
+    }
   }
 }
 

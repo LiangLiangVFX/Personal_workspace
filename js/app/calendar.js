@@ -64,11 +64,20 @@ let lunarDateFormatter = null;
 function getLunarDateFormatter() {
   if (lunarDateFormatter) return lunarDateFormatter;
   try {
-    lunarDateFormatter = new Intl.DateTimeFormat('zh-CN-u-ca-chinese', { month: 'long', day: 'numeric' });
+    lunarDateFormatter = new Intl.DateTimeFormat('zh-CN-u-ca-chinese', {
+      timeZone: 'Asia/Shanghai',
+      month: 'long',
+      day: 'numeric'
+    });
   } catch {
     lunarDateFormatter = null;
   }
   return lunarDateFormatter;
+}
+
+/** 将目标公历年月日固定为东八区正午（CST 12:00 = UTC 04:00），消除跨时区与夏令时偏差 */
+function toCstNoon(year, monthIndex, day) {
+  return new Date(Date.UTC(year, monthIndex, day, 4, 0, 0));
 }
 
 function parseLunarDay(raw) {
@@ -85,22 +94,29 @@ function parseLunarDay(raw) {
   return LUNAR_DAY_NUM[s] || 0;
 }
 
-/** 使用浏览器原生 Intl 中国农历历法动态计算农历月日（零依赖，闰月单独标记） */
-export function getLunarDate(date) {
+/** 使用浏览器原生 Intl 中国农历历法按目标公历年月日（东八区正午）动态计算农历月日 */
+export function getLunarDateForYMD(year, month, day) {
   const fmt = getLunarDateFormatter();
-  if (!fmt || !(date instanceof Date) || Number.isNaN(date.getTime())) return null;
+  if (!fmt || !Number.isFinite(year) || !Number.isFinite(month) || !Number.isFinite(day)) return null;
   try {
-    const parts = fmt.formatToParts(date);
+    const target = new Date(Date.UTC(year, month - 1, day, 4, 0, 0));
+    const parts = fmt.formatToParts(target);
     const monthRaw = parts.find(p => p.type === 'month')?.value || '';
     const dayRaw = parts.find(p => p.type === 'day')?.value || '';
     const isLeap = monthRaw.includes('闰');
-    const month = LUNAR_MONTH_NUM[monthRaw.replace(/^闰/, '')] || 0;
-    const day = parseLunarDay(dayRaw);
-    if (!month || !day) return null;
-    return { month, day, isLeap, monthName: monthRaw };
+    const monthNum = LUNAR_MONTH_NUM[monthRaw.replace(/^闰/, '')] || 0;
+    const dayNum = parseLunarDay(dayRaw);
+    if (!monthNum || !dayNum) return null;
+    return { month: monthNum, day: dayNum, isLeap, monthName: monthRaw };
   } catch {
     return null;
   }
+}
+
+/** 使用浏览器原生 Intl 中国农历历法动态计算农历月日（零依赖，闰月单独标记） */
+export function getLunarDate(date) {
+  if (!(date instanceof Date) || Number.isNaN(date.getTime())) return null;
+  return getLunarDateForYMD(date.getFullYear(), date.getMonth() + 1, date.getDate());
 }
 
 // 既有 CNY_TABLE 作为 2026–2032 权威校准（部分 ICU 版本对 2027 春节存在 1 天误差），
@@ -115,11 +131,14 @@ const CNY_TABLE_LUNAR_MAP = (() => {
   cnyDates.forEach(str => {
     const [y, m, d] = str.split('-').map(Number);
     if (!y || !m || !d) return;
-    const base = new Date(y, m - 1, d);
-    const fmt = dt => `${dt.getFullYear()}-${pad2(dt.getMonth() + 1)}-${pad2(dt.getDate())}`;
+    const base = toCstNoon(y, m - 1, d);
+    const fmt = dt => {
+      const cst = new Date(dt.getTime() + 8 * 3600 * 1000);
+      return `${cst.getUTCFullYear()}-${pad2(cst.getUTCMonth() + 1)}-${pad2(cst.getUTCDate())}`;
+    };
     map.set(fmt(base), '春节');
-    map.set(fmt(new Date(base.getFullYear(), base.getMonth(), base.getDate() - 1)), '除夕');
-    map.set(fmt(new Date(base.getFullYear(), base.getMonth(), base.getDate() + 14)), '元宵');
+    map.set(fmt(new Date(base.getTime() - 86400 * 1000)), '除夕');
+    map.set(fmt(new Date(base.getTime() + 14 * 86400 * 1000)), '元宵');
   });
   return map;
 })();
