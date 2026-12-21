@@ -13,7 +13,7 @@
 - **弹窗 `inert` 监听精准化**：`bindOverlayInert()` 移除 `document.body` 的 `childList`/`subtree` 全局观察，改为对每个已知静态浮层根节点单独 `observe(el, { attributes: true, attributeFilter: ['class'] })`，使用 `WeakSet` 幂等防重复绑定
 
 ### Changed
-- **`glass/controls.js` 拆分**：拆为 `glass/spring-buttons.js`（234 行：`Spring`、指针高光、主按钮交互）与 `glass/glass-widgets.js`（229 行：开关/滑块/标签/Dock/`ResizeObserver` 生命周期）；删除旧 `controls.js`；`liquid-glass.js` 门面保持 125 行与全部导出签名兼容；同步更新 `check-release.mjs`、`glass-modules.test.js`、`css-classes.test.mjs` 与 README
+- **`glass/controls.js` 拆分**：拆为 `glass/spring-buttons.js`（234 行：`Spring`、指针高光、主按钮交互）与 `glass/glass-widgets.js`（229 行：开关/滑块/标签/Dock/`ResizeObserver` 生命周期）；删除旧 `controls.js`；`liquid-glass.js` 门面保持 129 行与全部导出签名兼容；同步更新 `check-release.mjs`、`glass-modules.test.js`、`css-classes.test.mjs` 与 README
 - 版本升至 `13.2.0`
 
 ### Tests
