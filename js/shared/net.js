@@ -81,13 +81,48 @@ export function createSyncHttpError(status, { retryAfterSeconds = 0, action = '�
   return Object.assign(new Error(`HTTP ${code}`), { status: code, fatal: false, retryAfterMs });
 }
 
-export function buildGhHeaders(token) {
-  return {
+export function buildGhHeaders(token, { ifNoneMatch = '' } = {}) {
+  const headers = {
     Accept: 'application/vnd.github+json',
     Authorization: `Bearer ${token}`,
     'Content-Type': 'application/json',
     'X-GitHub-Api-Version': '2022-11-28'
   };
+  if (ifNoneMatch) headers['If-None-Match'] = String(ifNoneMatch);
+  return headers;
+}
+
+/** 提取 GitHub Gist 响应中的服务端 revision（history[0].version） */
+export function extractGistRevision(gistJson) {
+  const version = gistJson?.history?.[0]?.version;
+  return typeof version === 'string' ? version : '';
+}
+
+/** 读取响应头 ETag（兼容不同 Headers 实现） */
+export function getResponseEtag(res) {
+  try {
+    const headers = res?.headers;
+    if (!headers) return '';
+    if (typeof headers.get === 'function') return headers.get('etag') || '';
+    return headers.etag || headers.ETag || '';
+  } catch {
+    return '';
+  }
+}
+
+/**
+ * 远端是否发生变更：
+ * - 双方 revision 均非空时以服务端 revision 为一级判断（免疫客户端时钟偏差）
+ * - 任一为空（老数据首次升级）时回退 updatedAt 比较
+ */
+export function isRemoteGistChanged({
+  lastRemoteRevision = '',
+  remoteRevision = '',
+  lastRemoteUpdatedAt = 0,
+  remoteUpdatedAt = 0
+} = {}) {
+  if (lastRemoteRevision && remoteRevision) return remoteRevision !== lastRemoteRevision;
+  return lastRemoteUpdatedAt > 0 && remoteUpdatedAt > lastRemoteUpdatedAt;
 }
 
 /**

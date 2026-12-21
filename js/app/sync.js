@@ -8,9 +8,12 @@ import {
   buildGhHeaders,
   buildGistFilesPayload,
   createSyncHttpError,
+  extractGistRevision,
   fetchWithTimeout,
+  getResponseEtag,
   getRetryAfterSeconds,
   hashString,
+  isRemoteGistChanged,
   mergeBookmarksWithTombstones,
   mergePrompts,
   mergeTodos,
@@ -89,6 +92,13 @@ function persistSyncConfig(extra = {}) {
   return writeStoreInternal({ [KEYS.ghSync]: buildPersistedSyncConfig(), ...extra });
 }
 
+/** 清空远端 ETag / revision 锚点（切换 Gist、清空本机或恢复默认时调用） */
+export function resetRemoteSyncAnchors() {
+  state.ghSyncConfig.lastRemoteEtag = '';
+  state.ghSyncConfig.lastRemoteRevision = '';
+  return persistSyncConfig();
+}
+
 export function populateSyncModalFields() {
   const tEl = document.getElementById('ghTokenInput');
   const gEl = document.getElementById('ghGistIdInput');
@@ -104,8 +114,13 @@ export function populateSyncModalFields() {
 export async function saveGhSyncConfigFromModal(notify = true) {
   const token = (document.getElementById('ghTokenInput')?.value || '').trim();
   const sessionOnly = !!document.getElementById('ghTokenSessionOnlyToggle')?.checked;
+  const prevGistId = state.ghSyncConfig.gistId || '';
   state.ghSyncConfig.token = token;
   state.ghSyncConfig.gistId = (document.getElementById('ghGistIdInput')?.value || '').trim();
+  if (state.ghSyncConfig.gistId !== prevGistId) {
+    state.ghSyncConfig.lastRemoteEtag = '';
+    state.ghSyncConfig.lastRemoteRevision = '';
+  }
   state.ghSyncConfig.autoSync = !!document.getElementById('ghAutoSyncToggle')?.checked;
   state.ghSyncConfig.tokenSessionOnly = sessionOnly;
   if (sessionOnly) {
@@ -220,12 +235,15 @@ export async function applySyncPayload(data) {
   return true;
 }
 
-async function fetchRemoteGistData() {
+async function fetchRemoteGistData({ ifNoneMatch = '' } = {}) {
   const res = await fetchWithTimeout(`https://api.github.com/gists/${encodeURIComponent(state.ghSyncConfig.gistId)}`, {
-    headers: buildGhHeaders(state.ghSyncConfig.token),
+    headers: buildGhHeaders(state.ghSyncConfig.token, { ifNoneMatch }),
     cache: 'no-store'
   }, 10000);
 
+  if (res.status === 304) {
+    return { notModified: true, data: null, etag: ifNoneMatch || '', revision: '' };
+  }
   if (!res.ok) {
     throw createSyncHttpError(res.status, {
       retryAfterSeconds: getRetryAfterSeconds(res),
@@ -234,7 +252,13 @@ async function fetchRemoteGistData() {
   }
 
   const json = await res.json();
-  return parseGistFilesPayload(json);
+  const data = await parseGistFilesPayload(json);
+  return {
+    notModified: false,
+    data,
+    etag: getResponseEtag(res) || '',
+    revision: extractGistRevision(json) || ''
+  };
 }
 
 const MAX_PUSH_RETRY_PASSES = 3;
@@ -265,6 +289,8 @@ async function executePushViaExtension(silent, force) {
         state.localUpdatedAt = res.updatedAt;
         state.ghSyncConfig.lastRemoteUpdatedAt = res.updatedAt;
       }
+      state.ghSyncConfig.lastRemoteRevision = typeof res.revision === 'string' ? res.revision : '';
+      state.ghSyncConfig.lastRemoteEtag = typeof res.etag === 'string' ? res.etag : '';
       state.ghSyncConfig.lastSyncAt = Date.now();
       updateSyncBadgeUI('idle');
       logEvent('sync', res.isCreate ? '已创建私有 Gist 并上传' : '已上传数据到私有 Gist', { level: 'info', meta: { gistId: state.ghSyncConfig.gistId, updatedAt: state.localUpdatedAt } });
@@ -337,6 +363,8 @@ async function executePushStandalone(silent, force, { keepalive = false } = {}) 
       });
     }
     const json = await res.json();
+    const nextRevision = extractGistRevision(json);
+    const nextEtag = getResponseEtag(res);
     if (isCreate && json.id) {
       state.ghSyncConfig.gistId = json.id;
       const gEl = document.getElementById('ghGistIdInput');
@@ -345,6 +373,8 @@ async function executePushStandalone(silent, force, { keepalive = false } = {}) 
     state.localUpdatedAt = nowTs;
     state.ghSyncConfig.lastSyncAt = Date.now();
     state.ghSyncConfig.lastRemoteUpdatedAt = nowTs;
+    state.ghSyncConfig.lastRemoteRevision = nextRevision;
+    state.ghSyncConfig.lastRemoteEtag = nextEtag;
     persistSyncConfig({ [KEYS.updatedAt]: state.localUpdatedAt, [KEYS.iconSyncHash]: iconsHash });
     updateSyncBadgeUI('idle');
     logEvent('sync', '已上传最新数据到私有 Gist', { level: 'info', meta: { gistId: state.ghSyncConfig.gistId, updatedAt: state.localUpdatedAt } });
@@ -408,7 +438,9 @@ export async function mergeConflictWithRemote() {
   updateSyncBadgeUI('syncing');
 
   try {
-    const remoteData = await fetchRemoteGistData();
+    // 冲突合并必须拿到完整 JSON 正文，严禁携带 If-None-Match
+    const remote = await fetchRemoteGistData();
+    const remoteData = remote.data;
     const remoteBms = sanitizeBookmarksList(remoteData.bookmarks);
     const mergedResult = mergeBookmarksWithTombstones(
       state.bookmarks,
@@ -523,35 +555,58 @@ export async function pullFromGist(onlyIfNewer = false) {
   updateSyncBadgeUI('syncing');
 
   try {
-    const remoteData = await fetchRemoteGistData();
+    // 仅自动静默拉取允许携带 If-None-Match；手动强制拉取必须拿到完整正文
+    const ifNoneMatch = onlyIfNewer && state.ghSyncConfig.lastRemoteEtag
+      ? state.ghSyncConfig.lastRemoteEtag
+      : '';
+    const remote = await fetchRemoteGistData({ ifNoneMatch });
+    if (remote.notModified) {
+      state.ghSyncConfig.lastSyncAt = Date.now();
+      persistSyncConfig({ [KEYS.syncConflict]: null });
+      hideSyncConflictBanner();
+      updateSyncBadgeUI('idle');
+      return { ok: true, skipped: true, notModified: true };
+    }
+    const remoteData = remote.data;
+    const remoteEtag = remote.etag || '';
+    const remoteRevision = remote.revision || '';
     const remoteTime = typeof remoteData.updatedAt === 'number' ? remoteData.updatedAt : 0;
     const lastKnownRemote = typeof state.ghSyncConfig.lastRemoteUpdatedAt === 'number' ? state.ghSyncConfig.lastRemoteUpdatedAt : 0;
+    const lastKnownRevision = typeof state.ghSyncConfig.lastRemoteRevision === 'string' ? state.ghSyncConfig.lastRemoteRevision : '';
 
     if (onlyIfNewer) {
+      const useRevision = !!(lastKnownRevision && remoteRevision);
+      const remoteChanged = useRevision
+        ? isRemoteGistChanged({ lastRemoteRevision: lastKnownRevision, remoteRevision })
+        : isRemoteGistChanged({ lastRemoteUpdatedAt: lastKnownRemote, remoteUpdatedAt: remoteTime });
       const hasLocalUnsynced = state.localUpdatedAt > 0 && (
         (lastKnownRemote > 0 && state.localUpdatedAt > lastKnownRemote) ||
         (lastKnownRemote === 0 && !state.ghSyncConfig.lastSyncAt)
       );
-      if (hasLocalUnsynced && remoteTime > lastKnownRemote) {
+      if (hasLocalUnsynced && remoteChanged) {
         const conflictInfo = { detectedAt: Date.now(), remoteUpdatedAt: remoteTime, localUpdatedAt: state.localUpdatedAt };
         writeStoreInternal({ [KEYS.syncConflict]: conflictInfo });
         logEvent('sync', '自动拉取检测到双端冲突', { level: 'warn', meta: conflictInfo });
         showSyncConflictBanner(conflictInfo);
-        return;
+        return { ok: false, conflict: true };
       }
-      if (remoteTime <= state.localUpdatedAt && state.localUpdatedAt > 0) {
+      if (!remoteChanged || (remoteTime <= state.localUpdatedAt && state.localUpdatedAt > 0)) {
         state.ghSyncConfig.lastSyncAt = Date.now();
         state.ghSyncConfig.lastRemoteUpdatedAt = Math.max(lastKnownRemote, remoteTime);
+        state.ghSyncConfig.lastRemoteEtag = remoteEtag;
+        state.ghSyncConfig.lastRemoteRevision = remoteRevision;
         persistSyncConfig({ [KEYS.syncConflict]: null });
         hideSyncConflictBanner();
         updateSyncBadgeUI('idle');
-        return;
+        return { ok: true, skipped: true };
       }
     }
 
     if (await applySyncPayload(remoteData)) {
       state.ghSyncConfig.lastSyncAt = Date.now();
       state.ghSyncConfig.lastRemoteUpdatedAt = remoteTime || state.localUpdatedAt;
+      state.ghSyncConfig.lastRemoteEtag = remoteEtag;
+      state.ghSyncConfig.lastRemoteRevision = remoteRevision;
       persistSyncConfig({ [KEYS.syncConflict]: null });
       hideSyncConflictBanner();
       updateSyncBadgeUI('idle');
@@ -559,6 +614,7 @@ export async function pullFromGist(onlyIfNewer = false) {
       if (dcEl) dcEl.textContent = `${state.bookmarks.length} 个书签`;
       logEvent('sync', '已从云端拉取并应用数据', { level: 'info', meta: { onlyIfNewer, bookmarks: state.bookmarks.length } });
       showToast(onlyIfNewer ? '☁️ 已自动同步另一台设备的最新更改与偏好' : `☁️ 已从云端拉取 ${state.bookmarks.length} 个书签与偏好设置`);
+      return { ok: true, applied: true };
     }
   } catch (err) {
     console.error('Gist 拉取失败:', err);

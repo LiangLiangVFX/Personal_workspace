@@ -98,6 +98,8 @@ export async function initApp() {
       autoSync: true,
       lastSyncAt: 0,
       lastRemoteUpdatedAt: 0,
+      lastRemoteEtag: '',
+      lastRemoteRevision: '',
       tokenSessionOnly: saved[KEYS.tokenSessionOnly] === true,
       ...saved[KEYS.ghSync]
     };

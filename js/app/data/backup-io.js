@@ -37,7 +37,7 @@ import {
 import { bulkPutIcons } from '../icon-db.js';
 import { renderWorkspaceViews, switchSpace } from '../render.js';
 import { changeWeatherCity, handleMemoInput, renderTodoList, saveTodos } from '../telemetry.js';
-import { applySettingsPayload, collectCurrentSettings } from '../sync.js';
+import { applySettingsPayload, collectCurrentSettings, resetRemoteSyncAnchors } from '../sync.js';
 import { prunePrompts } from '../../shared/net.js';
 import { closeDataCenterModal } from './link-checker.js';
 import { filterNewBookmarks, parseBookmarksHtml } from './bookmarks-html.js';
@@ -464,6 +464,7 @@ export async function resetDefaultData() {
   hdUpgradedCache.clear();
   iconBustMap.clear();
   state.localUpdatedAt = nowTs;
+  await resetRemoteSyncAnchors();
   writeStoreInternal({ [KEYS.collapsed]: state.collapsedGroups, [KEYS.tombstones]: state.tombstones, [KEYS.recentVisits]: state.recentVisits, [KEYS.visitStats]: state.visitStats });
   stripRedundantDictionaryIcons(false);
   saveCoreState(true);
@@ -497,6 +498,7 @@ export async function clearAllLocalBookmarks() {
   state.recentVisits = [];
   state.visitStats = {};
   state.localUpdatedAt = Date.now();
+  await resetRemoteSyncAnchors();
   writeStoreInternal({ [KEYS.collapsed]: state.collapsedGroups, [KEYS.recentVisits]: state.recentVisits, [KEYS.visitStats]: state.visitStats, [KEYS.initialized]: true });
   saveCoreState(true);
 

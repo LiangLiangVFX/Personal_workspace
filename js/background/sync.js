@@ -14,8 +14,11 @@ import {
   buildGhHeaders,
   buildGistFilesPayload,
   createSyncHttpError,
+  extractGistRevision,
+  getResponseEtag,
   getRetryAfterSeconds,
   hashString,
+  isRemoteGistChanged,
   pruneTombstones,
   resolveGistFileContent
 } from '../shared/net.js';
@@ -120,44 +123,52 @@ export async function executeBackgroundPush(force = false) {
 
   if (!force && cfg.gistId) {
     try {
+      const checkHeaders = buildGhHeaders(token, { ifNoneMatch: cfg.lastRemoteEtag || '' });
       const checkRes = await fetchWithTimeout(
         `https://api.github.com/gists/${encodeURIComponent(cfg.gistId)}`,
-        { headers, cache: 'no-store' },
+        { headers: checkHeaders, cache: 'no-store' },
         9000
       );
-      if (!checkRes.ok) {
-        throw createSyncHttpError(checkRes.status, {
-          retryAfterSeconds: getRetryAfterSeconds(checkRes),
-          action: '冲突检测'
-        });
-      }
-      const remoteJson = await checkRes.json();
-      const fileObj = remoteJson.files?.[GIST_FILENAME] || Object.values(remoteJson.files || {}).find(f => f.filename?.endsWith('.json'));
-      if (fileObj) {
-        const content = await resolveGistFileContent(fileObj);
-        const remoteData = JSON.parse(content);
-        const remoteUpdatedAt = typeof remoteData.updatedAt === 'number' ? remoteData.updatedAt : 0;
-        const lastKnownRemote = typeof cfg.lastRemoteUpdatedAt === 'number' ? cfg.lastRemoteUpdatedAt : 0;
-        const remoteHasBookmarks = Array.isArray(remoteData.bookmarks) && remoteData.bookmarks.length > 0;
-        const localUpdatedAt = typeof saved[KEYS.updatedAt] === 'number' ? saved[KEYS.updatedAt] : 0;
-
-        const hasRemoteUpdate = lastKnownRemote > 0 && remoteUpdatedAt > lastKnownRemote;
-        const isUnlinkedGistWithData = lastKnownRemote === 0 && remoteHasBookmarks && (!cfg.lastSyncAt || remoteUpdatedAt > localUpdatedAt);
-
-        if (hasRemoteUpdate || isUnlinkedGistWithData) {
-          await chrome.storage.local.set({
-            [KEYS.syncConflict]: {
-              detectedAt: Date.now(),
-              remoteUpdatedAt,
-              localUpdatedAt: localUpdatedAt || Date.now()
-            }
+      if (checkRes.status !== 304) {
+        if (!checkRes.ok) {
+          throw createSyncHttpError(checkRes.status, {
+            retryAfterSeconds: getRetryAfterSeconds(checkRes),
+            action: '冲突检测'
           });
-          await markSyncMeta({ dirty: false, retryCount: 0, lastError: '' });
-          await clearRetryAlarm();
-          logEvent('sync', '后台推送检测到云端冲突，已暂停', { level: 'warn', meta: { remoteUpdatedAt } });
-          return { ok: false, conflict: true, remoteUpdatedAt };
+        }
+        const remoteJson = await checkRes.json();
+        const remoteRevision = extractGistRevision(remoteJson);
+        const fileObj = remoteJson.files?.[GIST_FILENAME] || Object.values(remoteJson.files || {}).find(f => f.filename?.endsWith('.json'));
+        if (fileObj) {
+          const content = await resolveGistFileContent(fileObj);
+          const remoteData = JSON.parse(content);
+          const remoteUpdatedAt = typeof remoteData.updatedAt === 'number' ? remoteData.updatedAt : 0;
+          const lastKnownRemote = typeof cfg.lastRemoteUpdatedAt === 'number' ? cfg.lastRemoteUpdatedAt : 0;
+          const lastKnownRevision = typeof cfg.lastRemoteRevision === 'string' ? cfg.lastRemoteRevision : '';
+          const remoteHasBookmarks = Array.isArray(remoteData.bookmarks) && remoteData.bookmarks.length > 0;
+          const localUpdatedAt = typeof saved[KEYS.updatedAt] === 'number' ? saved[KEYS.updatedAt] : 0;
+          const useRevision = !!(lastKnownRevision && remoteRevision);
+          const remoteChanged = useRevision
+            ? isRemoteGistChanged({ lastRemoteRevision: lastKnownRevision, remoteRevision })
+            : isRemoteGistChanged({ lastRemoteUpdatedAt: lastKnownRemote, remoteUpdatedAt });
+          const isUnlinkedGistWithData = !useRevision && lastKnownRemote === 0 && remoteHasBookmarks && (!cfg.lastSyncAt || remoteUpdatedAt > localUpdatedAt);
+
+          if (remoteChanged || isUnlinkedGistWithData) {
+            await chrome.storage.local.set({
+              [KEYS.syncConflict]: {
+                detectedAt: Date.now(),
+                remoteUpdatedAt,
+                localUpdatedAt: localUpdatedAt || Date.now()
+              }
+            });
+            await markSyncMeta({ dirty: false, retryCount: 0, lastError: '' });
+            await clearRetryAlarm();
+            logEvent('sync', '后台推送检测到云端冲突，已暂停', { level: 'warn', meta: { remoteUpdatedAt, remoteRevision } });
+            return { ok: false, conflict: true, remoteUpdatedAt };
+          }
         }
       }
+      // 304 Not Modified：云端自上次同步后无变化，直接放行进入 PATCH
     } catch (err) {
       // 冲突检测阶段任何失败都必须立即中止，严禁继续 PATCH/POST 覆盖云端
       const wrapped = err?.status || err?.fatal
@@ -232,13 +243,17 @@ export async function executeBackgroundPush(force = false) {
   }
 
   const json = await res.json();
+  const nextRevision = extractGistRevision(json);
+  const nextEtag = getResponseEtag(res);
   const latestSaved = await chrome.storage.local.get([KEYS.ghSync]);
   const latestCfg = (latestSaved[KEYS.ghSync] && typeof latestSaved[KEYS.ghSync] === 'object') ? latestSaved[KEYS.ghSync] : cfg;
   const nextCfg = {
     ...latestCfg,
     gistId: isCreate && json.id ? json.id : (latestCfg.gistId || cfg.gistId),
     lastSyncAt: Date.now(),
-    lastRemoteUpdatedAt: nowTs
+    lastRemoteUpdatedAt: nowTs,
+    lastRemoteEtag: nextEtag,
+    lastRemoteRevision: nextRevision
   };
   // 会话态 Token 绝不落盘到 local
   if (nextCfg.tokenSessionOnly) nextCfg.token = '';
@@ -254,7 +269,7 @@ export async function executeBackgroundPush(force = false) {
   await clearRetryAlarm();
   logEvent('sync', isCreate ? '后台创建 Gist 并上传' : '后台推送完成', { level: 'info', meta: { gistId: nextCfg.gistId, updatedAt: nowTs, iconSkipped: !files[GIST_ICONS_FILENAME] } });
 
-  return { ok: true, isCreate, gistId: nextCfg.gistId, updatedAt: nowTs, iconSkipped: !files[GIST_ICONS_FILENAME] };
+  return { ok: true, isCreate, gistId: nextCfg.gistId, updatedAt: nowTs, iconSkipped: !files[GIST_ICONS_FILENAME], revision: nextRevision, etag: nextEtag };
 }
 
 export async function triggerBackgroundPush(force = false) {

@@ -47,7 +47,7 @@ export const state = {
   linkCheckAbortController: null,
   activeLinkCheckPort: null,
 
-  ghSyncConfig: { token: '', gistId: '', autoSync: true, lastSyncAt: 0, lastRemoteUpdatedAt: 0 },
+  ghSyncConfig: { token: '', gistId: '', autoSync: true, lastSyncAt: 0, lastRemoteUpdatedAt: 0, lastRemoteEtag: '', lastRemoteRevision: '' },
   localUpdatedAt: 0,
   schemaVersion: 0,
   autoSyncTimer: null,
