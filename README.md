@@ -1,6 +1,14 @@
 # 个人效率工作台
 
-面向 CG / UE5 / AI 创作者与开发者的 Chrome MV3 本地书签工作台。零依赖、零构建，直接加载即可运行；也可作为普通网页打开（自动降级到 `localStorage`）。
+[![Chrome MV3](https://img.shields.io/badge/Chrome-MV3-4285F4?logo=googlechrome&logoColor=white)](#安装)
+[![Release](https://img.shields.io/github/v/release/LiangLiangVFX/Personal_workspace?label=release)](https://github.com/LiangLiangVFX/Personal_workspace/releases)
+[![Runtime deps](https://img.shields.io/badge/runtime%20deps-0-2ea44f)](#开发与测试)
+[![Tests](https://img.shields.io/badge/tests-132%20unit%20%C2%B7%2054%20smoke-4c6ef5)](#开发与测试)
+
+面向 CG / UE5 / AI 创作者与开发者的本地优先 Chrome MV3 书签工作台：把常用站点、快捷指令、9 个纯本地工具与私有 Gist 云同步收进一个零依赖、零构建的扩展页面。直接加载即可运行；也可作为普通网页打开（自动降级到 `localStorage`）。
+
+- **最新版本**：[v13.2.0](https://github.com/LiangLiangVFX/Personal_workspace/releases) ｜ **更新日志**：[CHANGELOG.md](./CHANGELOG.md)
+- **核心特性**：6 空间书签导航 · 加权检索 / `#标签` · `⌘K` 命令面板 · 右键 / `Alt+S` 快捷收藏 · 私有 Gist 双文件同步（`ETag` 304 / 墓碑合并 / 冲突处理）· 右侧仪表盘（时钟天气 / 春节倒计时 / 农历日历 / 待办 / 便签）· 数据中心 4 页签 · Liquid Glass 交互层
 
 ## 功能一览
 
